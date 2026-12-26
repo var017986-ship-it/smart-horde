@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.item.TurretDroneItem;
 import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.registry.ModEntities;
 import com.smarthorde.registry.ModItems;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -29,10 +31,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Dedicated Persistent Drone Slot (Слот Дрона):
- * - Once you deploy a Bullet Turret Drone, it is PERMANENTLY bound to your personal slot!
- * - Survives drone destruction (auto-rebuilds & redeploys in 10 seconds with full 40 HP!).
- * - Survives player death & server restarts (persisted in data/smarthorde_drones.json)!
+ * Dedicated Persistent Drone Slot supporting all 4 drone types:
+ * 0 = Bullet, 1 = Laser, 2 = Grenade, 3 = Buzzsaw!
  */
 public final class DroneSlotManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -41,17 +41,23 @@ public final class DroneSlotManager {
 
 	private static class SlotEntry {
 		boolean owned = false;
+		int droneType = 0;
 		int mode = TurretDroneEntity.MODE_GUARD;
 		long respawnReadyAt = 0L;
 	}
 
 	private static final Map<String, Map<String, SlotEntry>> WORLD_SLOTS = new HashMap<>();
 
-	private DroneSlotManager() {
-	}
+	private DroneSlotManager() {}
+	public static void clear() { WORLD_SLOTS.clear(); }
 
-	public static void clear() {
-		WORLD_SLOTS.clear();
+	public static Item getItemForType(int type) {
+		return switch (type) {
+			case 1 -> ModItems.LASER_DRONE_ITEM;
+			case 2 -> ModItems.GRENADE_DRONE_ITEM;
+			case 3 -> ModItems.SAW_DRONE_ITEM;
+			default -> ModItems.TURRET_DRONE_ITEM;
+		};
 	}
 
 	private static Map<String, SlotEntry> getSlots(ServerLevel level) {
@@ -86,29 +92,37 @@ public final class DroneSlotManager {
 		}
 	}
 
-	public static void bindAndDeploy(ServerLevel level, ServerPlayer player) {
+	public static void bindAndDeploy(ServerLevel level, ServerPlayer player, int droneType) {
 		Map<String, SlotEntry> slots = getSlots(level);
 		SlotEntry entry = slots.computeIfAbsent(player.getUUID().toString(), k -> new SlotEntry());
+		// Return old drone item if swapping types!
+		if (entry.owned && entry.droneType != droneType) {
+			ItemStack old = new ItemStack(getItemForType(entry.droneType));
+			if (!player.getInventory().add(old)) player.spawnAtLocation(level, old);
+		}
 		entry.owned = true;
+		entry.droneType = droneType;
 		entry.respawnReadyAt = 0L;
 		save(level, slots);
 
-		// Remove any duplicate drone already owned by this player so slot holds exactly 1 clean drone!
-		for (TurretDroneEntity d : level.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId()))) {
-			d.discard();
+		for (ServerLevel sl : level.getServer().getAllLevels()) {
+			for (TurretDroneEntity d : sl.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId()))) {
+				d.discard();
+			}
 		}
-		spawnDrone(level, player, entry.mode);
+		spawnDrone(level, player, droneType, entry.mode);
 		syncTo(level, player);
 	}
 
 	public static void syncTo(ServerLevel level, ServerPlayer player) {
 		SlotEntry entry = getSlots(level).get(player.getUUID().toString());
 		boolean owned = entry != null && entry.owned;
+		int type = owned ? entry.droneType : 0;
 		int secs = 0;
 		if (owned && entry.respawnReadyAt > level.getGameTime()) {
 			secs = (int) Math.max(1L, (entry.respawnReadyAt - level.getGameTime()) / 20L);
 		}
-		ServerPlayNetworking.send(player, new DroneSyncPayload(owned, secs));
+		ServerPlayNetworking.send(player, new DroneSyncPayload(owned, type, secs));
 	}
 
 	public static void handleSlotClick(ServerLevel level, ServerPlayer player) {
@@ -117,27 +131,27 @@ public final class DroneSlotManager {
 		boolean owned = entry != null && entry.owned;
 		ItemStack carried = player.containerMenu.getCarried();
 
+		if (carried.getItem() instanceof TurretDroneItem tdi) {
+			if (!player.isCreative()) carried.shrink(1);
+			bindAndDeploy(level, player, tdi.getDroneType());
+			player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aДрон экипирован!"));
+			return;
+		}
+
 		if (!owned) {
-			// Equip from cursor first, or pull 1 drone from inventory!
-			if (carried.is(ModItems.TURRET_DRONE_ITEM)) {
-				if (!player.isCreative()) carried.shrink(1);
-				bindAndDeploy(level, player);
-				player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aЭкипирован! §7При гибели сам вернётся за 10с."));
-				return;
-			}
 			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 				ItemStack st = player.getInventory().getItem(i);
-				if (st.is(ModItems.TURRET_DRONE_ITEM)) {
+				if (st.getItem() instanceof TurretDroneItem tdi) {
 					if (!player.isCreative()) st.shrink(1);
-					bindAndDeploy(level, player);
-					player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aЭкипирован! §7При гибели сам вернётся за 10с."));
+					bindAndDeploy(level, player, tdi.getDroneType());
+					player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aДрон экипирован!"));
 					return;
 				}
 			}
-			player.sendOverlayMessage(Component.literal("§7Возьми Дрон-Турель, чтобы положить его в слот!"));
+			player.sendOverlayMessage(Component.literal("§7Возьми любой дрон (пули/лазер/гранаты/пила)!"));
 			syncTo(level, player);
 		} else {
-			// Unequip drone safely back to player's inventory/cursor!
+			int oldType = entry.droneType;
 			entry.owned = false;
 			entry.respawnReadyAt = 0L;
 			save(level, slots);
@@ -146,7 +160,7 @@ public final class DroneSlotManager {
 					d.discard();
 				}
 			}
-			ItemStack ret = new ItemStack(ModItems.TURRET_DRONE_ITEM);
+			ItemStack ret = new ItemStack(getItemForType(oldType));
 			if (carried.isEmpty()) {
 				player.containerMenu.setCarried(ret);
 			} else if (!player.getInventory().add(ret)) {
@@ -177,13 +191,12 @@ public final class DroneSlotManager {
 		if (owner != null) {
 			owner.sendOverlayMessage(Component.literal("§b[Слот Дрона] §eДрон сбит! Авто-сборка через §f10 сек."));
 			level.playSound(null, owner.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.9f, 1.3f);
+			syncTo(level, owner);
 		}
 	}
 
 	public static void tick(ServerLevel level) {
-		if (level.getGameTime() % 20 != 0) {
-			return;
-		}
+		if (level.getGameTime() % 20 != 0) return;
 		Map<String, SlotEntry> slots = getSlots(level);
 		long now = level.getGameTime();
 		for (ServerPlayer player : level.players()) {
@@ -191,7 +204,6 @@ public final class DroneSlotManager {
 			SlotEntry entry = slots.get(player.getUUID().toString());
 			if (entry == null || !entry.owned) continue;
 
-			// Check if player already has a live drone anywhere in this world
 			boolean hasLive = false;
 			for (ServerLevel sl : level.getServer().getAllLevels()) {
 				if (!sl.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId())).isEmpty()) {
@@ -208,22 +220,22 @@ public final class DroneSlotManager {
 				continue;
 			}
 
-			// Rebuild & redeploy right at owner's shoulder!
 			entry.respawnReadyAt = 0L;
 			save(level, slots);
-			spawnDrone(level, player, entry.mode);
+			spawnDrone(level, player, entry.droneType, entry.mode);
 			syncTo(level, player);
 			player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aДрон восстановлен и вернулся в строй!"));
 		}
 	}
 
-	private static void spawnDrone(ServerLevel level, ServerPlayer player, int mode) {
+	private static void spawnDrone(ServerLevel level, ServerPlayer player, int droneType, int mode) {
 		TurretDroneEntity drone = ModEntities.TURRET_DRONE.create(level, EntitySpawnReason.EVENT);
 		if (drone != null) {
 			Vec3 right = Vec3.directionFromRotation(0.0f, player.getYRot() + 90.0f);
 			Vec3 spawn = player.position().add(right.scale(1.5)).add(0.0, 2.1, 0.0);
 			drone.setPos(spawn.x, spawn.y, spawn.z);
 			drone.setOwner(player);
+			drone.setDroneType(droneType);
 			drone.setMode(mode);
 			level.addFreshEntity(drone);
 			level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 1.55f);

@@ -62,24 +62,32 @@ public class LimbMechRenderer extends MobRenderer<LimbMechEntity, LimbMechModel.
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
 			Matrix4f mat = pose.pose();
 			if (state.swordActive) {
-				// Colossal glowing ~6-block 3D Energy Greatsword held in the Mech's right hand!
-				float swingPhase = state.swingTicks > 0 ? (1.0f - state.swingTicks / 12.0f) : 0.0f;
-				float yawOffset = state.swingTicks > 0 ? (-1.25f + swingPhase * 2.5f) : -0.18f;
-				float pitchOffset = state.swingTicks > 0 ? (-0.25f + Mth.sin(swingPhase * (float) Math.PI) * 0.2f) : -0.42f;
+				// Lock the colossal 3D Energy Greatsword EXACTLY inside the Mech's closed right-hand fingers!
+				// Converts MC model space (16 units/block, Y-down pivot at (-13.5, -14.0, 0.0), scale 1.48)
+				float[] rRot = new float[3];
+				float[] tYaw = new float[1];
+				LimbMechModel.computeRightSwordPose(state, rRot, tYaw);
+				float sc = 1.48f;
 				Matrix4f sm = new Matrix4f(mat)
-						.translate(-1.65f, 2.35f, -0.8f)
-						.rotateY(yawOffset)
-						.rotateX(pitchOffset);
-				// Dark-steel hilt & wide glowing crossguard
-				emitBladeBox(vc, sm, -0.14f, -0.14f, -0.7f, 0.14f, 0.14f, 0.55f, 0.25f, 0.30f, 0.38f, 0.95f);
-				emitBladeBox(vc, sm, -0.78f, -0.16f, -0.95f, 0.78f, 0.16f, -0.65f, 0.22f, 0.88f, 1.0f, 0.95f);
-				// Outer pulsing electric cyan aura blade (6.2 blocks long!)
+						// Right shoulder pivot in world-relative coords (matching LimbMechModel scaled by 1.48!)
+						.translate((-13.5f / 16.0f) * sc, ((24.0f - (-14.0f)) / 16.0f) * sc, 0.0f)
+						.rotateZ(-rRot[2])
+						.rotateY(-rRot[1])
+						.rotateX(rRot[0])
+						// Slide down the right arm directly into the wrapped fingers palm center!
+						.translate((-3.2f / 16.0f) * sc, (-28.5f / 16.0f) * sc, (0.2f / 16.0f) * sc)
+						// Angle blade naturally forward along grip axis (pointing out of the fist!)
+						.rotateX(0.18f);
+
+				// Dark-steel wrapped grip hilt & sculpted wide cyan crossguard
+				emitBladeBox(vc, sm, -0.14f, -0.16f, -0.55f, 0.14f, 0.16f, 0.85f, 0.20f, 0.25f, 0.34f, 0.98f);
+				emitBladeBox(vc, sm, -0.22f, -0.22f, 0.85f, 0.22f, 0.22f, 1.15f, 0.85f, 0.96f, 1.0f, 0.98f); // pommel
+				emitBladeBox(vc, sm, -0.88f, -0.18f, -0.88f, 0.88f, 0.18f, -0.52f, 0.18f, 0.86f, 1.0f, 0.98f); // crossguard
+				// Pulsing 6.4-block energy greatsword blade with razor white core!
 				float pulse = 0.62f + Mth.sin(state.age * 0.45f) * 0.16f;
-				emitBladeBox(vc, sm, -0.42f, -0.09f, -6.95f, 0.42f, 0.09f, -0.95f, 0.12f, 0.82f, 1.0f, pulse);
-				// Inner blinding white-cyan razor energy core!
-				emitBladeBox(vc, sm, -0.18f, -0.12f, -6.65f, 0.18f, 0.12f, -0.95f, 0.88f, 0.98f, 1.0f, 0.95f);
-				// Pointed glowing tip!
-				emitBladeBox(vc, sm, -0.22f, -0.07f, -7.55f, 0.22f, 0.07f, -6.95f, 0.65f, 0.96f, 1.0f, 0.92f);
+				emitBladeBox(vc, sm, -0.44f, -0.09f, -6.95f, 0.44f, 0.09f, -0.88f, 0.10f, 0.82f, 1.0f, pulse);
+				emitBladeBox(vc, sm, -0.18f, -0.12f, -6.65f, 0.18f, 0.12f, -0.88f, 0.90f, 0.99f, 1.0f, 0.96f);
+				emitBladeBox(vc, sm, -0.22f, -0.07f, -7.65f, 0.22f, 0.07f, -6.95f, 0.65f, 0.96f, 1.0f, 0.94f);
 			}
 			if (state.firstPersonPilot) {
 				return;

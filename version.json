@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.1/smarthorde-1.1.1.jar",
-  "sha256": "27d0c42053152ad7ccb09dad17b0aa70cf1ec254f6aba3abd90fe45a999ed144",
-  "changelog": "Слот Дрона прямо в инвентаре (над щитом), Гигантский 3D энерго-меч Меха на M (10.5 бл., 34 урона), фикс подводных деревень и ложных тревог на 25 воинов"
+  "version": "1.1.2",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.2/smarthorde-1.1.2.jar",
+  "sha256": "48ed0abb9d938ec84d30313d8f04c99cf936ab575ad7c9e24d6d7f1aa4753269",
+  "changelog": "Пальцы и новая анимация меча у Меха (меч закреплён в кулаке), 3 новых дрона (Лазерный, Гранатомётный, Дрон-Пила) в Слоте Дрона и новый чистый мир"
 }

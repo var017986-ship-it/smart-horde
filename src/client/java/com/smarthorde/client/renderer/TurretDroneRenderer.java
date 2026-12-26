@@ -8,7 +8,10 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.Identifier;
 
 public class TurretDroneRenderer extends MobRenderer<TurretDroneEntity, TurretDroneModel.State, TurretDroneModel> {
-	private static final Identifier TEXTURE = SmartHordeMod.id("textures/entity/turret_drone.png");
+	private static final Identifier TEX_BULLET  = SmartHordeMod.id("textures/entity/turret_drone.png");
+	private static final Identifier TEX_LASER   = SmartHordeMod.id("textures/entity/laser_drone.png");
+	private static final Identifier TEX_GRENADE = SmartHordeMod.id("textures/entity/grenade_drone.png");
+	private static final Identifier TEX_SAW     = SmartHordeMod.id("textures/entity/saw_drone.png");
 
 	public TurretDroneRenderer(EntityRendererProvider.Context context) {
 		super(context, new TurretDroneModel(TurretDroneModel.createBodyLayer().bakeRoot()), 0.45f);
@@ -24,10 +27,16 @@ public class TurretDroneRenderer extends MobRenderer<TurretDroneEntity, TurretDr
 		super.extractRenderState(entity, state, partialTick);
 		state.age = entity.tickCount + partialTick;
 		state.firing = entity.isFiring();
+		state.droneType = entity.getDroneType();
 	}
 
 	@Override
 	public Identifier getTextureLocation(TurretDroneModel.State state) {
-		return TEXTURE;
+		return switch (state.droneType) {
+			case 1 -> TEX_LASER;
+			case 2 -> TEX_GRENADE;
+			case 3 -> TEX_SAW;
+			default -> TEX_BULLET;
+		};
 	}
 }

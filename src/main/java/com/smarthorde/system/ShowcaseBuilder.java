@@ -345,7 +345,10 @@ public final class ShowcaseBuilder {
 					.then(Commands.literal("drone").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						player.getInventory().add(new ItemStack(ModItems.TURRET_DRONE_ITEM));
-						player.sendSystemMessage(Component.literal("§b[Smart Horde] Выдан Дрон-Турель с пулями! ПКМ в воздух — развернуть, ПКМ по дрону — сменить режим (Охрана / Атака всех / Стоп)."));
+						player.getInventory().add(new ItemStack(ModItems.LASER_DRONE_ITEM));
+						player.getInventory().add(new ItemStack(ModItems.GRENADE_DRONE_ITEM));
+						player.getInventory().add(new ItemStack(ModItems.SAW_DRONE_ITEM));
+						player.sendSystemMessage(Component.literal("§b[Smart Horde] Выданы все 4 дрона: Пулемётный, Лазерный, Гранатомётный и Дрон-Пила! Положи любой в Слот Дрона (в инвентаре над щитом)."));
 						return 1;
 					}))
 					.then(Commands.literal("garrison").executes(ctx -> {

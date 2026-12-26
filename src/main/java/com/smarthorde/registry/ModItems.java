@@ -275,10 +275,22 @@ public final class ModItems {
 			new Item(baseProps("stark_boots").humanoidArmor(ModArmorMaterials.STARK, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
 	);
 
-	// Flying Bullet Turret Drone deployable!
+	// 4 Modular Flying Combat Drones (Bullet, Laser, Mini-Grenade, Buzzsaw)!
 	public static final Item TURRET_DRONE_ITEM = register(
 			"turret_drone_item",
-			new TurretDroneItem(baseProps("turret_drone_item").stacksTo(4).rarity(Rarity.RARE))
+			new TurretDroneItem(baseProps("turret_drone_item").stacksTo(4).rarity(Rarity.RARE), 0)
+	);
+	public static final Item LASER_DRONE_ITEM = register(
+			"laser_drone_item",
+			new TurretDroneItem(baseProps("laser_drone_item").stacksTo(4).rarity(Rarity.RARE), 1)
+	);
+	public static final Item GRENADE_DRONE_ITEM = register(
+			"grenade_drone_item",
+			new TurretDroneItem(baseProps("grenade_drone_item").stacksTo(4).rarity(Rarity.RARE), 2)
+	);
+	public static final Item SAW_DRONE_ITEM = register(
+			"saw_drone_item",
+			new TurretDroneItem(baseProps("saw_drone_item").stacksTo(4).rarity(Rarity.RARE), 3)
 	);
 
 	// Portable Handheld Flashlight (dynamic level-15 light in air & water in either hand!)
@@ -348,6 +360,9 @@ public final class ModItems {
 							output.accept(STARK_LEGGINGS);
 							output.accept(STARK_BOOTS);
 							output.accept(TURRET_DRONE_ITEM);
+							output.accept(LASER_DRONE_ITEM);
+							output.accept(GRENADE_DRONE_ITEM);
+							output.accept(SAW_DRONE_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);

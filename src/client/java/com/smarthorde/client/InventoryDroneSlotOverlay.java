@@ -21,6 +21,7 @@ import java.lang.reflect.Field;
  */
 public final class InventoryDroneSlotOverlay {
 	public static boolean hasDrone = false;
+	public static int droneType = 0;
 	public static int respawnSecs = 0;
 
 	private static Field leftPosField;
@@ -34,6 +35,7 @@ public final class InventoryDroneSlotOverlay {
 		ClientPlayNetworking.registerGlobalReceiver(DroneSyncPayload.TYPE, (payload, context) -> {
 			context.client().execute(() -> {
 				hasDrone = payload.hasDrone();
+				droneType = payload.droneType();
 				respawnSecs = payload.respawnSecs();
 			});
 		});
@@ -77,7 +79,13 @@ public final class InventoryDroneSlotOverlay {
 		}
 
 		if (hasDrone) {
-			g.item(new ItemStack(ModItems.TURRET_DRONE_ITEM), x + 1, y + 1);
+			var icon = switch (droneType) {
+				case 1 -> ModItems.LASER_DRONE_ITEM;
+				case 2 -> ModItems.GRENADE_DRONE_ITEM;
+				case 3 -> ModItems.SAW_DRONE_ITEM;
+				default -> ModItems.TURRET_DRONE_ITEM;
+			};
+			g.item(new ItemStack(icon), x + 1, y + 1);
 			if (respawnSecs > 0) {
 				g.fill(x + 1, y + 1, x + 17, y + 17, 0x99201010);
 				g.centeredText(client.font, String.valueOf(respawnSecs), x + 9, y + 5, 0xFFFFD84D);
