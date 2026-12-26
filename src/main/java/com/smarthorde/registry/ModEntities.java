@@ -5,6 +5,7 @@ import com.smarthorde.entity.BlackHoleEntity;
 import com.smarthorde.entity.BlackMerchantEntity;
 import com.smarthorde.entity.BomberZombieEntity;
 import com.smarthorde.entity.CarrierSkeletonEntity;
+import com.smarthorde.entity.CreepyTrapperEntity;
 import com.smarthorde.entity.CyborgWolfEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
@@ -362,6 +363,13 @@ public final class ModEntities {
 					.clientTrackingRange(18)
 	);
 
+	public static final EntityType<CreepyTrapperEntity> CREEPY_TRAPPER = register(
+			"creepy_trapper",
+			EntityType.Builder.of(CreepyTrapperEntity::new, MobCategory.MONSTER)
+					.sized(0.68f, 2.02f)
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -403,5 +411,6 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(LAVA_CRUISER, LavaCruiserEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(CYBORG_WOLF, CyborgWolfEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MOBILE_BASE, MobileBaseEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CREEPY_TRAPPER, CreepyTrapperEntity.createAttributes());
 	}
 }

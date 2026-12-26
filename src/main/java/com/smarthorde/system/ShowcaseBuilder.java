@@ -384,6 +384,17 @@ public final class ShowcaseBuilder {
 						player.sendSystemMessage(Component.literal("§5§l[Smart Horde] Выданы 4 Гранаты «Чёрная Дыра»! §7ПКМ — бросок, 4 сек стягивает всех мобов и взрывает!"));
 						return 1;
 					}))
+					.then(Commands.literal("trapper").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob t = ModEntities.CREEPY_TRAPPER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (t != null) {
+							t.setPos(player.getX() + player.getLookAngle().x * 8.0, player.getY(), player.getZ() + player.getLookAngle().z * 8.0);
+							t.setTarget(player);
+							player.level().addFreshEntity(t);
+							player.sendSystemMessage(Component.literal("§4§l[Smart Horde] Шут-Траппер заспавнен! §7Обернись... он ставит ловушки и делает скримеры!"));
+						}
+						return 1;
+					}))
 					.then(Commands.literal("garrison").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						VillageFortressManager.spawn25WarriorSquad(player.level(), player, player.blockPosition());

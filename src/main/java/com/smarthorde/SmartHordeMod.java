@@ -115,6 +115,13 @@ public class SmartHordeMod implements ModInitializer {
 				ModEntities.MAGMA_WORM,
 				4, 1, 1
 		);
+		// Rare nocturnal / cave stalker spawn of the 2-block-tall Creepy Trapper!
+		BiomeModifications.addSpawn(
+				BiomeSelectors.foundInOverworld(),
+				MobCategory.MONSTER,
+				ModEntities.CREEPY_TRAPPER,
+				2, 1, 1
+		);
 
 		ServerTickEvents.END_LEVEL_TICK.register(SiegeManager::tick);
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

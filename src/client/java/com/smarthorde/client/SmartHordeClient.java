@@ -13,6 +13,7 @@ import com.smarthorde.client.renderer.DoppelgangerRenderer;
 import com.smarthorde.client.renderer.BuilderCloneRenderer;
 import com.smarthorde.client.renderer.BuilderShardRenderer;
 import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
+import com.smarthorde.client.renderer.CreepyTrapperRenderer;
 import com.smarthorde.client.renderer.CyborgWolfRenderer;
 import com.smarthorde.client.renderer.GigachadZombieRenderer;
 import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
@@ -115,6 +116,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.CYBORG_WOLF, CyborgWolfRenderer::new);
 		EntityRendererRegistry.register(ModEntities.BLACK_HOLE, BlackHoleRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MOBILE_BASE, MobileBaseRenderer::new);
+		EntityRendererRegistry.register(ModEntities.CREEPY_TRAPPER, CreepyTrapperRenderer::new);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
