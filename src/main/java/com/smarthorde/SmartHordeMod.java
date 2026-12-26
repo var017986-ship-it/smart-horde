@@ -126,6 +126,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.StarkArmorManager.clear();
 			com.smarthorde.system.DroneSlotManager.clear();
 			com.smarthorde.system.OrbitalStrikeManager.clear();
+			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
@@ -360,6 +361,10 @@ public class SmartHordeMod implements ModInitializer {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, damageSource, baseDamageTaken, damageTaken, blocked) -> {
 			if (damageTaken <= 0.0f || !(entity.level() instanceof ServerLevel serverLevel)) {
 				return;
+			}
+			// Shadow Blade: consume 10s stealth buff & play 2x shadow strike FX after the doubled hit lands!
+			if (damageSource.getEntity() instanceof Player shadowAttacker) {
+				com.smarthorde.item.ShadowBladeItem.finishShadowStrike(serverLevel, entity, shadowAttacker, damageTaken);
 			}
 			// Only trigger the 25-warrior village alarm when a player attacks a REAL Villager or Iron Golem!
 			// (Never re-trigger alarms when fighting guards far away from any village!)
