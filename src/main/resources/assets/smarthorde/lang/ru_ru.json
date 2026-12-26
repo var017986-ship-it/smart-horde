@@ -83,6 +83,7 @@
 	"block.smarthorde.tire_block": "Шина (Колесо)",
 	"block.smarthorde.drill_block": "Бур-Модуль",
 	"block.smarthorde.pontoon_block": "Понтон / Двигатель катера",
+	"block.smarthorde.engine_block": "Турбо-Двигатель",
 	"entity.smarthorde.custom_vehicle": "Кастомный Транспорт",
 	"entity.smarthorde.auto_turret": "Авто-Турель",
 	"entity.smarthorde.zombie_scientist": "Зомби-Учёный в Экзо-Костюме",

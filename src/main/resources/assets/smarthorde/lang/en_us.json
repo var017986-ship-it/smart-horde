@@ -83,6 +83,7 @@
 	"block.smarthorde.tire_block": "Tire Block",
 	"block.smarthorde.drill_block": "Drill Module",
 	"block.smarthorde.pontoon_block": "Pontoon / Boat Engine",
+	"block.smarthorde.engine_block": "Turbo Engine Block",
 	"entity.smarthorde.custom_vehicle": "Custom Vehicle",
 	"entity.smarthorde.auto_turret": "Auto-Turret",
 	"entity.smarthorde.zombie_scientist": "Zombie Scientist Exosuit",

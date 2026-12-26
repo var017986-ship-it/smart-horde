@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
@@ -54,7 +55,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * REAL Modular Player-Built Vehicle & Boat (Кастомный Транспорт / Катер):
@@ -80,9 +84,11 @@ public class CustomVehicleEntity extends PathfinderMob {
 
 	private final List<VehiclePart> parts = new ArrayList<>();
 	private final List<StoredContainer> containers = new ArrayList<>();
+	private final Map<Long, Integer> burningParts = new HashMap<>();
 	private int tireCount = 0;
 	private int drillCount = 0;
 	private int pontoonCount = 0;
+	private int engineCount = 0;
 	private boolean hasWorkbench = false;
 	private boolean hasEnderChest = false;
 	private boolean hasBed = false;
@@ -91,6 +97,8 @@ public class CustomVehicleEntity extends PathfinderMob {
 	private int drillCd = 0;
 	private int ramCd = 0;
 	private int bedCd = 0;
+	private int nitroTicks = 0;
+	private int nitroCd = 0;
 
 	public CustomVehicleEntity(EntityType<? extends CustomVehicleEntity> type, Level level) {
 		super(type, level);
@@ -134,6 +142,7 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.tireCount = 0;
 		this.drillCount = 0;
 		this.pontoonCount = 0;
+		this.engineCount = 0;
 		this.hasWorkbench = false;
 		this.hasEnderChest = false;
 		this.hasBed = false;
@@ -142,6 +151,7 @@ public class CustomVehicleEntity extends PathfinderMob {
 			if (st.is(ModBlocks.TIRE_BLOCK)) this.tireCount++;
 			else if (st.is(ModBlocks.DRILL_BLOCK)) this.drillCount++;
 			else if (st.is(ModBlocks.PONTOON_BLOCK)) this.pontoonCount++;
+			else if (st.is(ModBlocks.ENGINE_BLOCK)) this.engineCount++;
 			else if (st.is(Blocks.CRAFTING_TABLE)) this.hasWorkbench = true;
 			else if (st.is(Blocks.ENDER_CHEST)) this.hasEnderChest = true;
 			else if (st.is(BlockTags.BEDS)) this.hasBed = true;
@@ -267,10 +277,31 @@ public class CustomVehicleEntity extends PathfinderMob {
 		return new Vec3(player.xxa, 0.0, player.zza);
 	}
 
+	public void triggerNitroBoost(ServerLevel sl, ServerPlayer pilot) {
+		if (this.engineCount == 0) {
+			if (this.nitroCd <= 0) {
+				this.nitroCd = 40;
+				pilot.sendOverlayMessage(Component.literal("§c[Нитро] §fПрикрепи к транспорту §6Турбо-Двигатель§f чтобы ускоряться на Пробел!"));
+			}
+			return;
+		}
+		if (this.nitroCd > 0) return;
+		this.nitroTicks = 28;
+		this.nitroCd = 80;
+		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
+		Vec3 stern = this.position().subtract(fwd.scale(2.1)).add(0.0, 0.5, 0.0);
+		sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.4f, 1.15f);
+		sl.playSound(null, this.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.1f, 0.85f);
+		sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y, stern.z, 18, 0.55, 0.25, 0.55, 0.14);
+		sl.sendParticles(ParticleTypes.GUST_EMITTER_SMALL, stern.x, stern.y, stern.z, 2, 0.4, 0.2, 0.4, 0.0);
+		pilot.sendOverlayMessage(Component.literal("§6§l[НИТРО ×" + this.engineCount + "] §eТУРБО-УСКОРЕНИЕ!"));
+	}
+
 	@Override
 	protected float getRiddenSpeed(Player player) {
-		double base = this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.045) : 0.18;
-		return (float) (player.isSprinting() ? base * 1.55 : base);
+		double engineBonus = Math.min(this.engineCount, 8) * 0.14;
+		double base = (this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.05) : 0.18) + engineBonus;
+		return (float) (player.isSprinting() ? base * 1.5 : base);
 	}
 
 	private boolean isFluidAt(BlockPos pos) {
@@ -321,18 +352,23 @@ public class CustomVehicleEntity extends PathfinderMob {
 		Vec3 right = new Vec3(-fwd.z, 0.0, fwd.x);
 		boolean turbo = player.isSprinting();
 
+		double engineBonus = Math.min(this.engineCount, 8) * 0.16;
 		double maxSpd;
 		if (onFluid) {
-			double boatBase = 0.65 + Math.min(this.pontoonCount, 6) * 0.06;
-			maxSpd = turbo ? Math.min(1.18, boatBase * 1.45) : boatBase;
+			double boatBase = 0.65 + Math.min(this.pontoonCount, 6) * 0.06 + engineBonus;
+			maxSpd = turbo ? Math.min(2.35, boatBase * 1.45) : Math.min(2.0, boatBase);
 		} else {
-			double landBase = this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.045) : 0.18;
-			maxSpd = turbo ? landBase * 1.55 : landBase;
+			double landBase = (this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.05) : 0.18) + engineBonus;
+			maxSpd = turbo ? Math.min(2.25, landBase * 1.5) : Math.min(1.9, landBase);
 		}
 
 		Vec3 horiz = Vec3.ZERO;
 		if (Math.abs(travelVector.z) > 0.01) horiz = horiz.add(fwd.scale(travelVector.z * maxSpd));
 		if (Math.abs(travelVector.x) > 0.01) horiz = horiz.add(right.scale(-travelVector.x * maxSpd * 0.62));
+		if (this.nitroTicks > 0) {
+			double burst = 0.55 + Math.min(this.engineCount, 6) * 0.12;
+			horiz = horiz.add(fwd.scale(burst));
+		}
 
 		double vy;
 		if (onFluid) {
@@ -351,12 +387,17 @@ public class CustomVehicleEntity extends PathfinderMob {
 			if (isDrillOn() && this.drillCount > 0 && this.drillCd <= 0) {
 				runDrills(sl, pilot);
 			}
-			if (horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 3 == 0) {
+			if (horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 2 == 0) {
 				Vec3 stern = this.position().subtract(fwd.scale(2.1)).add(0.0, 0.4, 0.0);
+				if (this.nitroTicks > 0) {
+					sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, stern.x, stern.y + 0.15, stern.z, 5, 0.4, 0.15, 0.4, 0.08);
+					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, stern.x, stern.y + 0.15, stern.z, 4, 0.45, 0.2, 0.45, 0.12);
+				} else if (this.engineCount > 0 && this.tickCount % 2 == 0) {
+					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.15, stern.z, Math.min(4, this.engineCount), 0.35, 0.1, 0.35, 0.04);
+				}
 				if (onFluid) {
 					sl.sendParticles(ParticleTypes.SPLASH, stern.x, stern.y, stern.z, 5, 0.65, 0.1, 0.65, 0.08);
-					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.2, stern.z, 2, 0.3, 0.08, 0.3, 0.03);
-				} else if (this.tireCount > 0) {
+				} else if (this.tireCount > 0 && this.tickCount % 4 == 0) {
 					sl.sendParticles(ParticleTypes.CLOUD, stern.x, stern.y, stern.z, 2, 0.45, 0.1, 0.45, 0.02);
 				}
 			}
@@ -374,17 +415,235 @@ public class CustomVehicleEntity extends PathfinderMob {
 	}
 
 	@Override
+	public boolean showVehicleHealth() {
+		return false; // No mob HP bar — real per-block fire, lava & explosion physics instead!
+	}
+
+	@Override
+	public boolean hurtServer(ServerLevel sl, DamageSource source, float amount) {
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return super.hurtServer(sl, source, amount);
+		}
+		if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+			handleExplosionBlocks(sl, source.getSourcePosition());
+			return false;
+		}
+		if (source.is(DamageTypeTags.IS_FIRE)) {
+			igniteRandomFlammable(sl);
+			return false;
+		}
+		return false;
+	}
+
+	private static boolean isFlammablePart(BlockState st) {
+		if (st.is(ModBlocks.VEHICLE_SEAT_BLOCK) || st.is(ModBlocks.TIRE_BLOCK)
+				|| st.is(ModBlocks.DRILL_BLOCK) || st.is(ModBlocks.PONTOON_BLOCK)
+				|| st.is(ModBlocks.ENGINE_BLOCK)) {
+			return false;
+		}
+		return st.ignitedByLava() || st.is(BlockTags.PLANKS) || st.is(BlockTags.LOGS)
+				|| st.is(BlockTags.WOOL) || st.is(BlockTags.BEDS) || st.is(Blocks.CRAFTING_TABLE)
+				|| st.is(Blocks.CHEST) || st.is(Blocks.BARREL) || st.is(Blocks.HAY_BLOCK)
+				|| st.is(Blocks.BAMBOO_BLOCK);
+	}
+
+	private void igniteRandomFlammable(ServerLevel sl) {
+		List<VehiclePart> flammables = new ArrayList<>();
+		for (VehiclePart p : this.parts) {
+			if (isFlammablePart(p.state()) && !this.burningParts.containsKey(BlockPos.asLong(p.lx(), p.ly(), p.lz()))) {
+				flammables.add(p);
+			}
+		}
+		if (!flammables.isEmpty()) {
+			VehiclePart pick = flammables.get(sl.getRandom().nextInt(flammables.size()));
+			this.burningParts.put(BlockPos.asLong(pick.lx(), pick.ly(), pick.lz()), 0);
+		}
+	}
+
+	private void dropAndRemoveContainerAt(ServerLevel sl, int lx, int ly, int lz) {
+		Iterator<StoredContainer> it = this.containers.iterator();
+		while (it.hasNext()) {
+			StoredContainer sc = it.next();
+			if (sc.lx() == lx && sc.ly() == ly && sc.lz() == lz) {
+				for (int i = 0; i < sc.inv().getContainerSize(); i++) {
+					ItemStack st = sc.inv().getItem(i);
+					if (!st.isEmpty()) {
+						this.spawnAtLocation(sl, st.copy());
+					}
+				}
+				it.remove();
+			}
+		}
+	}
+
+	private void handleExplosionBlocks(ServerLevel sl, Vec3 sourcePos) {
+		if (this.parts.isEmpty()) return;
+		double rad = Math.toRadians(this.getYRot());
+		double cos = Math.cos(rad);
+		double sin = Math.sin(rad);
+
+		List<VehiclePart> candidates = new ArrayList<>();
+		for (VehiclePart p : this.parts) {
+			BlockState st = p.state();
+			if (st.is(ModBlocks.VEHICLE_SEAT_BLOCK) || st.is(Blocks.OBSIDIAN)
+					|| st.is(Blocks.CRYING_OBSIDIAN) || st.is(Blocks.NETHERITE_BLOCK)
+					|| st.is(Blocks.ANCIENT_DEBRIS) || st.getDestroySpeed(sl, this.blockPosition()) >= 50.0f) {
+				continue;
+			}
+			candidates.add(p);
+		}
+		if (candidates.isEmpty()) return;
+
+		if (sourcePos != null) {
+			candidates.sort((a, b) -> {
+				Vec3 wa = new Vec3(this.getX() + a.lx() * cos - a.lz() * sin, this.getY() + a.ly() + 0.5, this.getZ() + a.lx() * sin + a.lz() * cos);
+				Vec3 wb = new Vec3(this.getX() + b.lx() * cos - b.lz() * sin, this.getY() + b.ly() + 0.5, this.getZ() + b.lx() * sin + b.lz() * cos);
+				return Double.compare(wa.distanceToSqr(sourcePos), wb.distanceToSqr(sourcePos));
+			});
+		}
+
+		int breakCount = Math.min(candidates.size(), 1 + sl.getRandom().nextInt(3));
+		for (int i = 0; i < breakCount; i++) {
+			VehiclePart victim = candidates.get(i);
+			double wx = this.getX() + victim.lx() * cos - victim.lz() * sin;
+			double wy = this.getY() + victim.ly() + 0.5;
+			double wz = this.getZ() + victim.lx() * sin + victim.lz() * cos;
+			this.parts.remove(victim);
+			this.burningParts.remove(BlockPos.asLong(victim.lx(), victim.ly(), victim.lz()));
+			dropAndRemoveContainerAt(sl, victim.lx(), victim.ly(), victim.lz());
+			ItemStack drop = new ItemStack(victim.state().getBlock());
+			if (!drop.isEmpty()) {
+				this.spawnAtLocation(sl, drop);
+			}
+			sl.sendParticles(ParticleTypes.SMOKE, wx, wy, wz, 5, 0.25, 0.25, 0.25, 0.05);
+		}
+		sl.playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.3f, 0.8f);
+		recomputeCapabilities();
+		rebuildSyncString();
+		if (this.getControllingPassenger() instanceof ServerPlayer pilot) {
+			pilot.sendOverlayMessage(Component.literal("§c[Взрыв!] §fОторвано блоков: " + breakCount + "! §7(Обсидиан/незерит держат взрывы)"));
+		}
+	}
+
+	private void tickBlockHazards(ServerLevel sl) {
+		if (this.parts.isEmpty()) return;
+		if (this.isInWater() || sl.isRainingAt(this.blockPosition().above())) {
+			if (!this.burningParts.isEmpty()) {
+				this.burningParts.clear();
+				sl.playSound(null, this.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.1f, 1.0f);
+				sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 1.0, this.getZ(), 14, 1.2, 0.6, 1.2, 0.04);
+				if (this.getControllingPassenger() instanceof ServerPlayer pilot) {
+					pilot.sendOverlayMessage(Component.literal("§b[Транспорт] §fОгонь потушен водой!"));
+				}
+			}
+			return;
+		}
+
+		double rad = Math.toRadians(this.getYRot());
+		double cos = Math.cos(rad);
+		double sin = Math.sin(rad);
+
+		Map<Long, VehiclePart> byKey = new HashMap<>(this.parts.size() * 2);
+		for (VehiclePart p : this.parts) {
+			long key = BlockPos.asLong(p.lx(), p.ly(), p.lz());
+			byKey.put(key, p);
+			if (!isFlammablePart(p.state()) || this.burningParts.containsKey(key)) continue;
+
+			double wx = this.getX() + p.lx() * cos - p.lz() * sin;
+			double wy = this.getY() + p.ly() + 0.5;
+			double wz = this.getZ() + p.lx() * sin + p.lz() * cos;
+			BlockPos wp = BlockPos.containing(wx, wy, wz);
+			boolean hit = sl.getFluidState(wp).is(FluidTags.LAVA)
+					|| sl.getFluidState(wp.above()).is(FluidTags.LAVA)
+					|| sl.getBlockState(wp).is(BlockTags.FIRE)
+					|| sl.getBlockState(wp.above()).is(BlockTags.FIRE);
+			if (!hit && (this.pontoonCount == 0 || p.ly() == 0)) {
+				hit = sl.getFluidState(wp.below()).is(FluidTags.LAVA) || sl.getBlockState(wp.below()).is(BlockTags.FIRE);
+			}
+			if (hit) {
+				this.burningParts.put(key, 0);
+			}
+		}
+
+		if (this.burningParts.isEmpty()) return;
+
+		boolean changed = false;
+		boolean anyBurnedOut = false;
+		List<Long> newlyIgnited = new ArrayList<>();
+		Iterator<Map.Entry<Long, Integer>> it = this.burningParts.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<Long, Integer> e = it.next();
+			long key = e.getKey();
+			VehiclePart p = byKey.get(key);
+			if (p == null) {
+				it.remove();
+				continue;
+			}
+			int ticks = e.getValue() + 5;
+			double wx = this.getX() + p.lx() * cos - p.lz() * sin;
+			double wy = this.getY() + p.ly() + 0.5;
+			double wz = this.getZ() + p.lx() * sin + p.lz() * cos;
+
+			sl.sendParticles(ParticleTypes.FLAME, wx, wy + 0.35, wz, 2, 0.25, 0.22, 0.25, 0.02);
+			sl.sendParticles(ParticleTypes.LARGE_SMOKE, wx, wy + 0.45, wz, 1, 0.2, 0.2, 0.2, 0.02);
+			if (ticks % 20 == 0) {
+				sl.playSound(null, BlockPos.containing(wx, wy, wz), SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 0.9f, 1.0f);
+			}
+			if (ticks >= 40 && sl.getRandom().nextFloat() < 0.18f) {
+				int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+				for (int[] d : dirs) {
+					long nk = BlockPos.asLong(p.lx() + d[0], p.ly() + d[1], p.lz() + d[2]);
+					VehiclePart np = byKey.get(nk);
+					if (np != null && isFlammablePart(np.state()) && !this.burningParts.containsKey(nk)) {
+						newlyIgnited.add(nk);
+					}
+				}
+			}
+			if (ticks >= 100) {
+				it.remove();
+				this.parts.remove(p);
+				dropAndRemoveContainerAt(sl, p.lx(), p.ly(), p.lz());
+				sl.sendParticles(ParticleTypes.FLAME, wx, wy, wz, 8, 0.3, 0.3, 0.3, 0.05);
+				sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, wx, wy + 0.3, wz, 4, 0.25, 0.25, 0.25, 0.03);
+				sl.playSound(null, BlockPos.containing(wx, wy, wz), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.95f, 1.2f);
+				changed = true;
+				anyBurnedOut = true;
+			} else {
+				e.setValue(ticks);
+			}
+		}
+		for (Long nk : newlyIgnited) {
+			this.burningParts.putIfAbsent(nk, 0);
+		}
+		if (anyBurnedOut && this.getControllingPassenger() instanceof ServerPlayer pilot) {
+			pilot.sendOverlayMessage(Component.literal("§c[Пожар!] §fГорючие блоки сгорают! Заедь в воду, чтобы потушить!"));
+		}
+		if (changed) {
+			recomputeCapabilities();
+			rebuildSyncString();
+			if (this.parts.isEmpty()) {
+				this.ejectPassengers();
+				this.discard();
+			}
+		}
+	}
+
+	@Override
 	public void tick() {
 		super.tick();
-		if (this.pontoonCount > 0) {
-			this.clearFire();
-		}
+		this.clearFire();
+		this.setHealth(this.getMaxHealth());
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.ramCd > 0) this.ramCd--;
 		if (this.bedCd > 0) this.bedCd--;
+		if (this.nitroTicks > 0) this.nitroTicks--;
+		if (this.nitroCd > 0) this.nitroCd--;
 
 		if (!(this.level() instanceof ServerLevel sl)) {
 			return;
+		}
+		if (this.tickCount % 5 == 0) {
+			tickBlockHazards(sl);
 		}
 		if (!this.isVehicle()) {
 			double surfY = this.pontoonCount > 0 ? findFluidSurfaceY() : Double.NaN;
@@ -569,6 +828,11 @@ public class CustomVehicleEntity extends PathfinderMob {
 		return true;
 	}
 
+	public int getTireCount() { return this.tireCount; }
+	public int getPontoonCount() { return this.pontoonCount; }
+	public int getEngineCount() { return this.engineCount; }
+	public int getDrillCount() { return this.drillCount; }
+
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
 		if (!this.level().isClientSide() && this.level() instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
@@ -579,7 +843,9 @@ public class CustomVehicleEntity extends PathfinderMob {
 			if (!player.isPassenger() && this.getPassengers().size() < 2) {
 				player.startRiding(this, true, false);
 				sp.sendOverlayMessage(Component.literal(
-						"§6[Транспорт] §eG§f-Буры (" + this.drillCount + ") | §eV§f-Верстак | §eR§f-Сундуки/Эндер | §eM§f-Кровать | §eShift+ПКМ снаружи§f-Парковка"
+						"§6[Транспорт] §fШины:" + this.tireCount + " Понт:" + this.pontoonCount
+								+ " Двиг:" + this.engineCount + " Бур:" + this.drillCount
+								+ " | §eПробел§f-Нитро §eCtrl§f-Турбо §eG§f-Бур §eV§f-Верстак §eR§f-Сундуки §eM§f-Кровать §eShift+ПКМ§f-Парк"
 				));
 				return InteractionResult.SUCCESS;
 			}

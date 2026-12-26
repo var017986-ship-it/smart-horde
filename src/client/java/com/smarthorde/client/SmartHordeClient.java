@@ -211,6 +211,10 @@ public class SmartHordeClient implements ClientModInitializer {
 			if (client.player.getVehicle() instanceof com.smarthorde.entity.CyborgWolfEntity && client.gui.screen() == null && client.options.keyJump.isDown()) {
 				ClientPlayNetworking.send(new MechDrillPayload(12));
 			}
+			// Riding Custom Vehicle: pressing Space triggers Nitro Burst (requires Engine Block)!
+			if (client.player.getVehicle() instanceof com.smarthorde.entity.CustomVehicleEntity && client.gui.screen() == null && client.options.keyJump.isDown()) {
+				ClientPlayNetworking.send(new MechDrillPayload(13));
+			}
 
 			// Mech Jump: quick Space tap = 2-block hop; hold Space = charges rocket jump up to 50 blocks!
 			if (client.player.getVehicle() instanceof LimbMechEntity mech) {

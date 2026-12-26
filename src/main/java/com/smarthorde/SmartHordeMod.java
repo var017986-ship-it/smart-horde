@@ -122,13 +122,6 @@ public class SmartHordeMod implements ModInitializer {
 				ModEntities.CREEPY_TRAPPER,
 				2, 1, 1
 		);
-		// Rare mini-boss spawn of the Zombie Scientist in Armored Hazmat Exosuit!
-		BiomeModifications.addSpawn(
-				BiomeSelectors.foundInOverworld(),
-				MobCategory.MONSTER,
-				ModEntities.ZOMBIE_SCIENTIST,
-				2, 1, 1
-		);
 
 		ServerTickEvents.END_LEVEL_TICK.register(SiegeManager::tick);
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -185,6 +178,7 @@ public class SmartHordeMod implements ModInitializer {
 					else if (code == 9) cv.openWorkbench(player);
 					else if (code == 10) cv.openEnderChest(player);
 					else if (code == 11) cv.useBuiltInBed(sl, player);
+					else if (code == 13) cv.triggerNitroBoost(sl, player);
 				} else if (player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity rv) {
 					if (code == 8) rv.toggleDrill(sl, player);
 					else if (code == 9) rv.openWorkbench(player);

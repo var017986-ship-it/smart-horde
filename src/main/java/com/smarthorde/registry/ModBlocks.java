@@ -37,7 +37,8 @@ public final class ModBlocks {
 			new VehicleSeatBlock(BlockBehaviour.Properties.of()
 					.setId(ResourceKey.create(Registries.BLOCK, SmartHordeMod.id("vehicle_seat_block")))
 					.strength(2.5f, 6.0f)
-					.sound(SoundType.METAL))
+					.sound(SoundType.METAL)
+					.noOcclusion())
 	);
 
 	public static final Block TIRE_BLOCK = register(
@@ -45,7 +46,8 @@ public final class ModBlocks {
 			new Block(BlockBehaviour.Properties.of()
 					.setId(ResourceKey.create(Registries.BLOCK, SmartHordeMod.id("tire_block")))
 					.strength(2.5f, 6.0f)
-					.sound(SoundType.METAL))
+					.sound(SoundType.METAL)
+					.noOcclusion())
 	);
 
 	public static final Block DRILL_BLOCK = register(
@@ -64,12 +66,22 @@ public final class ModBlocks {
 					.sound(SoundType.METAL))
 	);
 
+	public static final Block ENGINE_BLOCK = register(
+			"engine_block",
+			new Block(BlockBehaviour.Properties.of()
+					.setId(ResourceKey.create(Registries.BLOCK, SmartHordeMod.id("engine_block")))
+					.strength(3.0f, 8.0f)
+					.sound(SoundType.METAL)
+					.noOcclusion())
+	);
+
 	public static final Item LIMB_BLOCK_ITEM = registerBlockItem("limb_block", LIMB_BLOCK);
 	public static final Item LIMB_BENCH_ITEM = registerBlockItem("limb_bench", LIMB_BENCH);
 	public static final Item VEHICLE_SEAT_BLOCK_ITEM = registerBlockItem("vehicle_seat_block", VEHICLE_SEAT_BLOCK);
 	public static final Item TIRE_BLOCK_ITEM = registerBlockItem("tire_block", TIRE_BLOCK);
 	public static final Item DRILL_BLOCK_ITEM = registerBlockItem("drill_block", DRILL_BLOCK);
 	public static final Item PONTOON_BLOCK_ITEM = registerBlockItem("pontoon_block", PONTOON_BLOCK);
+	public static final Item ENGINE_BLOCK_ITEM = registerBlockItem("engine_block", ENGINE_BLOCK);
 
 	private static Block register(String name, Block block) {
 		Identifier id = SmartHordeMod.id(name);

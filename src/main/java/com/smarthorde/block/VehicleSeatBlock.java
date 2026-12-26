@@ -256,7 +256,10 @@ public class VehicleSeatBlock extends Block {
 
 		sp.startRiding(vehicle, true, false);
 		sp.sendOverlayMessage(Component.literal(
-				"§a[Транспорт собран: " + parts.size() + " бл.] §eG§f-Бур | §eV§f-Верстак | §eR§f-Сундуки/Эндер | §eM§f-Кровать | §eShift+ПКМ снаружи§f-Парковка!"
+				"§a[Транспорт: " + parts.size() + " бл.] §fШины:" + vehicle.getTireCount()
+						+ " Понт:" + vehicle.getPontoonCount() + " Двиг:" + vehicle.getEngineCount()
+						+ " Бур:" + vehicle.getDrillCount()
+						+ " | §eПробел§f-Нитро §eCtrl§f-Турбо §eG§f-Бур §eV/R/M§f §eShift+ПКМ§f-Парковка"
 		));
 		return true;
 	}

@@ -430,6 +430,7 @@ public final class ModItems {
 							output.accept(ModBlocks.TIRE_BLOCK_ITEM);
 							output.accept(ModBlocks.DRILL_BLOCK_ITEM);
 							output.accept(ModBlocks.PONTOON_BLOCK_ITEM);
+							output.accept(ModBlocks.ENGINE_BLOCK_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);

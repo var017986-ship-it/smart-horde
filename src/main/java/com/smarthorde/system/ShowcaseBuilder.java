@@ -376,12 +376,13 @@ public final class ShowcaseBuilder {
 						player.getInventory().add(new ItemStack(ModBlocks.VEHICLE_SEAT_BLOCK_ITEM, 1));
 						player.getInventory().add(new ItemStack(ModBlocks.TIRE_BLOCK_ITEM, 4));
 						player.getInventory().add(new ItemStack(ModBlocks.PONTOON_BLOCK_ITEM, 4));
+						player.getInventory().add(new ItemStack(ModBlocks.ENGINE_BLOCK_ITEM, 2));
 						player.getInventory().add(new ItemStack(ModBlocks.DRILL_BLOCK_ITEM, 3));
 						player.getInventory().add(new ItemStack(Items.CHEST, 2));
 						player.getInventory().add(new ItemStack(Items.CRAFTING_TABLE, 1));
 						player.getInventory().add(new ItemStack(Items.BED.red(), 1));
 						player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32));
-						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Набор конструктора транспорта выдан! §7Поставь блоки, прикрепи §eШины/Понтоны/Буры§7 и §eКресло Пилота§7 → ПКМ по креслу чтобы собрать!"));
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Набор конструктора транспорта выдан! §7Поставь строительные блоки (НЕ землю!), прикрепи §eШины/Понтоны/Турбо-Двигатели/Буры§7 и §eКресло Пилота с рулём§7 → ПКМ по креслу! Внутри: §eПробел§7 — Нитро, §eCtrl§7 — турбо, §eG§7 — буры."));
 						return 1;
 					}))
 					.then(Commands.literal("turret").executes(ctx -> {

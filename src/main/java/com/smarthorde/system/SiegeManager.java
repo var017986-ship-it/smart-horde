@@ -148,8 +148,9 @@ public final class SiegeManager {
 			}
 		}
 
-		// 35% chance a Zombie Scientist mini-boss joins the night siege to breach walls!
-		if (random.nextDouble() < 0.35) {
+		// 35% chance a single Zombie Scientist mini-boss joins the night siege to breach walls!
+		if (random.nextDouble() < 0.35
+				&& level.getEntitiesOfClass(com.smarthorde.entity.ZombieScientistEntity.class, player.getBoundingBox().inflate(96.0)).isEmpty()) {
 			int sx = (int) Math.round(player.getX() + Math.cos(baseAngle + 0.35) * 26.0);
 			int sz = (int) Math.round(player.getZ() + Math.sin(baseAngle + 0.35) * 26.0);
 			int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
@@ -279,6 +280,22 @@ public final class SiegeManager {
 					surfer.setTarget(player);
 					level.addFreshEntity(surfer);
 					level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.2f, 1.35f);
+				}
+			}
+			// Rare solo nocturnal spawn of the Zombie Scientist mini-boss (never piles up 2 boss bars!)
+			if (isNight && rng.nextDouble() < 0.03
+					&& level.getEntitiesOfClass(com.smarthorde.entity.ZombieScientistEntity.class, player.getBoundingBox().inflate(128.0)).isEmpty()) {
+				double ang = rng.nextDouble() * Math.PI * 2.0;
+				int zx = (int) Math.round(player.getX() + Math.cos(ang) * 22.0);
+				int zz = (int) Math.round(player.getZ() + Math.sin(ang) * 22.0);
+				int zy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, zx, zz);
+				BlockPos zpos = new BlockPos(zx, zy, zz);
+				if (level.getBlockState(zpos).isAir() && !level.getBlockState(zpos.below()).isAir()) {
+					com.smarthorde.entity.ZombieScientistEntity sci = ModEntities.ZOMBIE_SCIENTIST.create(level, EntitySpawnReason.NATURAL);
+					if (sci != null) {
+						sci.setPos(zx + 0.5, zy, zz + 0.5);
+						level.addFreshEntity(sci);
+					}
 				}
 			}
 		}
