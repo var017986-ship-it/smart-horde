@@ -175,9 +175,6 @@ public class SmartHordeMod implements ModInitializer {
 					wolf.triggerJump(sl, player);
 				} else if (player.getVehicle() instanceof com.smarthorde.entity.CustomVehicleEntity cv) {
 					if (code == 8) cv.toggleDrill(sl, player);
-					else if (code == 9) cv.openWorkbench(player);
-					else if (code == 10) cv.openEnderChest(player);
-					else if (code == 11) cv.useBuiltInBed(sl, player);
 					else if (code == 13) cv.triggerNitroBoost(sl, player);
 				} else if (player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity rv) {
 					if (code == 8) rv.toggleDrill(sl, player);

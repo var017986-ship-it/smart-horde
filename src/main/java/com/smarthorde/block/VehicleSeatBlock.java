@@ -259,7 +259,7 @@ public class VehicleSeatBlock extends Block {
 				"§a[Транспорт: " + parts.size() + " бл.] §fШины:" + vehicle.getTireCount()
 						+ " Понт:" + vehicle.getPontoonCount() + " Двиг:" + vehicle.getEngineCount()
 						+ " Бур:" + vehicle.getDrillCount()
-						+ " | §eПробел§f-Нитро §eCtrl§f-Турбо §eG§f-Бур §eV/R/M§f §eShift+ПКМ§f-Парковка"
+						+ " | §eWASD§f-Руль/Газ §eCtrl§f-Турбо §eПробел§f-Нитро §eG§f-Бур §eShift§f-Выйти и припарковать"
 		));
 		return true;
 	}

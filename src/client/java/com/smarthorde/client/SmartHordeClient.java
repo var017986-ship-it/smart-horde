@@ -155,10 +155,10 @@ public class SmartHordeClient implements ClientModInitializer {
 				return;
 			}
 			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
-			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity
-					|| client.player.getVehicle() instanceof com.smarthorde.entity.CustomVehicleEntity;
+			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity;
+			boolean ridingCustom = client.player.getVehicle() instanceof com.smarthorde.entity.CustomVehicleEntity;
 			boolean wearingStark = StarkArmorManager.isWearingFullStark(client.player);
-			boolean holdingStaff = !ridingMech && !ridingRv && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
+			boolean holdingStaff = !ridingMech && !ridingRv && !ridingCustom && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
 					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));
 			while (openEnderChestKey.consumeClick()) {
 				if (ridingRv) {
@@ -201,8 +201,8 @@ public class SmartHordeClient implements ClientModInitializer {
 				}
 			}
 			qWasDown = false;
-			if (ridingRv && mechDrillKey.consumeClick()) {
-				ClientPlayNetworking.send(new MechDrillPayload(8)); // G = toggle RV 3x3 Drill!
+			if ((ridingRv || ridingCustom) && mechDrillKey.consumeClick()) {
+				ClientPlayNetworking.send(new MechDrillPayload(8)); // G = toggle Drill!
 			} else if (mechDrillKey.isDown() && ridingMech) {
 				ClientPlayNetworking.send(new MechDrillPayload(1));
 			}

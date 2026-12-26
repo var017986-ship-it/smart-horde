@@ -1,7 +1,6 @@
 package com.smarthorde.entity;
 
 import com.smarthorde.block.VehicleSeatBlock;
-import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +25,6 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -39,7 +37,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -59,6 +56,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * REAL Modular Player-Built Vehicle & Boat (Кастомный Транспорт / Катер):
@@ -89,16 +87,15 @@ public class CustomVehicleEntity extends PathfinderMob {
 	private int drillCount = 0;
 	private int pontoonCount = 0;
 	private int engineCount = 0;
-	private boolean hasWorkbench = false;
-	private boolean hasEnderChest = false;
-	private boolean hasBed = false;
 	private int seatLocalY = 0;
-	private int nextContainerIdx = 0;
 	private int drillCd = 0;
 	private int ramCd = 0;
-	private int bedCd = 0;
 	private int nitroTicks = 0;
 	private int nitroCd = 0;
+	private double currentSpeed = 0.0;
+	private boolean wasRidden = false;
+	private int autoParkTicks = 0;
+	private UUID lastDriverId = null;
 
 	public CustomVehicleEntity(EntityType<? extends CustomVehicleEntity> type, Level level) {
 		super(type, level);
@@ -143,18 +140,12 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.drillCount = 0;
 		this.pontoonCount = 0;
 		this.engineCount = 0;
-		this.hasWorkbench = false;
-		this.hasEnderChest = false;
-		this.hasBed = false;
 		for (VehiclePart p : this.parts) {
 			BlockState st = p.state();
 			if (st.is(ModBlocks.TIRE_BLOCK)) this.tireCount++;
 			else if (st.is(ModBlocks.DRILL_BLOCK)) this.drillCount++;
 			else if (st.is(ModBlocks.PONTOON_BLOCK)) this.pontoonCount++;
 			else if (st.is(ModBlocks.ENGINE_BLOCK)) this.engineCount++;
-			else if (st.is(Blocks.CRAFTING_TABLE)) this.hasWorkbench = true;
-			else if (st.is(Blocks.ENDER_CHEST)) this.hasEnderChest = true;
-			else if (st.is(BlockTags.BEDS)) this.hasBed = true;
 		}
 		var stepAttr = this.getAttribute(Attributes.STEP_HEIGHT);
 		if (stepAttr != null) {
@@ -192,64 +183,6 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.entityData.set(DATA_DRILL_ON, next);
 		level.playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 1.2f, next ? 1.4f : 0.7f);
 		pilot.sendOverlayMessage(Component.literal("§6[Транспорт] §fБуры (" + this.drillCount + " шт.): " + (next ? "§aВКЛЮЧЕНЫ" : "§cВЫКЛЮЧЕНЫ")));
-	}
-
-	public void openWorkbench(ServerPlayer pilot) {
-		if (!this.hasWorkbench) {
-			pilot.sendOverlayMessage(Component.literal("§c[Верстак] §fПрикрепи к транспорту §eВерстак§f!"));
-			return;
-		}
-		BuilderStaffItem.openPortableWorkbench(pilot);
-	}
-
-	public void openEnderChest(ServerPlayer pilot) {
-		int totalOptions = this.containers.size() + (this.hasEnderChest ? 1 : 0);
-		if (totalOptions == 0) {
-			pilot.sendOverlayMessage(Component.literal("§c[Хранилище] §fПрикрепи к транспорту §eСундук, Бочку или Эндер-сундук§f!"));
-			return;
-		}
-		int idx = this.nextContainerIdx % totalOptions;
-		this.nextContainerIdx = (idx + 1) % totalOptions;
-		if (this.hasEnderChest && idx == this.containers.size()) {
-			BuilderStaffItem.openPortableEnderChest(pilot);
-			return;
-		}
-		StoredContainer sc = this.containers.get(idx);
-		int size = sc.inv().getContainerSize();
-		int num = idx + 1;
-		int total = this.containers.size();
-		if (size >= 54) {
-			pilot.openMenu(new SimpleMenuProvider(
-					(syncId, inv, p) -> ChestMenu.sixRows(syncId, inv, sc.inv()),
-					Component.literal("§6Транспорт — Хранилище " + num + "/" + total)
-			));
-		} else {
-			pilot.openMenu(new SimpleMenuProvider(
-					(syncId, inv, p) -> ChestMenu.threeRows(syncId, inv, sc.inv()),
-					Component.literal("§6Транспорт — Хранилище " + num + "/" + total)
-			));
-		}
-		pilot.level().playSound(null, this.blockPosition(), SoundEvents.CHEST_OPEN, SoundSource.PLAYERS, 1.0f, 1.0f);
-	}
-
-	public void useBuiltInBed(ServerLevel level, ServerPlayer pilot) {
-		if (!this.hasBed) {
-			pilot.sendOverlayMessage(Component.literal("§c[Кровать] §fПрикрепи к транспорту §eКровать§f!"));
-			return;
-		}
-		if (this.bedCd > 0) {
-			pilot.sendOverlayMessage(Component.literal("§e[Кровать] §7Перезарядка отдыха..."));
-			return;
-		}
-		this.bedCd = 100;
-		pilot.heal(12.0f);
-		pilot.getFoodData().eat(8, 0.8f);
-		pilot.removeEffect(MobEffects.POISON);
-		pilot.removeEffect(MobEffects.WITHER);
-		pilot.clearFire();
-		level.playSound(null, this.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.25f);
-		level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.seatLocalY + 1.5, this.getZ(), 10, 0.8, 0.4, 0.8, 0.04);
-		pilot.sendOverlayMessage(Component.literal("§a§l[Кровать] §fОтдохнул в своём транспорте! (+6 сердец, сытость, сняты яд и огонь)"));
 	}
 
 	@Override
@@ -327,9 +260,19 @@ public class CustomVehicleEntity extends PathfinderMob {
 		super.tickRidden(player, travelVector);
 		this.fallDistance = 0.0f;
 		player.fallDistance = 0.0f;
+		this.wasRidden = true;
+		this.autoParkTicks = 0;
+		this.lastDriverId = player.getUUID();
 
-		this.setYRot(player.getYRot());
-		this.yRotO = this.getYRot();
+		// Real A/D steering (no crab-strafing, no mouse-snapping the whole house!)
+		float turnRate = (Math.abs(this.currentSpeed) > 0.05 ? 4.8f : 3.2f);
+		if (Math.abs(travelVector.x) > 0.01) {
+			float steerSign = this.currentSpeed < -0.05 ? -1.0f : 1.0f;
+			float deltaYaw = (float) (-Math.signum(travelVector.x) * turnRate * steerSign);
+			this.setYRot(this.getYRot() + deltaYaw);
+			player.setYRot(player.getYRot() + deltaYaw);
+			player.yRotO += deltaYaw;
+		}
 		this.yBodyRot = this.getYRot();
 		this.yHeadRot = this.getYRot();
 
@@ -349,26 +292,35 @@ public class CustomVehicleEntity extends PathfinderMob {
 		}
 
 		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
-		Vec3 right = new Vec3(-fwd.z, 0.0, fwd.x);
 		boolean turbo = player.isSprinting();
-
 		double engineBonus = Math.min(this.engineCount, 8) * 0.16;
-		double maxSpd;
+		double maxFwd;
 		if (onFluid) {
 			double boatBase = 0.65 + Math.min(this.pontoonCount, 6) * 0.06 + engineBonus;
-			maxSpd = turbo ? Math.min(2.35, boatBase * 1.45) : Math.min(2.0, boatBase);
+			maxFwd = turbo ? Math.min(2.35, boatBase * 1.45) : Math.min(2.0, boatBase);
 		} else {
 			double landBase = (this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.05) : 0.18) + engineBonus;
-			maxSpd = turbo ? Math.min(2.25, landBase * 1.5) : Math.min(1.9, landBase);
+			maxFwd = turbo ? Math.min(2.25, landBase * 1.5) : Math.min(1.9, landBase);
+		}
+		double maxRev = maxFwd * 0.45;
+		double accel = 0.055 + Math.min(this.engineCount, 8) * 0.015;
+
+		// Smooth W/S throttle, braking, coasting & reverse!
+		if (travelVector.z > 0.01) {
+			this.currentSpeed = Math.min(maxFwd, this.currentSpeed + accel);
+		} else if (travelVector.z < -0.01) {
+			if (this.currentSpeed > 0.05) {
+				this.currentSpeed = Math.max(0.0, this.currentSpeed - accel * 2.2);
+			} else {
+				this.currentSpeed = Math.max(-maxRev, this.currentSpeed - accel * 0.8);
+			}
+		} else {
+			this.currentSpeed *= onFluid ? 0.94 : 0.88;
+			if (Math.abs(this.currentSpeed) < 0.015) this.currentSpeed = 0.0;
 		}
 
-		Vec3 horiz = Vec3.ZERO;
-		if (Math.abs(travelVector.z) > 0.01) horiz = horiz.add(fwd.scale(travelVector.z * maxSpd));
-		if (Math.abs(travelVector.x) > 0.01) horiz = horiz.add(right.scale(-travelVector.x * maxSpd * 0.62));
-		if (this.nitroTicks > 0) {
-			double burst = 0.55 + Math.min(this.engineCount, 6) * 0.12;
-			horiz = horiz.add(fwd.scale(burst));
-		}
+		double totalSpd = this.currentSpeed + (this.nitroTicks > 0 ? (0.55 + Math.min(this.engineCount, 6) * 0.12) : 0.0);
+		Vec3 horiz = fwd.scale(totalSpd);
 
 		double vy;
 		if (onFluid) {
@@ -380,8 +332,7 @@ public class CustomVehicleEntity extends PathfinderMob {
 			vy = this.onGround() ? -0.05 : Math.max(-0.85, this.getDeltaMovement().y - 0.08);
 		}
 
-		Vec3 prev = this.getDeltaMovement();
-		this.setDeltaMovement(Mth.lerp(0.45, prev.x, horiz.x), vy, Mth.lerp(0.45, prev.z, horiz.z));
+		this.setDeltaMovement(horiz.x, vy, horiz.z);
 
 		if (this.level() instanceof ServerLevel sl && player instanceof ServerPlayer pilot) {
 			if (isDrillOn() && this.drillCount > 0 && this.drillCd <= 0) {
@@ -392,7 +343,7 @@ public class CustomVehicleEntity extends PathfinderMob {
 				if (this.nitroTicks > 0) {
 					sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, stern.x, stern.y + 0.15, stern.z, 5, 0.4, 0.15, 0.4, 0.08);
 					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, stern.x, stern.y + 0.15, stern.z, 4, 0.45, 0.2, 0.45, 0.12);
-				} else if (this.engineCount > 0 && this.tickCount % 2 == 0) {
+				} else if (this.engineCount > 0) {
 					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.15, stern.z, Math.min(4, this.engineCount), 0.35, 0.1, 0.35, 0.04);
 				}
 				if (onFluid) {
@@ -635,7 +586,6 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.setHealth(this.getMaxHealth());
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.ramCd > 0) this.ramCd--;
-		if (this.bedCd > 0) this.bedCd--;
 		if (this.nitroTicks > 0) this.nitroTicks--;
 		if (this.nitroCd > 0) this.nitroCd--;
 
@@ -646,6 +596,15 @@ public class CustomVehicleEntity extends PathfinderMob {
 			tickBlockHazards(sl);
 		}
 		if (!this.isVehicle()) {
+			if (this.wasRidden) {
+				this.currentSpeed *= 0.65;
+				this.autoParkTicks++;
+				if (this.autoParkTicks >= 4) {
+					ServerPlayer driver = this.lastDriverId != null ? sl.getServer().getPlayerList().getPlayer(this.lastDriverId) : null;
+					parkAndUnpack(sl, driver);
+					return;
+				}
+			}
 			double surfY = this.pontoonCount > 0 ? findFluidSurfaceY() : Double.NaN;
 			boolean onFluid = !Double.isNaN(surfY);
 			this.entityData.set(DATA_BOAT_MODE, onFluid);
@@ -823,7 +782,17 @@ public class CustomVehicleEntity extends PathfinderMob {
 
 		sl.playSound(null, base, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.9f, 1.1f);
 		sl.sendParticles(ParticleTypes.CLOUD, base.getX() + 0.5, base.getY() + 0.8, base.getZ() + 0.5, 16, 1.1, 0.6, 1.1, 0.04);
-		sp.sendOverlayMessage(Component.literal("§a[Транспорт] §fПрипаркован! Все блоки и сундуки возвращены в мир."));
+		if (sp != null && sp.isAlive() && sp.distanceToSqr(this) < 64.0) {
+			BlockPos pFeet = sp.blockPosition();
+			BlockPos pHead = pFeet.above();
+			if (!sl.getBlockState(pFeet).getCollisionShape(sl, pFeet).isEmpty()
+					|| !sl.getBlockState(pHead).getCollisionShape(sl, pHead).isEmpty()) {
+				sp.teleportTo(base.getX() + 0.5, base.getY() + this.seatLocalY + 1.0, base.getZ() + 0.5);
+			}
+		}
+		if (sp != null) {
+			sp.sendOverlayMessage(Component.literal("§a[Транспорт] §fПрипаркован — пользуйся реальными блоками, сундуками и кроватью! §7(ПКМ по креслу чтобы снова поехать)"));
+		}
 		this.discard();
 		return true;
 	}
@@ -845,7 +814,7 @@ public class CustomVehicleEntity extends PathfinderMob {
 				sp.sendOverlayMessage(Component.literal(
 						"§6[Транспорт] §fШины:" + this.tireCount + " Понт:" + this.pontoonCount
 								+ " Двиг:" + this.engineCount + " Бур:" + this.drillCount
-								+ " | §eПробел§f-Нитро §eCtrl§f-Турбо §eG§f-Бур §eV§f-Верстак §eR§f-Сундуки §eM§f-Кровать §eShift+ПКМ§f-Парк"
+								+ " | §eWASD§f-Руль/Газ §eCtrl§f-Турбо §eПробел§f-Нитро §eG§f-Бур §eShift§f-Выйти и припарковать"
 				));
 				return InteractionResult.SUCCESS;
 			}

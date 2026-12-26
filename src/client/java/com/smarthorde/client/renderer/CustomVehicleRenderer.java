@@ -15,9 +15,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -75,10 +77,12 @@ public class CustomVehicleRenderer extends EntityRenderer<CustomVehicleEntity, C
 	@Override
 	public void extractRenderState(CustomVehicleEntity entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
-		state.yRot = entity.getYRot();
+		state.yRot = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
 		state.drillOn = entity.isDrillOn();
-		double speed = entity.getDeltaMovement().horizontalDistance();
-		state.wheelSpin = (float) ((entity.tickCount + partialTick) * Math.min(2.2, speed * 1.45));
+		Vec3 fwd = Vec3.directionFromRotation(0.0f, entity.getYRot());
+		double signedSpeed = entity.getDeltaMovement().dot(fwd);
+		double wheelDir = Math.abs(signedSpeed) > 0.01 ? Math.signum(signedSpeed) : 0.0;
+		state.wheelSpin = (float) ((entity.tickCount + partialTick) * Math.min(2.4, Math.abs(signedSpeed) * 1.65) * wheelDir);
 		state.drillSpin = state.drillOn ? (entity.tickCount + partialTick) * 0.65f : 0.0f;
 
 		String sync = entity.getPartsSync();
