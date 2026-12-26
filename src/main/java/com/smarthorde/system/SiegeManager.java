@@ -254,6 +254,21 @@ public final class SiegeManager {
 					}
 				}
 			}
+			// Rare cosmic encounter: Silver Surfer descends from the night sky!
+			if (isNight && level.canSeeSky(player.blockPosition()) && rng.nextFloat() < 0.025f
+					&& level.getEntitiesOfClass(com.smarthorde.entity.boss.SilverSurferEntity.class, player.getBoundingBox().inflate(140.0)).isEmpty()) {
+				double ang = rng.nextDouble() * Math.PI * 2.0;
+				double sx = player.getX() + Math.cos(ang) * 28.0;
+				double sz = player.getZ() + Math.sin(ang) * 28.0;
+				double sy = Math.max(player.getY() + 18.0, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) sx, (int) sz) + 14.0);
+				com.smarthorde.entity.boss.SilverSurferEntity surfer = ModEntities.SILVER_SURFER.create(level, EntitySpawnReason.NATURAL);
+				if (surfer != null) {
+					surfer.setPos(sx, sy, sz);
+					surfer.setTarget(player);
+					level.addFreshEntity(surfer);
+					level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.2f, 1.35f);
+				}
+			}
 		}
 	}
 

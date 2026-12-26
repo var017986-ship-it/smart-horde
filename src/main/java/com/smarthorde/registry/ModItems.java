@@ -16,6 +16,7 @@ import com.smarthorde.item.PowderLauncherItem;
 import com.smarthorde.item.SculkSpearItem;
 import com.smarthorde.item.SeismicShieldItem;
 import com.smarthorde.item.ShadowBladeItem;
+import com.smarthorde.item.SilverBoardItem;
 import com.smarthorde.item.TurretDroneItem;
 import com.smarthorde.item.VoidHarpoonItem;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
@@ -280,6 +281,12 @@ public final class ModItems {
 			new TurretDroneItem(baseProps("turret_drone_item").stacksTo(4).rarity(Rarity.RARE))
 	);
 
+	// Guaranteed Silver Surfer Boss trophy: rideable flying liquid-chrome surfboard glider!
+	public static final Item SILVER_BOARD_ITEM = register(
+			"silver_board_item",
+			new SilverBoardItem(baseProps("silver_board_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -334,6 +341,7 @@ public final class ModItems {
 							output.accept(STARK_LEGGINGS);
 							output.accept(STARK_BOOTS);
 							output.accept(TURRET_DRONE_ITEM);
+							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

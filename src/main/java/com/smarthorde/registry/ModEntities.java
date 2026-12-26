@@ -10,6 +10,7 @@ import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
+import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
@@ -17,6 +18,7 @@ import com.smarthorde.entity.boss.BuilderShardEntity;
 import com.smarthorde.entity.boss.KrakenEntity;
 import com.smarthorde.entity.boss.ObsidianGolemEntity;
 import com.smarthorde.entity.boss.PurpurGolemEntity;
+import com.smarthorde.entity.boss.SilverSurferEntity;
 import com.smarthorde.entity.livestock.ZombieChickenEntity;
 import com.smarthorde.entity.livestock.ZombieCowEntity;
 import com.smarthorde.entity.livestock.ZombiePigEntity;
@@ -290,6 +292,22 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	public static final EntityType<SilverSurferEntity> SILVER_SURFER = register(
+			"silver_surfer",
+			EntityType.Builder.of(SilverSurferEntity::new, MobCategory.MONSTER)
+					.sized(1.1f, 2.3f)
+					.fireImmune()
+					.clientTrackingRange(16)
+	);
+
+	public static final EntityType<SilverBoardEntity> SILVER_BOARD = register(
+			"silver_board",
+			EntityType.Builder.of(SilverBoardEntity::new, MobCategory.MISC)
+					.sized(1.4f, 0.45f)
+					.fireImmune()
+					.clientTrackingRange(16)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -326,5 +344,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(SPARTAN_VILLAGER, SpartanVillagerEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(VILLAGE_GUARD, VillageGuardEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(TURRET_DRONE, TurretDroneEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SILVER_SURFER, SilverSurferEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SILVER_BOARD, SilverBoardEntity.createAttributes());
 	}
 }

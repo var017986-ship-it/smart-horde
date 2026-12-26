@@ -23,6 +23,8 @@ import com.smarthorde.client.renderer.MiniSkeletonRenderer;
 import com.smarthorde.client.renderer.NukeRenderer;
 import com.smarthorde.client.renderer.ObsidianGolemRenderer;
 import com.smarthorde.client.renderer.PurpurGolemRenderer;
+import com.smarthorde.client.renderer.SilverBoardRenderer;
+import com.smarthorde.client.renderer.SilverSurferRenderer;
 import com.smarthorde.client.renderer.SpartanVillagerRenderer;
 import com.smarthorde.client.renderer.SusCreeperRenderer;
 import com.smarthorde.client.renderer.TentacleWhipRenderer;
@@ -98,6 +100,8 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.SPARTAN_VILLAGER, SpartanVillagerRenderer::new);
 		EntityRendererRegistry.register(ModEntities.VILLAGE_GUARD, VillageGuardRenderer::new);
 		EntityRendererRegistry.register(ModEntities.TURRET_DRONE, TurretDroneRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SILVER_SURFER, SilverSurferRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SILVER_BOARD, SilverBoardRenderer::new);
 
 		SmartHordeUpdater.init();
 

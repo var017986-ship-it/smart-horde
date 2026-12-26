@@ -358,6 +358,23 @@ public final class ShowcaseBuilder {
 						VillageFortressManager.fortifyCommand(player.level(), player);
 						return 1;
 					}))
+					.then(Commands.literal("surfer").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						com.smarthorde.entity.boss.SilverSurferEntity s = ModEntities.SILVER_SURFER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (s != null) {
+							s.setPos(player.getX() + player.getLookAngle().x * 12.0, player.getY() + 6.0, player.getZ() + player.getLookAngle().z * 12.0);
+							s.setTarget(player);
+							player.level().addFreshEntity(s);
+							player.sendSystemMessage(Component.literal("§f§l[Smart Horde] Серебряный Сёрфер (260 HP) явился с небес! §7После смерти гарантированно падает его летающий Глайдер!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("board").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.SILVER_BOARD_ITEM));
+						player.sendSystemMessage(Component.literal("§f[Smart Horde] Выдан Глайдер Серебряного Сёрфера! ПКМ — взлететь, WASD+взгляд — лететь в 3D, Ctrl — гиперускорение, Shift — слезть (вернётся в инвентарь!)."));
+						return 1;
+					}))
 					.then(Commands.literal("nuke").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						ServerLevel sl = player.level();

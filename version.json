@@ -1,6 +1,6 @@
 {
-  "version": "1.0.8",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.8/smarthorde-1.0.8.jar",
-  "sha256": "53be00c016224aa104bf2782833dd05023c4651cb5cfddbb0f696311e1f7021c",
-  "changelog": "ЛКМ: новое самоуничтожение Меха и Ядерная бомба Старка, Дрон-Турель с пулями, укреплённые деревни (стены/башни/ворота) и отряд 25 воинов при ударе жителя"
+  "version": "1.0.9",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.9/smarthorde-1.0.9.jar",
+  "sha256": "662487ecd8b76d8a872fafb090cd8a9e3d9be64d9223e2af27d80e986a7be276",
+  "changelog": "Босс Серебряный Сёрфер (260 HP, космические лучи, таран, сверхновая) + его летающий 3D-Глайдер (100% дроп)"
 }
