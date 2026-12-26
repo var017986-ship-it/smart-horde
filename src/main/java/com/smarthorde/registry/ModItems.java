@@ -2,16 +2,19 @@ package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.item.AbyssalTentacleItem;
+import com.smarthorde.item.BlackHoleGrenadeItem;
 import com.smarthorde.item.BoneDaggerItem;
 import com.smarthorde.item.BoneShotgunItem;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.item.ChampionHammerItem;
 import com.smarthorde.item.ChainLauncherItem;
 import com.smarthorde.item.ChainTrolleyItem;
+import com.smarthorde.item.CyborgWolfItem;
 import com.smarthorde.item.GunpowderGrenadeItem;
 import com.smarthorde.item.InfectionScytheItem;
 import com.smarthorde.item.LavaCruiserItem;
 import com.smarthorde.item.MinerBoomerangItem;
+import com.smarthorde.item.MobileBaseItem;
 import com.smarthorde.item.ObsidianCleaverItem;
 import com.smarthorde.item.OrbitalDesignatorItem;
 import com.smarthorde.item.OrbitalSatelliteItem;
@@ -320,6 +323,24 @@ public final class ModItems {
 			new LavaCruiserItem(baseProps("lava_cruiser_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
 	);
 
+	// Cyborg Wolf companion / Cyber-Bike / 27-slot backpack!
+	public static final Item CYBORG_WOLF_ITEM = register(
+			"cyborg_wolf_item",
+			new CyborgWolfItem(baseProps("cyborg_wolf_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	// Black Hole Gravity Anomaly Grenade!
+	public static final Item BLACK_HOLE_GRENADE_ITEM = register(
+			"black_hole_grenade_item",
+			new BlackHoleGrenadeItem(baseProps("black_hole_grenade_item").stacksTo(16).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	// Full Mobile Home RV (drill, boat/lava mode, bed, crafting, ender chest, 27-slot chest, 2 seats!)
+	public static final Item MOBILE_BASE_ITEM = register(
+			"mobile_base_item",
+			new MobileBaseItem(baseProps("mobile_base_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
+	);
+
 	// Portable Handheld Flashlight (dynamic level-15 light in air & water in either hand!)
 	public static final Item FLASHLIGHT = register(
 			"flashlight",
@@ -395,6 +416,9 @@ public final class ModItems {
 							output.accept(ORBITAL_SATELLITE_ITEM);
 							output.accept(ORBITAL_DESIGNATOR_ITEM);
 							output.accept(LAVA_CRUISER_ITEM);
+							output.accept(CYBORG_WOLF_ITEM);
+							output.accept(BLACK_HOLE_GRENADE_ITEM);
+							output.accept(MOBILE_BASE_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);

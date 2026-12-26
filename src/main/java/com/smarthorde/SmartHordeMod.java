@@ -164,6 +164,11 @@ public class SmartHordeMod implements ModInitializer {
 					com.smarthorde.system.StarkArmorManager.launchNuke(sl, player);
 				} else if (code == 7 && player.getVehicle() instanceof com.smarthorde.entity.LavaCruiserEntity cruiser) {
 					cruiser.fireDeckCannon(sl, player);
+				} else if (player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity rv) {
+					if (code == 8) rv.toggleDrill(sl, player);
+					else if (code == 9) rv.openWorkbench(player);
+					else if (code == 10) rv.openEnderChest(player);
+					else if (code == 11) rv.useBuiltInBed(sl, player);
 				} else if (player.getVehicle() instanceof LimbMechEntity mech) {
 					if (code == 1) {
 						mech.triggerDrill(sl);

@@ -366,6 +366,24 @@ public final class ShowcaseBuilder {
 						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выдан Лавовый Крейсер! §7ПКМ по лаве/воде/земле — спустить, ПКМ — сесть, Ctrl — турбо-ход, ПКМ внутри — палубная пушка, таран сбивает мобов автоматически!"));
 						return 1;
 					}))
+					.then(Commands.literal("rv").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.MOBILE_BASE_ITEM));
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выдан Дом на Колёсах! §7ПКМ — поставить, ПКМ — сесть (2 места), Shift+ПКМ — Сундук 27 слотов; внутри: G — Бур 3×3, V — Верстак, R — Эндер-сундук, M — Кровать, на воде/лаве — Катер!"));
+						return 1;
+					}))
+					.then(Commands.literal("wolf").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.CYBORG_WOLF_ITEM));
+						player.sendSystemMessage(Component.literal("§b§l[Smart Horde] Выдан Волк-Киборг! §7ПКМ — призвать / оседлать (байк), Shift+ПКМ — рюкзак (27 слотов), сам бьёт врагов на 12 урона!"));
+						return 1;
+					}))
+					.then(Commands.literal("blackhole").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.BLACK_HOLE_GRENADE_ITEM, 4));
+						player.sendSystemMessage(Component.literal("§5§l[Smart Horde] Выданы 4 Гранаты «Чёрная Дыра»! §7ПКМ — бросок, 4 сек стягивает всех мобов и взрывает!"));
+						return 1;
+					}))
 					.then(Commands.literal("garrison").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						VillageFortressManager.spawn25WarriorSquad(player.level(), player, player.blockPosition());

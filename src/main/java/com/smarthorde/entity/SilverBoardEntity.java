@@ -55,8 +55,15 @@ public class SilverBoardEntity extends PathfinderMob {
 	}
 
 	@Override
+	protected boolean canAddPassenger(Entity passenger) {
+		return this.getPassengers().size() < 2;
+	}
+
+	@Override
 	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-		return new Vec3(0.0, 0.24, 0.0);
+		int idx = this.getPassengers().indexOf(passenger);
+		double zOff = (idx <= 0) ? -0.35 : 0.55; // Front pilot + rear friend!
+		return new Vec3(0.0, 0.24, zOff);
 	}
 
 	@Override
@@ -141,7 +148,7 @@ public class SilverBoardEntity extends PathfinderMob {
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-		if (!this.level().isClientSide() && !player.isPassenger() && this.getPassengers().isEmpty()) {
+		if (!this.level().isClientSide() && !player.isPassenger() && this.getPassengers().size() < 2) {
 			player.startRiding(this, true, false);
 			return InteractionResult.SUCCESS;
 		}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {"E":"minecraft:ender_eye","C":"minecraft:crying_obsidian","S":"minecraft:echo_shard","G":"minecraft:gunpowder"},
+  "pattern": [" E ","CSC"," G "],
+  "result": {"id": "smarthorde:black_hole_grenade_item", "count": 2}
+}

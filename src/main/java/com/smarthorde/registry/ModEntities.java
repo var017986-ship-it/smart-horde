@@ -1,9 +1,11 @@
 package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
+import com.smarthorde.entity.BlackHoleEntity;
 import com.smarthorde.entity.BlackMerchantEntity;
 import com.smarthorde.entity.BomberZombieEntity;
 import com.smarthorde.entity.CarrierSkeletonEntity;
+import com.smarthorde.entity.CyborgWolfEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
 import com.smarthorde.entity.LavaCruiserEntity;
@@ -11,6 +13,7 @@ import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
+import com.smarthorde.entity.MobileBaseEntity;
 import com.smarthorde.entity.OrbitalBeamEntity;
 import com.smarthorde.entity.OrbitalSatelliteEntity;
 import com.smarthorde.entity.SilverBoardEntity;
@@ -335,6 +338,30 @@ public final class ModEntities {
 					.clientTrackingRange(16)
 	);
 
+	public static final EntityType<CyborgWolfEntity> CYBORG_WOLF = register(
+			"cyborg_wolf",
+			EntityType.Builder.of(CyborgWolfEntity::new, MobCategory.MISC)
+					.sized(0.95f, 1.05f)
+					.fireImmune()
+					.clientTrackingRange(14)
+	);
+
+	public static final EntityType<BlackHoleEntity> BLACK_HOLE = register(
+			"black_hole",
+			EntityType.Builder.of(BlackHoleEntity::new, MobCategory.MISC)
+					.sized(1.5f, 1.5f)
+					.fireImmune()
+					.clientTrackingRange(20)
+	);
+
+	public static final EntityType<MobileBaseEntity> MOBILE_BASE = register(
+			"mobile_base",
+			EntityType.Builder.of(MobileBaseEntity::new, MobCategory.MISC)
+					.sized(2.8f, 2.5f)
+					.fireImmune()
+					.clientTrackingRange(18)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -374,5 +401,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(SILVER_SURFER, SilverSurferEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SILVER_BOARD, SilverBoardEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(LAVA_CRUISER, LavaCruiserEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CYBORG_WOLF, CyborgWolfEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MOBILE_BASE, MobileBaseEntity.createAttributes());
 	}
 }

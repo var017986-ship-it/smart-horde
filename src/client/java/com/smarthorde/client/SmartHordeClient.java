@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.client.renderer.AncientBuilderRenderer;
 import com.smarthorde.client.renderer.BackroomsStalkerRenderer;
+import com.smarthorde.client.renderer.BlackHoleRenderer;
 import com.smarthorde.client.renderer.BlackMerchantRenderer;
 import com.smarthorde.client.renderer.BomberZombieRenderer;
 import com.smarthorde.client.renderer.BonkDogeRenderer;
@@ -12,6 +13,7 @@ import com.smarthorde.client.renderer.DoppelgangerRenderer;
 import com.smarthorde.client.renderer.BuilderCloneRenderer;
 import com.smarthorde.client.renderer.BuilderShardRenderer;
 import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
+import com.smarthorde.client.renderer.CyborgWolfRenderer;
 import com.smarthorde.client.renderer.GigachadZombieRenderer;
 import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
 import com.smarthorde.client.renderer.JohnCenaCreeperRenderer;
@@ -21,6 +23,7 @@ import com.smarthorde.client.renderer.LimbMechRenderer;
 import com.smarthorde.client.renderer.MagmaWormRenderer;
 import com.smarthorde.client.renderer.MinerZombieRenderer;
 import com.smarthorde.client.renderer.MiniSkeletonRenderer;
+import com.smarthorde.client.renderer.MobileBaseRenderer;
 import com.smarthorde.client.renderer.NukeRenderer;
 import com.smarthorde.client.renderer.ObsidianGolemRenderer;
 import com.smarthorde.client.renderer.OrbitalBeamRenderer;
@@ -109,6 +112,9 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.ORBITAL_SATELLITE, OrbitalSatelliteRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ORBITAL_BEAM, OrbitalBeamRenderer::new);
 		EntityRendererRegistry.register(ModEntities.LAVA_CRUISER, LavaCruiserRenderer::new);
+		EntityRendererRegistry.register(ModEntities.CYBORG_WOLF, CyborgWolfRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BLACK_HOLE, BlackHoleRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MOBILE_BASE, MobileBaseRenderer::new);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
@@ -141,11 +147,14 @@ public class SmartHordeClient implements ClientModInitializer {
 				return;
 			}
 			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
+			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity;
 			boolean wearingStark = StarkArmorManager.isWearingFullStark(client.player);
-			boolean holdingStaff = !ridingMech && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
+			boolean holdingStaff = !ridingMech && !ridingRv && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
 					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));
 			while (openEnderChestKey.consumeClick()) {
-				if (ridingMech) {
+				if (ridingRv) {
+					ClientPlayNetworking.send(new MechDrillPayload(10)); // R = RV Ender Chest
+				} else if (ridingMech) {
 					ClientPlayNetworking.send(new MechDrillPayload(3)); // R = GIANT HAND CRUSH (moved off LMB!)
 				} else if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_ENDER_CHEST));
@@ -154,7 +163,9 @@ public class SmartHordeClient implements ClientModInitializer {
 				}
 			}
 			while (openWorkbenchKey.consumeClick()) {
-				if (holdingStaff) {
+				if (ridingRv) {
+					ClientPlayNetworking.send(new MechDrillPayload(9)); // V = RV Crafting Table
+				} else if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_WORKBENCH));
 				}
 			}
@@ -174,12 +185,16 @@ public class SmartHordeClient implements ClientModInitializer {
 			}
 			mechAttackWasDown = lmbDown;
 			while (mechSkyBarrageKey.consumeClick()) {
-				if (ridingMech) {
+				if (ridingRv) {
+					ClientPlayNetworking.send(new MechDrillPayload(11)); // M = RV Bed / Rest
+				} else if (ridingMech) {
 					ClientPlayNetworking.send(new MechDrillPayload(4)); // M = GIANT ENERGY SWORD (20s active, huge 10.5-blk reach, 34 DMG!)
 				}
 			}
 			qWasDown = false;
-			if (mechDrillKey.isDown() && ridingMech) {
+			if (ridingRv && mechDrillKey.consumeClick()) {
+				ClientPlayNetworking.send(new MechDrillPayload(8)); // G = toggle RV 3x3 Drill!
+			} else if (mechDrillKey.isDown() && ridingMech) {
 				ClientPlayNetworking.send(new MechDrillPayload(1));
 			}
 
