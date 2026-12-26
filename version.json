@@ -1,6 +1,6 @@
 {
-  "version": "1.1.2",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.2/smarthorde-1.1.2.jar",
-  "sha256": "48ed0abb9d938ec84d30313d8f04c99cf936ab575ad7c9e24d6d7f1aa4753269",
-  "changelog": "Пальцы и новая анимация меча у Меха (меч закреплён в кулаке), 3 новых дрона (Лазерный, Гранатомётный, Дрон-Пила) в Слоте Дрона и новый чистый мир"
+  "version": "1.1.3",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.3/smarthorde-1.1.3.jar",
+  "sha256": "26dff44e3a3e07295471bbd6fd7461397b3b2c855e12422be35c0eecb3e7c2ed",
+  "changelog": "Фикс 3D-полёта Глайдера Серебряного Сёрфера + пальцы/анимация меча Меха + 3 новых дрона (Лазер/Гранаты/Пила) + новый чистый мир"
 }
