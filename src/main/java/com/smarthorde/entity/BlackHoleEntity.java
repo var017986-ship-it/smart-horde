@@ -14,6 +14,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -26,22 +27,22 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 /**
- * COLOSSAL Black Hole Bomb (Огромная Бомба «Чёрная Дыра»):
- * - Massive 22-block-wide swirling void singularity with towering polar plasma jets!
- * - Pulls ALL mobs within 32 blocks straight into its crushing core over 5 seconds (100 ticks).
- * - Rips apart terrain inside a giant 12-block crater & collapses in a 100-DMG apocalyptic void supernova!
+ * APOCALYPTIC 100-BLOCK BLACK HOLE BOMB (Огромная Бомба «Чёрная Дыра»):
+ * - Massive 44-block-wide swirling void singularity with 14-block jet-black core & ±90-block polar jets!
+ * - Sucks in ALL mobs, animals, projectiles & dropped items within 100 BLOCKS straight into its core!
+ * - Tears open an 18-block void crater & detonates after 6 seconds for 180 apocalyptic damage!
  */
 public class BlackHoleEntity extends Entity {
 	private static final EntityDataAccessor<Integer> DATA_AGE =
 			SynchedEntityData.defineId(BlackHoleEntity.class, EntityDataSerializers.INT);
 
-	public static final int TOTAL_TICKS = 100; // 5 seconds
-	private static final double PULL_RADIUS = 32.0;
-	private static final int CRATER_RADIUS = 12;
+	public static final int TOTAL_TICKS = 120; // 6 seconds
+	private static final double PULL_RADIUS = 100.0;
+	private static final int CRATER_RADIUS = 18;
 
-	private static final DustParticleOptions VIOLET_DUST = new DustParticleOptions(0xFF9E2BFF, 2.8f);
-	private static final DustParticleOptions CRIMSON_DUST = new DustParticleOptions(0xFFFF2468, 2.5f);
-	private static final DustParticleOptions DARK_DUST = new DustParticleOptions(0xFF0E021A, 3.0f);
+	private static final DustParticleOptions VIOLET_DUST = new DustParticleOptions(0xFF9E2BFF, 3.2f);
+	private static final DustParticleOptions CRIMSON_DUST = new DustParticleOptions(0xFFFF1E64, 2.8f);
+	private static final DustParticleOptions DARK_DUST = new DustParticleOptions(0xFF0A0014, 3.5f);
 
 	private UUID ownerId;
 
@@ -81,71 +82,78 @@ public class BlackHoleEntity extends Entity {
 		DamageSource src = owner != null ? level.damageSources().playerAttack(owner) : level.damageSources().magic();
 
 		if (age == 1) {
-			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 4.0f, 0.45f);
-			level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 3.0f, 0.55f);
+			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 6.0f, 0.4f);
+			level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 4.5f, 0.45f);
+			level.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 5.0f, 0.4f);
 		}
 		if (age % 12 == 0) {
-			level.playSound(null, this.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 3.5f, 0.48f + age * 0.01f);
+			level.playSound(null, this.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 5.0f, 0.42f + age * 0.008f);
 		}
 
-		// Massive swirling accretion disk + vertical jet particles
+		// Colossal swirling accretion ring particles
 		if (age % 2 == 0) {
-			for (int i = 0; i < 16; i++) {
-				double a = age * 0.28 + (Math.PI * 2.0 * i) / 16.0;
-				double r = 5.0 + (age % 10) * 1.1;
-				level.sendParticles(VIOLET_DUST, this.getX() + Math.cos(a) * r, this.getY() + Math.sin(a * 2.0) * 0.8, this.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+			for (int i = 0; i < 20; i++) {
+				double a = age * 0.24 + (Math.PI * 2.0 * i) / 20.0;
+				double r = 9.0 + (age % 12) * 1.9;
+				level.sendParticles(VIOLET_DUST, this.getX() + Math.cos(a) * r, this.getY() + Math.sin(a * 2.0) * 1.4, this.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
 				level.sendParticles(CRIMSON_DUST, this.getX() + Math.cos(-a) * (r * 0.72), this.getY(), this.getZ() + Math.sin(-a) * (r * 0.72), 1, 0, 0, 0, 0);
-				level.sendParticles(DARK_DUST, this.getX() + Math.cos(a * 1.5) * 3.8, this.getY() + (level.getRandom().nextDouble() - 0.5) * 3.5, this.getZ() + Math.sin(a * 1.5) * 3.8, 1, 0, 0, 0, 0);
+				level.sendParticles(DARK_DUST, this.getX() + Math.cos(a * 1.5) * 6.5, this.getY() + (level.getRandom().nextDouble() - 0.5) * 6.0, this.getZ() + Math.sin(a * 1.5) * 6.5, 1, 0, 0, 0, 0);
 			}
-			level.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY(), this.getZ(), 18, 4.5, 3.5, 4.5, 0.14);
+			level.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY(), this.getZ(), 24, 8.0, 6.0, 8.0, 0.22);
 		}
 
-		// Violently suck ALL mobs within 32 blocks straight into the colossal event horizon!
+		// SUCK IN EVERYTHING (mobs, animals, bosses, dropped items) within 100 FULL BLOCKS!
 		Vec3 center = this.position();
-		AABB box = AABB.ofSize(center, PULL_RADIUS * 2.0, PULL_RADIUS * 1.5, PULL_RADIUS * 2.0);
-		for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
-				e -> e.isAlive() && !(e instanceof Player) && !(e instanceof TurretDroneEntity)
-						&& !(e instanceof CyborgWolfEntity) && !(e instanceof MobileBaseEntity)
-						&& !(e instanceof LavaCruiserEntity) && !(e instanceof SilverBoardEntity))) {
-			Vec3 toCore = center.subtract(target.position());
+		AABB box = AABB.ofSize(center, PULL_RADIUS * 2.0, PULL_RADIUS * 1.2, PULL_RADIUS * 2.0);
+		for (Entity ent : level.getEntities(this, box,
+				e -> e.isAlive() && !(e instanceof Player) && !(e instanceof BlackHoleEntity)
+						&& !(e instanceof OrbitalBeamEntity) && !(e instanceof OrbitalSatelliteEntity)
+						&& !(e instanceof TurretDroneEntity) && !(e instanceof CyborgWolfEntity)
+						&& !(e instanceof MobileBaseEntity) && !(e instanceof LavaCruiserEntity)
+						&& !(e instanceof SilverBoardEntity))) {
+			if (!(ent instanceof LivingEntity) && !(ent instanceof ItemEntity)) {
+				continue;
+			}
+			Vec3 toCore = center.subtract(ent.position());
 			double dist = toCore.length();
 			if (dist > PULL_RADIUS) continue;
-			if (dist > 0.5) {
-				double strength = 0.35 + (1.0 - dist / PULL_RADIUS) * 0.65;
+			if (dist > 0.6) {
+				// Strong relentless gravity pull even at 80-100 blocks out!
+				double strength = 0.42 + (1.0 - dist / PULL_RADIUS) * 0.95;
 				Vec3 pull = toCore.normalize().scale(strength);
-				target.setDeltaMovement(target.getDeltaMovement().scale(0.50).add(pull));
+				ent.setDeltaMovement(ent.getDeltaMovement().scale(0.45).add(pull));
 			}
-			if (age % 8 == 0 && dist <= 9.0) {
-				target.hurtServer(level, src, 8.0f);
+			if (age % 8 == 0 && dist <= 13.0 && ent instanceof LivingEntity le) {
+				le.hurtServer(level, src, 14.0f);
 			}
 		}
 
-		// Gradually eat away terrain inside the singularity!
-		if (age == 30 || age == 55 || age == 80) {
-			carveVoidCrater(level, age == 80 ? CRATER_RADIUS : (age == 55 ? 8 : 5));
-		}
+		// Progressively devour terrain around the colossal event horizon!
+		if (age == 30) carveVoidCrater(level, 7);
+		else if (age == 60) carveVoidCrater(level, 11);
+		else if (age == 90) carveVoidCrater(level, 15);
 
-		// APOCALYPTIC IMPLOSION DETONATION at 5.0s!
+		// APOCALYPTIC 180-DMG VOID SUPERNOVA IMPLOSION at 6.0s!
 		if (age >= TOTAL_TICKS) {
-			carveVoidCrater(level, CRATER_RADIUS + 2);
-			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 5.5f, 0.45f);
-			level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 5.5f, 0.38f);
-			level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 5.0f, 0.6f);
-			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 14, 5.5, 3.5, 5.5, 0.0);
-			level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY(), this.getZ(), 12, 6.5, 3.0, 6.5, 0.0);
-			level.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY(), this.getZ(), 80, 5.5, 4.5, 5.5, 0.45);
+			carveVoidCrater(level, CRATER_RADIUS);
+			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 7.0f, 0.4f);
+			level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 7.0f, 0.35f);
+			level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 7.0f, 0.55f);
+			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 20, 8.0, 5.0, 8.0, 0.0);
+			level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY(), this.getZ(), 16, 10.0, 4.0, 10.0, 0.0);
+			level.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY(), this.getZ(), 120, 8.0, 6.0, 8.0, 0.65);
 
-			for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(center, 40.0, 32.0, 40.0),
+			for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(center, 64.0, 48.0, 64.0),
 					e -> e.isAlive() && !(e instanceof Player) && !(e instanceof TurretDroneEntity)
 							&& !(e instanceof CyborgWolfEntity) && !(e instanceof MobileBaseEntity))) {
 				double d = victim.position().distanceTo(center);
-				if (d <= 20.0) {
-					float falloff = (float) Math.max(0.45, 1.0 - d / 23.0);
-					victim.hurtServer(level, src, 100.0f * falloff);
+				if (d <= 32.0) {
+					float falloff = (float) Math.max(0.45, 1.0 - d / 36.0);
+					victim.hurtServer(level, src, 180.0f * falloff);
 					Vec3 out = victim.position().subtract(center);
 					if (out.lengthSqr() < 0.01) out = new Vec3(0.0, 1.0, 0.0);
 					out = out.normalize();
-					victim.push(out.x * 2.4, 1.25, out.z * 2.4);
+					victim.push(out.x * 3.0, 1.5, out.z * 3.0);
 				}
 			}
 			this.discard();

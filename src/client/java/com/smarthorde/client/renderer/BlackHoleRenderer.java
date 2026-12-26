@@ -13,10 +13,10 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 /**
- * Renders a COLOSSAL 22-block-wide Black Hole Bomb Singularity:
- * - Towering vertical polar plasma jets (±36 blocks!)
- * - Giant pulsing pitch-black event horizon core (7 blocks diameter!)
- * - Triple spinning violet / magenta / blinding-white accretion disks!
+ * Renders the APOCALYPTIC 44-block-wide Black Hole Bomb Singularity:
+ * - Sky-piercing vertical polar plasma jets (±90 blocks!)
+ * - Giant pulsing pitch-black event horizon core (14 blocks diameter!)
+ * - Triple spinning violet / crimson / blinding-white accretion disks (44 blocks diameter!)
  */
 public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity, BlackHoleRenderer.State> {
 	public static class State extends EntityRenderState {
@@ -46,39 +46,39 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity, BlackHole
 	@Override
 	public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 		float age = state.age;
-		float grow = Mth.clamp(age / 12.0f, 0.25f, 1.0f);
-		float collapse = age > BlackHoleEntity.TOTAL_TICKS - 10
-				? Math.max(0.08f, (BlackHoleEntity.TOTAL_TICKS - age) / 10.0f)
+		float grow = Mth.clamp(age / 14.0f, 0.25f, 1.0f);
+		float collapse = age > BlackHoleEntity.TOTAL_TICKS - 12
+				? Math.max(0.08f, (BlackHoleEntity.TOTAL_TICKS - age) / 12.0f)
 				: 1.0f;
-		float pulse = grow * collapse * (1.0f + Mth.sin(age * 0.42f) * 0.12f);
+		float pulse = grow * collapse * (1.0f + Mth.sin(age * 0.40f) * 0.10f);
 
 		poseStack.pushPose();
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
 			Matrix4f mat = pose.pose();
 
-			// 1. Towering vertical polar plasma jets (±36 blocks!)
-			drawCylinder(vc, mat, 1.8f * pulse, -36.0f, 36.0f, 12, age * 0.18f, 0.65f, 0.18f, 1.0f, 0.52f);
-			drawCylinder(vc, mat, 0.85f * pulse, -36.0f, 36.0f, 10, -age * 0.25f, 1.0f, 0.82f, 1.0f, 0.85f);
+			// 1. Sky-piercing vertical polar plasma jets (±90 blocks!)
+			drawCylinder(vc, mat, 3.6f * pulse, -90.0f, 90.0f, 12, age * 0.18f, 0.65f, 0.16f, 1.0f, 0.54f);
+			drawCylinder(vc, mat, 1.7f * pulse, -90.0f, 90.0f, 10, -age * 0.26f, 1.0f, 0.85f, 1.0f, 0.88f);
 
-			// 2. Giant swirling accretion disks (22-block diameter!)
-			drawDisk(vc, mat, 3.6f * pulse, 11.5f * pulse, 0.0f, 28, age * 0.22f, 0.58f, 0.12f, 1.0f, 0.86f);
-			drawDisk(vc, mat, 3.2f * pulse, 8.8f * pulse, 0.28f, 24, -age * 0.34f, 1.0f, 0.18f, 0.56f, 0.72f);
-			drawDisk(vc, mat, 2.8f * pulse, 5.2f * pulse, 0.0f, 22, age * 0.48f, 1.0f, 0.92f, 1.0f, 0.92f);
+			// 2. Giant swirling accretion disks (44-block diameter!)
+			drawDisk(vc, mat, 7.2f * pulse, 22.0f * pulse, 0.0f, 32, age * 0.20f, 0.58f, 0.10f, 1.0f, 0.88f);
+			drawDisk(vc, mat, 6.4f * pulse, 16.5f * pulse, 0.45f, 28, -age * 0.32f, 1.0f, 0.16f, 0.55f, 0.74f);
+			drawDisk(vc, mat, 5.8f * pulse, 10.2f * pulse, 0.0f, 24, age * 0.44f, 1.0f, 0.94f, 1.0f, 0.94f);
 
-			// 3. Giant pitch-black event horizon core (7 blocks diameter!)
-			float r = 3.5f * pulse;
+			// 3. Giant pitch-black event horizon core (14 blocks diameter!)
+			float r = 7.0f * pulse;
 			for (int i = 0; i < 6; i++) {
 				float a0 = age * 0.12f + i * 0.52f;
 				float c = Mth.cos(a0) * r, s = Mth.sin(a0) * r;
-				vc.addVertex(mat, -c, -r, -s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, c, -r, s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, c, r, s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, -c, r, -s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
+				vc.addVertex(mat, -c, -r, -s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, c, -r, s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, c, r, s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, -c, r, -s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
 
-				vc.addVertex(mat, c, -r, s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, -c, -r, -s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, -c, r, -s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
-				vc.addVertex(mat, c, r, s).setColor(0.03f, 0.0f, 0.08f, 0.98f);
+				vc.addVertex(mat, c, -r, s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, -c, -r, -s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, -c, r, -s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
+				vc.addVertex(mat, c, r, s).setColor(0.02f, 0.0f, 0.06f, 0.99f);
 			}
 		});
 		poseStack.popPose();
