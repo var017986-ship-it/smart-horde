@@ -56,6 +56,7 @@ public final class SiegeManager {
 		GrappleManager.tick(level);
 		MinerHelmetManager.tick(level);
 		ChainZiplineManager.tick(level);
+		NetherMafiaManager.tick(level);
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
 		BuffVillageBuilder.tickNaturalGeneration(level);
@@ -293,6 +294,15 @@ public final class SiegeManager {
 			if (pieces >= 3) {
 				// Unstoppable walking tank resistance!
 				player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 35, 0, false, false, true));
+			}
+
+			int magmaPieces = 0;
+			if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.MAGMA_HELMET)) magmaPieces++;
+			if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.MAGMA_CHESTPLATE)) magmaPieces++;
+			if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.MAGMA_LEGGINGS)) magmaPieces++;
+			if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.MAGMA_BOOTS)) magmaPieces++;
+			if (magmaPieces >= 3) {
+				player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 40, 0, false, false, true));
 			}
 		}
 	}

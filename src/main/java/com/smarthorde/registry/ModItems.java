@@ -226,6 +226,32 @@ public final class ModItems {
 			new ChainTrolleyItem(baseProps("chain_trolley").stacksTo(1).durability(600).rarity(Rarity.UNCOMMON))
 	);
 
+	// Exclusive Magma Worm drop & fire-resistant Magma Armor set!
+	public static final Item MAGMA_SCALE = register(
+			"magma_scale",
+			new Item(baseProps("magma_scale").stacksTo(64).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item MAGMA_HELMET = register(
+			"magma_helmet",
+			new Item(baseProps("magma_helmet").humanoidArmor(ModArmorMaterials.MAGMA, ArmorType.HELMET).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item MAGMA_CHESTPLATE = register(
+			"magma_chestplate",
+			new Item(baseProps("magma_chestplate").humanoidArmor(ModArmorMaterials.MAGMA, ArmorType.CHESTPLATE).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item MAGMA_LEGGINGS = register(
+			"magma_leggings",
+			new Item(baseProps("magma_leggings").humanoidArmor(ModArmorMaterials.MAGMA, ArmorType.LEGGINGS).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item MAGMA_BOOTS = register(
+			"magma_boots",
+			new Item(baseProps("magma_boots").humanoidArmor(ModArmorMaterials.MAGMA, ArmorType.BOOTS).rarity(Rarity.RARE).fireResistant())
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -268,6 +294,12 @@ public final class ModItems {
 							output.accept(MINER_HELMET);
 							output.accept(CHAIN_LAUNCHER);
 							output.accept(CHAIN_TROLLEY);
+							// Magma Worm Scale & Armor
+							output.accept(MAGMA_SCALE);
+							output.accept(MAGMA_HELMET);
+							output.accept(MAGMA_CHESTPLATE);
+							output.accept(MAGMA_LEGGINGS);
+							output.accept(MAGMA_BOOTS);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

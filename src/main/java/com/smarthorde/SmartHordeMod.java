@@ -104,6 +104,13 @@ public class SmartHordeMod implements ModInitializer {
 				ModEntities.KRAKEN,
 				1, 1, 1
 		);
+		// Natural spawn of the Magma Worm across Nether biomes
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.NETHER_WASTES, Biomes.BASALT_DELTAS, Biomes.CRIMSON_FOREST, Biomes.SOUL_SAND_VALLEY),
+				MobCategory.MONSTER,
+				ModEntities.MAGMA_WORM,
+				4, 1, 1
+		);
 
 		ServerTickEvents.END_LEVEL_TICK.register(SiegeManager::tick);
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -111,6 +118,7 @@ public class SmartHordeMod implements ModInitializer {
 			WorldEventsDirector.clear();
 			com.smarthorde.system.MinerHelmetManager.clear();
 			com.smarthorde.system.ChainZiplineManager.clear();
+			com.smarthorde.system.NetherMafiaManager.clear();
 		});
 
 		LOGGER.info("Smart Horde initialized for Minecraft 26.3!");
@@ -296,6 +304,17 @@ public class SmartHordeMod implements ModInitializer {
 					if (buff.isAppeased()) {
 						buff.provoke(serverLevel, attacker);
 					}
+				}
+			}
+			// Magma Armor (3+ pcs) ignites melee attackers for 4 seconds!
+			if (entity instanceof Player wearer && damageSource.getEntity() instanceof LivingEntity attacker && attacker != wearer) {
+				int mp = 0;
+				if (wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(ModItems.MAGMA_HELMET)) mp++;
+				if (wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(ModItems.MAGMA_CHESTPLATE)) mp++;
+				if (wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).is(ModItems.MAGMA_LEGGINGS)) mp++;
+				if (wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(ModItems.MAGMA_BOOTS)) mp++;
+				if (mp >= 3) {
+					attacker.igniteForSeconds(4.0f);
 				}
 			}
 		});

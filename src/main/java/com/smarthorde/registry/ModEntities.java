@@ -7,6 +7,7 @@ import com.smarthorde.entity.CarrierSkeletonEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
 import com.smarthorde.entity.LimbMechEntity;
+import com.smarthorde.entity.MagmaWormEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
@@ -249,6 +250,14 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	public static final EntityType<MagmaWormEntity> MAGMA_WORM = register(
+			"magma_worm",
+			EntityType.Builder.of(MagmaWormEntity::new, MobCategory.MONSTER)
+					.sized(1.4f, 1.3f)
+					.fireImmune()
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -281,5 +290,6 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(BLACK_MERCHANT, BlackMerchantEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(OBSIDIAN_GOLEM, ObsidianGolemEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(LIMB_MECH, LimbMechEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MAGMA_WORM, MagmaWormEntity.createAttributes());
 	}
 }

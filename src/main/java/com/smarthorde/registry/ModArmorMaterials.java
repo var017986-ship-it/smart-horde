@@ -16,6 +16,26 @@ public final class ModArmorMaterials {
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("obsidian"));
 	public static final ResourceKey<EquipmentAsset> MINER_ASSET =
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("miner"));
+	public static final ResourceKey<EquipmentAsset> MAGMA_ASSET =
+			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("magma"));
+
+	// Magma Worm Scale Armor: stronger than Diamond, no slowness, full fire resistance at 3+ pcs!
+	public static final ArmorMaterial MAGMA = new ArmorMaterial(
+			42,
+			Map.of(
+					ArmorType.HELMET, 4,
+					ArmorType.CHESTPLATE, 9,
+					ArmorType.LEGGINGS, 7,
+					ArmorType.BOOTS, 4,
+					ArmorType.BODY, 11
+			),
+			15,
+			SoundEvents.ARMOR_EQUIP_NETHERITE,
+			3.0f,
+			0.10f,
+			ItemTags.REPAIRS_NETHERITE_ARMOR,
+			MAGMA_ASSET
+	);
 
 	// Miner's Helmet with built-in dynamic headlamp!
 	public static final ArmorMaterial MINER = new ArmorMaterial(

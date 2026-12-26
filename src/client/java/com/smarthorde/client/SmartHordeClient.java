@@ -17,6 +17,7 @@ import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
 import com.smarthorde.client.renderer.JohnCenaCreeperRenderer;
 import com.smarthorde.client.renderer.KrakenRenderer;
 import com.smarthorde.client.renderer.LimbMechRenderer;
+import com.smarthorde.client.renderer.MagmaWormRenderer;
 import com.smarthorde.client.renderer.MinerZombieRenderer;
 import com.smarthorde.client.renderer.MiniSkeletonRenderer;
 import com.smarthorde.client.renderer.ObsidianGolemRenderer;
@@ -86,6 +87,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.VILLAGER_MISSILE, VillagerMissileRenderer::new);
 		EntityRendererRegistry.register(ModEntities.OBSIDIAN_GOLEM, ObsidianGolemRenderer::new);
 		EntityRendererRegistry.register(ModEntities.LIMB_MECH, LimbMechRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MAGMA_WORM, MagmaWormRenderer::new);
 
 		SmartHordeUpdater.init();
 

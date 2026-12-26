@@ -1,6 +1,6 @@
 {
-  "version": "1.0.4",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.4/smarthorde-1.0.4.jar",
-  "sha256": "dc3737255703d19b424fc5420c2054d9a1fa25aca0f73e03e41c4c69126a8de2",
-  "changelog": "Каска с фонариком, Цепемёт + Каретка, гарпун тянет игроков"
+  "version": "1.0.5",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.5/smarthorde-1.0.5.jar",
+  "sha256": "383fbec9bb050e2ae6beaf9575fe860271f00744b6f4f5738aeeca00d4466bd1",
+  "changelog": "Мафия пиглинов, Магмовый Червь (150 HP) и Магмовая броня"
 }

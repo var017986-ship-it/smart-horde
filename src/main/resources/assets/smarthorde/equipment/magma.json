@@ -1,0 +1,6 @@
+{
+  "layers": {
+    "humanoid": [{"texture": "smarthorde:magma"}],
+    "humanoid_leggings": [{"texture": "smarthorde:magma"}]
+  }
+}

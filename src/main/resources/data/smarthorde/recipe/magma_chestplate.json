@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {"M": "smarthorde:magma_scale"},
+  "pattern": ["M M", "MMM", "MMM"],
+  "result": {"id": "smarthorde:magma_chestplate"}
+}

@@ -350,6 +350,25 @@ public final class ShowcaseBuilder {
 						player.sendSystemMessage(Component.literal("§e[Smart Horde] Выданы: Каска шахтёра (с фонариком), Цепемёт и Каретка для цепи!"));
 						return 1;
 					}))
+					.then(Commands.literal("magmaworm").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob w = ModEntities.MAGMA_WORM.create(player.level(), EntitySpawnReason.COMMAND);
+						if (w != null) {
+							w.setPos(player.getX() + player.getLookAngle().x * 10.0, player.getY(), player.getZ() + player.getLookAngle().z * 10.0);
+							player.level().addFreshEntity(w);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("magmaarmor").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.MAGMA_SCALE, 24));
+						player.getInventory().add(new ItemStack(ModItems.MAGMA_HELMET));
+						player.getInventory().add(new ItemStack(ModItems.MAGMA_CHESTPLATE));
+						player.getInventory().add(new ItemStack(ModItems.MAGMA_LEGGINGS));
+						player.getInventory().add(new ItemStack(ModItems.MAGMA_BOOTS));
+						player.sendSystemMessage(Component.literal("§6[Smart Horde] Выданы Магмовая броня и 24 чешуи магмового червя!"));
+						return 1;
+					}))
 					.then(Commands.literal("tentacle").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						player.getInventory().add(new ItemStack(ModItems.ABYSSAL_TENTACLE));
