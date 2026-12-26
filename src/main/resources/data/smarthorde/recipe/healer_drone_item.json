@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {"A":"minecraft:golden_apple","I":"minecraft:iron_block","R":"minecraft:redstone_block","E":"minecraft:ender_eye","M":"minecraft:emerald_block"},
+  "pattern": ["AIA","RER"," M "],
+  "result": {"id": "smarthorde:healer_drone_item"}
+}

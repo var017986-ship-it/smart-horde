@@ -76,7 +76,7 @@ public final class CombatStateTracker {
 				Mob enemy = level.getEntitiesOfClass(
 						Mob.class,
 						mob.getBoundingBox().inflate(14.0),
-						other -> other != mob && other instanceof Enemy && other.isAlive() && getCharmOwner(other.getUUID(), now) == null
+						other -> other != mob && other instanceof Enemy && !AllyHelper.isPeacefulVillageDefender(other) && other.isAlive() && getCharmOwner(other.getUUID(), now) == null
 				).stream().findFirst().orElse(null);
 				if (enemy != null) {
 					mob.setTarget(enemy);

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {"A":"minecraft:amethyst_shard","E":"minecraft:ender_eye","R":"minecraft:redstone_block","I":"minecraft:iron_ingot","G":"minecraft:gold_ingot"},
+  "pattern": ["AEA","RIR","GIG"],
+  "result": {"id": "smarthorde:orbital_designator_item"}
+}

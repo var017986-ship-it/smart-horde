@@ -16,12 +16,15 @@ import com.smarthorde.client.renderer.GigachadZombieRenderer;
 import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
 import com.smarthorde.client.renderer.JohnCenaCreeperRenderer;
 import com.smarthorde.client.renderer.KrakenRenderer;
+import com.smarthorde.client.renderer.LavaCruiserRenderer;
 import com.smarthorde.client.renderer.LimbMechRenderer;
 import com.smarthorde.client.renderer.MagmaWormRenderer;
 import com.smarthorde.client.renderer.MinerZombieRenderer;
 import com.smarthorde.client.renderer.MiniSkeletonRenderer;
 import com.smarthorde.client.renderer.NukeRenderer;
 import com.smarthorde.client.renderer.ObsidianGolemRenderer;
+import com.smarthorde.client.renderer.OrbitalBeamRenderer;
+import com.smarthorde.client.renderer.OrbitalSatelliteRenderer;
 import com.smarthorde.client.renderer.PurpurGolemRenderer;
 import com.smarthorde.client.renderer.SilverBoardRenderer;
 import com.smarthorde.client.renderer.SilverSurferRenderer;
@@ -103,6 +106,9 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.TURRET_DRONE, TurretDroneRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SILVER_SURFER, SilverSurferRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SILVER_BOARD, SilverBoardRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ORBITAL_SATELLITE, OrbitalSatelliteRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ORBITAL_BEAM, OrbitalBeamRenderer::new);
+		EntityRendererRegistry.register(ModEntities.LAVA_CRUISER, LavaCruiserRenderer::new);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
@@ -154,6 +160,8 @@ public class SmartHordeClient implements ClientModInitializer {
 			}
 			if (ridingMech && client.options.keyUse.isDown()) {
 				ClientPlayNetworking.send(new MechDrillPayload(2)); // RMB = CHEST TURBINE CANNON (or throw grabbed mob!)
+			} else if (client.player.getVehicle() instanceof com.smarthorde.entity.LavaCruiserEntity && client.gui.screen() == null && client.options.keyUse.isDown()) {
+				ClientPlayNetworking.send(new MechDrillPayload(7)); // RMB = LAVA CRUISER DECK CANNON!
 			}
 			// LMB: Mech = GRAB & CRUSH (restored!) | Full Stark Armor = 3D Nuclear Bomb!
 			boolean lmbDown = client.gui.screen() == null && client.options.keyAttack.isDown();

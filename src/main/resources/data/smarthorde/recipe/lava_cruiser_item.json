@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {"O":"minecraft:obsidian","D":"minecraft:dispenser","I":"minecraft:iron_block","N":"minecraft:netherite_ingot","M":"minecraft:magma_block"},
+  "pattern": ["ODO","INI","OMO"],
+  "result": {"id": "smarthorde:lava_cruiser_item"}
+}

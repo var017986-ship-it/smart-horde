@@ -17,6 +17,11 @@ public abstract class MobFriendlyFireMixin {
 		if (target == null) {
 			return;
 		}
+		// Ironclad guard: calm Village Warriors can NEVER be forced to target a Player (e.g., via noise/sieges)!
+		if (AllyHelper.isPeacefulVillageDefender(self) && target instanceof net.minecraft.world.entity.player.Player) {
+			ci.cancel();
+			return;
+		}
 		long now = self.level().getGameTime();
 		// Charmed zombies/livestock from Infection Scythe are temporarily on the player's side!
 		if (CombatStateTracker.getCharmOwner(self.getUUID(), now) != null) {

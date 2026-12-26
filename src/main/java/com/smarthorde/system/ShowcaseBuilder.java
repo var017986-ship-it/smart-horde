@@ -348,7 +348,22 @@ public final class ShowcaseBuilder {
 						player.getInventory().add(new ItemStack(ModItems.LASER_DRONE_ITEM));
 						player.getInventory().add(new ItemStack(ModItems.GRENADE_DRONE_ITEM));
 						player.getInventory().add(new ItemStack(ModItems.SAW_DRONE_ITEM));
-						player.sendSystemMessage(Component.literal("§b[Smart Horde] Выданы все 4 дрона: Пулемётный, Лазерный, Гранатомётный и Дрон-Пила! Положи любой в Слот Дрона (в инвентаре над щитом)."));
+						player.getInventory().add(new ItemStack(ModItems.HEALER_DRONE_ITEM));
+						player.getInventory().add(new ItemStack(ModItems.MINER_DRONE_ITEM));
+						player.sendSystemMessage(Component.literal("§b[Smart Horde] Выданы все 6 дронов: Пулемётный, Лазерный, Гранатомётный, Дрон-Пила, Дрон-Хильщик и Дрон-Добыватель (до 50 бл.)!"));
+						return 1;
+					}))
+					.then(Commands.literal("orbital").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.ORBITAL_SATELLITE_ITEM));
+						player.getInventory().add(new ItemStack(ModItems.ORBITAL_DESIGNATOR_ITEM));
+						player.sendSystemMessage(Component.literal("§b§l[Smart Horde] Выданы Орбитальный Спутник и Орбитальный Целеуказатель! §7Сначала ПКМ спутником под открытым небом — он улетит на Луну, затем ПКМ целеуказателем для КОЛОССАЛЬНОГО удара!"));
+						return 1;
+					}))
+					.then(Commands.literal("cruiser").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.LAVA_CRUISER_ITEM));
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выдан Лавовый Крейсер! §7ПКМ по лаве/воде/земле — спустить, ПКМ — сесть, Ctrl — турбо-ход, ПКМ внутри — палубная пушка, таран сбивает мобов автоматически!"));
 						return 1;
 					}))
 					.then(Commands.literal("garrison").executes(ctx -> {

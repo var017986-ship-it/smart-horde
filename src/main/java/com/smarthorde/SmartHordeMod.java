@@ -125,6 +125,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.NetherMafiaManager.clear();
 			com.smarthorde.system.StarkArmorManager.clear();
 			com.smarthorde.system.DroneSlotManager.clear();
+			com.smarthorde.system.OrbitalStrikeManager.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
@@ -160,6 +161,8 @@ public class SmartHordeMod implements ModInitializer {
 					com.smarthorde.system.StarkArmorManager.fireMissiles(sl, player);
 				} else if (code == 6) {
 					com.smarthorde.system.StarkArmorManager.launchNuke(sl, player);
+				} else if (code == 7 && player.getVehicle() instanceof com.smarthorde.entity.LavaCruiserEntity cruiser) {
+					cruiser.fireDeckCannon(sl, player);
 				} else if (player.getVehicle() instanceof LimbMechEntity mech) {
 					if (code == 1) {
 						mech.triggerDrill(sl);
@@ -410,7 +413,7 @@ public class SmartHordeMod implements ModInitializer {
 					NoiseManager.emit(serverLevel, entity.blockPosition(), 42.0);
 					Player spiderKiller = damageSource.getEntity() instanceof Player pk && !pk.isCreative() && !pk.isSpectator() ? pk : null;
 					for (Monster nearby : serverLevel.getEntitiesOfClass(Monster.class, entity.getBoundingBox().inflate(36.0),
-							m -> m.isAlive() && m != entity && !(m instanceof com.smarthorde.entity.meme.BuffVillagerEntity))) {
+							m -> m.isAlive() && m != entity && !AllyHelper.isVillageDefender(m))) {
 						nearby.getNavigation().moveTo(entity.getX(), entity.getY(), entity.getZ(), 1.22);
 						if (spiderKiller != null && nearby.getTarget() == null) {
 							nearby.setTarget(spiderKiller);

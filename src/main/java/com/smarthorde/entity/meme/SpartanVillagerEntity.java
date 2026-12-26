@@ -63,6 +63,7 @@ public class SpartanVillagerEntity extends Monster {
 	private int strafeDir = 1;
 	private int strafeTimer = 0;
 	private int appeasePoints = 0;
+	private int idleHostileTicks = 0;
 	private UUID trackedPlayerId = null;
 
 	public SpartanVillagerEntity(EntityType<? extends SpartanVillagerEntity> type, Level level) {
@@ -172,6 +173,9 @@ public class SpartanVillagerEntity extends Monster {
 
 	@Override
 	public void setTarget(LivingEntity target) {
+		if (isAppeased() && target instanceof Player) {
+			return;
+		}
 		super.setTarget(target);
 		if (target instanceof Player p && !isAppeased()) {
 			this.trackedPlayerId = p.getUUID();
@@ -220,6 +224,33 @@ public class SpartanVillagerEntity extends Monster {
 		}
 
 		LivingEntity target = this.getTarget();
+		if (isAppeased()) {
+			if (target instanceof Player) {
+				this.setTarget(null);
+				target = null;
+			}
+			if ((target == null || !target.isAlive()) && this.tickCount % 12 == 0) {
+				net.minecraft.world.entity.Mob nearestMob = findNearestMonster(level);
+				if (nearestMob != null) {
+					this.setTarget(nearestMob);
+					target = nearestMob;
+				}
+			}
+		} else {
+			if (target == null || !target.isAlive() || (target instanceof Player p && (p.isCreative() || p.isSpectator())) || this.distanceTo(target) > 72.0) {
+				if (++this.idleHostileTicks >= 160) {
+					this.entityData.set(DATA_APPEASED, true);
+					this.trackedPlayerId = null;
+					this.idleHostileTicks = 0;
+					this.setTarget(null);
+					this.stopUsingItem();
+					return;
+				}
+			} else {
+				this.idleHostileTicks = 0;
+			}
+		}
+
 		if (target == null || !target.isAlive()
 				|| (target instanceof Player p && (p.isCreative() || p.isSpectator()))) {
 			if (this.isUsingItem()) {
@@ -303,6 +334,23 @@ public class SpartanVillagerEntity extends Monster {
 			level.sendParticles(ParticleTypes.GUST_EMITTER_SMALL, target.getX(), target.getY() + 0.5, target.getZ(), 2, 0.4, 0.2, 0.4, 0.0);
 			raiseShield(16);
 		}
+	}
+
+	private net.minecraft.world.entity.Mob findNearestMonster(ServerLevel level) {
+		net.minecraft.world.entity.Mob best = null;
+		double bestDist = Double.MAX_VALUE;
+		for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+				this.getBoundingBox().inflate(32.0, 16.0, 32.0),
+				e -> e.isAlive() && e instanceof Enemy
+						&& !com.smarthorde.system.AllyHelper.isVillageDefender(e)
+						&& !(e instanceof com.smarthorde.entity.TurretDroneEntity))) {
+			double d = this.distanceToSqr(m);
+			if (d < bestDist) {
+				bestDist = d;
+				best = m;
+			}
+		}
+		return best;
 	}
 
 	private void raiseShield(int ticks) {

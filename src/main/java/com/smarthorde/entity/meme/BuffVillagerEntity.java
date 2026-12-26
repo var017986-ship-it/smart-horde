@@ -245,6 +245,9 @@ public class BuffVillagerEntity extends Monster {
 
 	@Override
 	public void setTarget(LivingEntity target) {
+		if (isAppeased() && target instanceof Player) {
+			return;
+		}
 		super.setTarget(target);
 		if (target instanceof Player p && !isAppeased()) {
 			this.trackedPlayerId = p.getUUID();
@@ -364,10 +367,25 @@ public class BuffVillagerEntity extends Monster {
 		// Update blazing homing torpedo/missile trails!
 		tickMissileTrails(level);
 
-		// Appeased gentle giant mode: follow nearest player & fight monsters instead
+		// Appeased gentle giant mode: NEVER attacks players & actively hunts nearby monsters!
 		if (isAppeased()) {
 			if (this.getTarget() instanceof Player) {
 				this.setTarget(null);
+			}
+			if ((this.getTarget() == null || !this.getTarget().isAlive()) && this.tickCount % 12 == 0) {
+				net.minecraft.world.entity.Mob best = null;
+				double bestD = Double.MAX_VALUE;
+				for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+						this.getBoundingBox().inflate(32.0, 16.0, 32.0),
+						e -> e.isAlive() && e instanceof Enemy
+								&& !com.smarthorde.system.AllyHelper.isVillageDefender(e)
+								&& !(e instanceof com.smarthorde.entity.TurretDroneEntity))) {
+					double d = this.distanceToSqr(m);
+					if (d < bestD) { bestD = d; best = m; }
+				}
+				if (best != null) {
+					this.setTarget(best);
+				}
 			}
 			clearBreachers(level);
 			if (getLadderHeight() > 0) {

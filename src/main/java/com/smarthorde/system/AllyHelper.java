@@ -1,21 +1,47 @@
 package com.smarthorde.system;
 
-import net.minecraft.core.BlockPos;
+import com.smarthorde.entity.meme.BuffVillagerEntity;
+import com.smarthorde.entity.meme.SpartanVillagerEntity;
+import com.smarthorde.entity.meme.VillageGuardEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.npc.villager.Villager;
 
 public final class AllyHelper {
 	private AllyHelper() {
 	}
 
+	public static boolean isVillageDefender(Entity entity) {
+		return entity instanceof VillageGuardEntity
+				|| entity instanceof SpartanVillagerEntity
+				|| entity instanceof BuffVillagerEntity;
+	}
+
+	public static boolean isPeacefulVillageDefender(Entity entity) {
+		if (entity instanceof VillageGuardEntity vg) return vg.isAppeased();
+		if (entity instanceof SpartanVillagerEntity sv) return sv.isAppeased();
+		if (entity instanceof BuffVillagerEntity bv) return bv.isAppeased();
+		return false;
+	}
+
+	public static boolean isVillageFaction(Entity entity) {
+		return isVillageDefender(entity) || entity instanceof Villager || entity instanceof IronGolem;
+	}
+
 	public static boolean isHostileAlly(Entity a, Entity b) {
 		if (a == null || b == null || a == b) {
 			return false;
+		}
+		// Village defenders are ONLY allies with each other, Villagers, and Iron Golems!
+		// They MUST fight zombies, creepers, skeletons, endermen, spiders, witches, etc.!
+		if (isVillageDefender(a) || isVillageDefender(b)) {
+			return isVillageFaction(a) && isVillageFaction(b);
 		}
 		return a instanceof Enemy && b instanceof Enemy;
 	}

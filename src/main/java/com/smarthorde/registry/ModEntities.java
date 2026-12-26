@@ -6,10 +6,13 @@ import com.smarthorde.entity.BomberZombieEntity;
 import com.smarthorde.entity.CarrierSkeletonEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
+import com.smarthorde.entity.LavaCruiserEntity;
 import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
+import com.smarthorde.entity.OrbitalBeamEntity;
+import com.smarthorde.entity.OrbitalSatelliteEntity;
 import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
@@ -308,6 +311,30 @@ public final class ModEntities {
 					.clientTrackingRange(16)
 	);
 
+	public static final EntityType<OrbitalSatelliteEntity> ORBITAL_SATELLITE = register(
+			"orbital_satellite",
+			EntityType.Builder.of(OrbitalSatelliteEntity::new, MobCategory.MISC)
+					.sized(1.8f, 3.8f)
+					.fireImmune()
+					.clientTrackingRange(24)
+	);
+
+	public static final EntityType<OrbitalBeamEntity> ORBITAL_BEAM = register(
+			"orbital_beam",
+			EntityType.Builder.of(OrbitalBeamEntity::new, MobCategory.MISC)
+					.sized(2.0f, 2.0f)
+					.fireImmune()
+					.clientTrackingRange(28)
+	);
+
+	public static final EntityType<LavaCruiserEntity> LAVA_CRUISER = register(
+			"lava_cruiser",
+			EntityType.Builder.of(LavaCruiserEntity::new, MobCategory.MISC)
+					.sized(2.4f, 1.35f)
+					.fireImmune()
+					.clientTrackingRange(16)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -346,5 +373,6 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(TURRET_DRONE, TurretDroneEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SILVER_SURFER, SilverSurferEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SILVER_BOARD, SilverBoardEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(LAVA_CRUISER, LavaCruiserEntity.createAttributes());
 	}
 }

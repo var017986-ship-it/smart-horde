@@ -117,9 +117,9 @@ public class VillagerMissileEntity extends Entity {
 				return;
 			}
 
-			// Check direct entity hit (ignore owner, other missiles, and buff villagers)
+			// Check direct entity hit (ignore owner, other missiles, and friendly village faction)
 			AABB hitBox = this.getBoundingBox().inflate(0.55);
-			for (LivingEntity hit : level.getEntitiesOfClass(LivingEntity.class, hitBox, e -> e.isAlive() && !(e instanceof BuffVillagerEntity))) {
+			for (LivingEntity hit : level.getEntitiesOfClass(LivingEntity.class, hitBox, e -> e.isAlive() && !com.smarthorde.system.AllyHelper.isVillageFaction(e))) {
 				if (this.ownerId != null && hit.getUUID().equals(this.ownerId)) {
 					continue;
 				}

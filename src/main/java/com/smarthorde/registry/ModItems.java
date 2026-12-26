@@ -10,8 +10,11 @@ import com.smarthorde.item.ChainLauncherItem;
 import com.smarthorde.item.ChainTrolleyItem;
 import com.smarthorde.item.GunpowderGrenadeItem;
 import com.smarthorde.item.InfectionScytheItem;
+import com.smarthorde.item.LavaCruiserItem;
 import com.smarthorde.item.MinerBoomerangItem;
 import com.smarthorde.item.ObsidianCleaverItem;
+import com.smarthorde.item.OrbitalDesignatorItem;
+import com.smarthorde.item.OrbitalSatelliteItem;
 import com.smarthorde.item.PowderLauncherItem;
 import com.smarthorde.item.SculkSpearItem;
 import com.smarthorde.item.SeismicShieldItem;
@@ -292,6 +295,30 @@ public final class ModItems {
 			"saw_drone_item",
 			new TurretDroneItem(baseProps("saw_drone_item").stacksTo(4).rarity(Rarity.RARE), 3)
 	);
+	public static final Item HEALER_DRONE_ITEM = register(
+			"healer_drone_item",
+			new TurretDroneItem(baseProps("healer_drone_item").stacksTo(4).rarity(Rarity.RARE), 4)
+	);
+	public static final Item MINER_DRONE_ITEM = register(
+			"miner_drone_item",
+			new TurretDroneItem(baseProps("miner_drone_item").stacksTo(4).rarity(Rarity.RARE), 5)
+	);
+
+	// Moon Orbital Satellite & Colossal Orbital Laser Cannon Designator!
+	public static final Item ORBITAL_SATELLITE_ITEM = register(
+			"orbital_satellite_item",
+			new OrbitalSatelliteItem(baseProps("orbital_satellite_item").stacksTo(4).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item ORBITAL_DESIGNATOR_ITEM = register(
+			"orbital_designator_item",
+			new OrbitalDesignatorItem(baseProps("orbital_designator_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	// Armored Nether Lava Cruiser warship with spiked ram & deck cannon!
+	public static final Item LAVA_CRUISER_ITEM = register(
+			"lava_cruiser_item",
+			new LavaCruiserItem(baseProps("lava_cruiser_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
+	);
 
 	// Portable Handheld Flashlight (dynamic level-15 light in air & water in either hand!)
 	public static final Item FLASHLIGHT = register(
@@ -363,6 +390,11 @@ public final class ModItems {
 							output.accept(LASER_DRONE_ITEM);
 							output.accept(GRENADE_DRONE_ITEM);
 							output.accept(SAW_DRONE_ITEM);
+							output.accept(HEALER_DRONE_ITEM);
+							output.accept(MINER_DRONE_ITEM);
+							output.accept(ORBITAL_SATELLITE_ITEM);
+							output.accept(ORBITAL_DESIGNATOR_ITEM);
+							output.accept(LAVA_CRUISER_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);

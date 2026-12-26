@@ -83,6 +83,8 @@ public final class InventoryDroneSlotOverlay {
 				case 1 -> ModItems.LASER_DRONE_ITEM;
 				case 2 -> ModItems.GRENADE_DRONE_ITEM;
 				case 3 -> ModItems.SAW_DRONE_ITEM;
+				case 4 -> ModItems.HEALER_DRONE_ITEM;
+				case 5 -> ModItems.MINER_DRONE_ITEM;
 				default -> ModItems.TURRET_DRONE_ITEM;
 			};
 			g.item(new ItemStack(icon), x + 1, y + 1);
@@ -100,10 +102,18 @@ public final class InventoryDroneSlotOverlay {
 		}
 
 		if (hovered) {
+			String name = switch (droneType) {
+				case 1 -> "§cЛазерный Дрон";
+				case 2 -> "§6Дрон-Гранатомётчик";
+				case 3 -> "§eДрон-Пила";
+				case 4 -> "§aДрон-Хильщик";
+				case 5 -> "§6Дрон-Добыватель";
+				default -> "§bДрон-Турель";
+			};
 			Component tip = hasDrone
 					? (respawnSecs > 0
-					? Component.literal("§bДрон-Турель §e(сборка: " + respawnSecs + "с)")
-					: Component.literal("§bДрон-Турель §a[Активен] §7(клик — снять)"))
+					? Component.literal(name + " §e(сборка: " + respawnSecs + "с)")
+					: Component.literal(name + " §a[Активен] §7(клик — снять)"))
 					: Component.literal("§bСлот Дрона §7(кликни с дроном в руке/инвентаре)");
 			int tw = client.font.width(tip) + 8;
 			int tx = x + 22;

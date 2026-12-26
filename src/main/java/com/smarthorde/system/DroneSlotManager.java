@@ -56,6 +56,8 @@ public final class DroneSlotManager {
 			case 1 -> ModItems.LASER_DRONE_ITEM;
 			case 2 -> ModItems.GRENADE_DRONE_ITEM;
 			case 3 -> ModItems.SAW_DRONE_ITEM;
+			case 4 -> ModItems.HEALER_DRONE_ITEM;
+			case 5 -> ModItems.MINER_DRONE_ITEM;
 			default -> ModItems.TURRET_DRONE_ITEM;
 		};
 	}
@@ -148,7 +150,7 @@ public final class DroneSlotManager {
 					return;
 				}
 			}
-			player.sendOverlayMessage(Component.literal("§7Возьми любой дрон (пули/лазер/гранаты/пила)!"));
+			player.sendOverlayMessage(Component.literal("§7Возьми любой дрон (пули/лазер/гранаты/пила/хил/добыватель)!"));
 			syncTo(level, player);
 		} else {
 			int oldType = entry.droneType;

@@ -55,6 +55,7 @@ public class VillageGuardEntity extends Monster {
 			SynchedEntityData.defineId(VillageGuardEntity.class, EntityDataSerializers.BOOLEAN);
 
 	private int actionCd = 0;
+	private int idleHostileTicks = 0;
 	private UUID trackedPlayerId = null;
 
 	public VillageGuardEntity(EntityType<? extends VillageGuardEntity> type, Level level) {
@@ -134,10 +135,19 @@ public class VillageGuardEntity extends Monster {
 						&& !(living instanceof com.smarthorde.entity.TurretDroneEntity)));
 	}
 
+	@Override
+	public void setTarget(LivingEntity target) {
+		if (isAppeased() && target instanceof Player) {
+			return;
+		}
+		super.setTarget(target);
+	}
+
 	public void provoke(Player player) {
 		if (player.isCreative() || player.isSpectator()) return;
 		this.entityData.set(DATA_APPEASED, false);
 		this.trackedPlayerId = player.getUUID();
+		this.idleHostileTicks = 0;
 		this.setTarget(player);
 	}
 
@@ -159,6 +169,35 @@ public class VillageGuardEntity extends Monster {
 		}
 		if (this.actionCd > 0) this.actionCd--;
 		LivingEntity target = this.getTarget();
+
+		// Calm Village Guards NEVER attack Players — and actively scan 32 blocks for ANY hostile monster!
+		if (isAppeased()) {
+			if (target instanceof Player) {
+				this.setTarget(null);
+				target = null;
+			}
+			if ((target == null || !target.isAlive()) && this.tickCount % 12 == 0) {
+				net.minecraft.world.entity.Mob nearestMob = findNearestMonster(level);
+				if (nearestMob != null) {
+					this.setTarget(nearestMob);
+					target = nearestMob;
+				}
+			}
+		} else {
+			// If provoked player died, disconnected, or escaped far (>72 blocks), return to calm patrol!
+			if (target == null || !target.isAlive() || (target instanceof Player p && (p.isCreative() || p.isSpectator())) || this.distanceTo(target) > 72.0) {
+				if (++this.idleHostileTicks >= 160) {
+					this.entityData.set(DATA_APPEASED, true);
+					this.trackedPlayerId = null;
+					this.idleHostileTicks = 0;
+					this.setTarget(null);
+					return;
+				}
+			} else {
+				this.idleHostileTicks = 0;
+			}
+		}
+
 		if (target == null || !target.isAlive()
 				|| (target instanceof Player p && (p.isCreative() || p.isSpectator()))) {
 			return;
@@ -198,6 +237,23 @@ public class VillageGuardEntity extends Monster {
 				level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.9f, 1.25f);
 			}
 		}
+	}
+
+	private net.minecraft.world.entity.Mob findNearestMonster(ServerLevel level) {
+		net.minecraft.world.entity.Mob best = null;
+		double bestDist = Double.MAX_VALUE;
+		for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+				this.getBoundingBox().inflate(32.0, 16.0, 32.0),
+				e -> e.isAlive() && e instanceof Enemy
+						&& !com.smarthorde.system.AllyHelper.isVillageDefender(e)
+						&& !(e instanceof com.smarthorde.entity.TurretDroneEntity))) {
+			double d = this.distanceToSqr(m);
+			if (d < bestDist) {
+				bestDist = d;
+				best = m;
+			}
+		}
+		return best;
 	}
 
 	@Override

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {"L":"minecraft:lapis_block","C":"minecraft:end_crystal","G":"minecraft:gold_block","N":"minecraft:netherite_ingot","F":"minecraft:fire_charge","I":"minecraft:iron_block"},
+  "pattern": ["LCL","GNG","FIF"],
+  "result": {"id": "smarthorde:orbital_satellite_item"}
+}

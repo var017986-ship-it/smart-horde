@@ -24,6 +24,7 @@ public class TurretDroneModel extends EntityModel<TurretDroneModel.State> {
 	private final ModelPart rotorRight;
 	private final ModelPart gunBarrel;
 	private final ModelPart sawBlade;
+	private final ModelPart healCross;
 
 	public TurretDroneModel(ModelPart root) {
 		super(root);
@@ -31,6 +32,7 @@ public class TurretDroneModel extends EntityModel<TurretDroneModel.State> {
 		this.rotorRight = root.getChild("rotor_right");
 		this.gunBarrel = root.getChild("gun_barrel");
 		this.sawBlade = root.getChild("saw_blade");
+		this.healCross = root.getChild("heal_cross");
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -73,6 +75,14 @@ public class TurretDroneModel extends EntityModel<TurretDroneModel.State> {
 				PartPose.offset(0.0f, 18.0f, -6.5f)
 		);
 
+		// Floating medical halo cross underneath Healer Drone (type 4)!
+		root.addOrReplaceChild("heal_cross",
+				CubeListBuilder.create()
+						.texOffs(0, 40).addBox(-3.5f, -1.0f, -1.0f, 7, 2, 2)
+						.texOffs(0, 40).addBox(-1.0f, -3.5f, -1.0f, 2, 7, 2),
+				PartPose.offset(0.0f, 23.0f, 0.0f)
+		);
+
 		return LayerDefinition.create(mesh, 64, 64);
 	}
 
@@ -82,9 +92,12 @@ public class TurretDroneModel extends EntityModel<TurretDroneModel.State> {
 		this.rotorLeft.yRot = state.age * 1.45f;
 		this.rotorRight.yRot = -state.age * 1.45f;
 		boolean isSaw = state.droneType == 3;
-		this.gunBarrel.visible = !isSaw;
+		boolean isHealer = state.droneType == 4;
+		this.gunBarrel.visible = !isSaw && !isHealer;
 		this.sawBlade.visible = isSaw;
-		this.gunBarrel.zRot = state.firing ? state.age * 2.2f : 0.0f;
+		this.healCross.visible = isHealer;
+		this.gunBarrel.zRot = state.firing ? state.age * (state.droneType == 5 ? 3.5f : 2.2f) : 0.0f;
 		this.sawBlade.yRot = state.age * (state.firing ? 3.0f : 1.1f);
+		this.healCross.yRot = state.age * (state.firing ? 0.55f : 0.18f);
 	}
 }

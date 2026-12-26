@@ -117,7 +117,7 @@ public final class SiegeManager {
 				List<Mob> nearby = level.getEntitiesOfClass(
 						Mob.class,
 						player.getBoundingBox().inflate(36.0, 12.0, 36.0),
-						mob -> mob instanceof Enemy && mob.isAlive()
+						mob -> mob instanceof Enemy && !AllyHelper.isVillageDefender(mob) && mob.isAlive()
 				);
 				if (nearby.size() >= cfg.dynamicSiegeMinMobs) {
 					DYNAMIC_COOLDOWNS.put(player.getUUID(), gameTime + cfg.dynamicSiegeCooldownTicks);
@@ -280,7 +280,7 @@ public final class SiegeManager {
 			for (Witch witch : witches) {
 				// Heal nearby injured siege allies!
 				for (Mob ally : level.getEntitiesOfClass(Mob.class, witch.getBoundingBox().inflate(10.0),
-						m -> m instanceof Enemy && m != witch && m.isAlive() && m.getHealth() < m.getMaxHealth())) {
+						m -> m instanceof Enemy && !AllyHelper.isVillageDefender(m) && m != witch && m.isAlive() && m.getHealth() < m.getMaxHealth())) {
 					ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 1));
 				}
 				// Drop poison/weakness trap cloud near player's feet/doorway occasionally
