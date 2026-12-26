@@ -2,8 +2,9 @@
 
 Сборка для друзей: **Minecraft 26.3**, **Fabric Loader `>= 0.19.5`**, **Fabric API `0.169.0+26.3`**, **Java `25`**.
 
-## Файл мода
-`build/libs/smarthorde-1.0.0.jar`
+## Файл мода и крафты
+- Последний релиз: [GitHub Releases](https://github.com/var017986-ship-it/smart-horde/releases/latest)
+- **Все крафты (23 рецепта + сборка Робота + дропы):** [CRAFTS.md](CRAFTS.md)
 
 ## Что внутри
 ### Новые мобы, боссы и структуры
