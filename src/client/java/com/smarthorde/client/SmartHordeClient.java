@@ -198,6 +198,11 @@ public class SmartHordeClient implements ClientModInitializer {
 				ClientPlayNetworking.send(new MechDrillPayload(1));
 			}
 
+			// Riding Cyborg Wolf: pressing Space performs a crisp robotic leap!
+			if (client.player.getVehicle() instanceof com.smarthorde.entity.CyborgWolfEntity && client.gui.screen() == null && client.options.keyJump.isDown()) {
+				ClientPlayNetworking.send(new MechDrillPayload(12));
+			}
+
 			// Mech Jump: quick Space tap = 2-block hop; hold Space = charges rocket jump up to 50 blocks!
 			if (client.player.getVehicle() instanceof LimbMechEntity mech) {
 				boolean jumpDown = client.options.keyJump.isDown();

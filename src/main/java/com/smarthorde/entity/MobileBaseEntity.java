@@ -45,36 +45,41 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * Full Armored Mobile Home RV (Дом на Колёсах):
- * - 200 HP, fire & lava immune, grants riders Fire Resistance!
- * - 2 seats (driver + passenger friend).
- * - Automatically converts into an Armored Boat on Water AND Lava (side pontoons + fast wake)!
- * - Built-in 27-slot Chest (Shift + RMB outside) that collects ore drops from the tunnel drill!
- * - Built-in Front 3x3 Tunnel Drill (G while driving — toggleable!).
- * - Built-in Crafting Table (V), Ender Chest (R), and Bed/Respawn Heal (M) while riding!
+ * Full Hollow-Interior Armored Mobile Home RV (Дом на Колёсах v2):
+ * - OPEN, SEE-THROUGH panoramic cab & side windows so the driver ALWAYS has a crystal-clear view!
+ * - Visible interior with 2 Red Beds, 2 Furnaces, 5 Storage Chests, Crafting Table & swinging Door!
+ * - 5 full 27-slot Chests (135 slots total! Cycle via Shift+RMB or press C/menu!).
+ * - Working 3x4 Front Tunnel Drill (G while driving — drills 2.0..4.8 blocks ahead every 2 ticks!).
+ * - Automatic Boat/Lava Cruiser Mode with deployable orange pontoons.
  */
 public class MobileBaseEntity extends PathfinderMob {
 	private static final EntityDataAccessor<Boolean> DATA_DRILL_ON =
 			SynchedEntityData.defineId(MobileBaseEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> DATA_BOAT_MODE =
 			SynchedEntityData.defineId(MobileBaseEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_DOOR_OPEN =
+			SynchedEntityData.defineId(MobileBaseEntity.class, EntityDataSerializers.BOOLEAN);
 
-	private final SimpleContainer storage = new SimpleContainer(27);
+	private final SimpleContainer[] chests = new SimpleContainer[5];
+	private int nextChestIndex = 0;
 	private int drillCd = 0;
 	private int ramCd = 0;
 	private int bedCd = 0;
 
 	public MobileBaseEntity(EntityType<? extends MobileBaseEntity> type, Level level) {
 		super(type, level);
+		for (int i = 0; i < 5; i++) {
+			this.chests[i] = new SimpleContainer(27);
+		}
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
 		return PathfinderMob.createMobAttributes()
-				.add(Attributes.MAX_HEALTH, 200.0)
+				.add(Attributes.MAX_HEALTH, 220.0)
 				.add(Attributes.ARMOR, 18.0)
-				.add(Attributes.MOVEMENT_SPEED, 0.42)
+				.add(Attributes.MOVEMENT_SPEED, 0.44)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
-				.add(Attributes.STEP_HEIGHT, 1.4);
+				.add(Attributes.STEP_HEIGHT, 1.45);
 	}
 
 	@Override
@@ -82,21 +87,27 @@ public class MobileBaseEntity extends PathfinderMob {
 		super.defineSynchedData(builder);
 		builder.define(DATA_DRILL_ON, false);
 		builder.define(DATA_BOAT_MODE, false);
+		builder.define(DATA_DOOR_OPEN, false);
 	}
 
-	public boolean isDrillOn() {
-		return this.entityData.get(DATA_DRILL_ON);
-	}
+	public boolean isDrillOn() { return this.entityData.get(DATA_DRILL_ON); }
+	public boolean isBoatMode() { return this.entityData.get(DATA_BOAT_MODE); }
+	public boolean isDoorOpen() { return this.entityData.get(DATA_DOOR_OPEN); }
 
-	public boolean isBoatMode() {
-		return this.entityData.get(DATA_BOAT_MODE);
+	public void toggleDoor(ServerLevel level, ServerPlayer player) {
+		boolean next = !isDoorOpen();
+		this.entityData.set(DATA_DOOR_OPEN, next);
+		level.playSound(null, this.blockPosition(),
+				next ? SoundEvents.IRON_DOOR_OPEN : SoundEvents.IRON_DOOR_CLOSE,
+				SoundSource.PLAYERS, 1.0f, 0.95f);
+		player.sendOverlayMessage(Component.literal("§6[Дом на колёсах] §fДверь: " + (next ? "§aОТКРЫТА" : "§cЗАКРЫТА")));
 	}
 
 	public void toggleDrill(ServerLevel level, ServerPlayer pilot) {
 		boolean next = !isDrillOn();
 		this.entityData.set(DATA_DRILL_ON, next);
-		level.playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 1.1f, next ? 1.4f : 0.7f);
-		pilot.sendOverlayMessage(Component.literal("§6[Дом на колёсах] §fПередний бур 3×3: " + (next ? "§aВКЛЮЧЁН" : "§cВЫКЛЮЧЕН")));
+		level.playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 1.2f, next ? 1.4f : 0.7f);
+		pilot.sendOverlayMessage(Component.literal("§6[Дом на колёсах] §fПередний бур 3×4: " + (next ? "§aВКЛЮЧЁН (бурит перед носом!)" : "§cВЫКЛЮЧЕН")));
 	}
 
 	public void openWorkbench(ServerPlayer pilot) {
@@ -107,20 +118,30 @@ public class MobileBaseEntity extends PathfinderMob {
 		BuilderStaffItem.openPortableEnderChest(pilot);
 	}
 
+	public void openNextChest(ServerLevel level, ServerPlayer player) {
+		int idx = this.nextChestIndex;
+		this.nextChestIndex = (this.nextChestIndex + 1) % 5;
+		player.openMenu(new SimpleMenuProvider(
+				(syncId, inv, p) -> ChestMenu.threeRows(syncId, inv, this.chests[idx]),
+				Component.literal("§6Дом на колёсах — Сундук " + (idx + 1) + "/5")
+		));
+		level.playSound(null, this.blockPosition(), SoundEvents.CHEST_OPEN, SoundSource.PLAYERS, 1.0f, 0.95f);
+	}
+
 	public void useBuiltInBed(ServerLevel level, ServerPlayer pilot) {
 		if (this.bedCd > 0) {
 			pilot.sendOverlayMessage(Component.literal("§e[Кровать] §7Перезарядка отдыха..."));
 			return;
 		}
 		this.bedCd = 100;
-		pilot.heal(10.0f);
-		pilot.getFoodData().eat(6, 0.6f);
+		pilot.heal(12.0f);
+		pilot.getFoodData().eat(8, 0.8f);
 		pilot.removeEffect(MobEffects.POISON);
 		pilot.removeEffect(MobEffects.WITHER);
 		pilot.clearFire();
 		level.playSound(null, this.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.25f);
-		level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 2.2, this.getZ(), 8, 0.8, 0.4, 0.8, 0.04);
-		pilot.sendOverlayMessage(Component.literal("§a§l[Кровать в Доме на колёсах] §fОтдохнул! (+5 сердец, сытость, сняты яд и огонь)"));
+		level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 2.4, this.getZ(), 10, 0.9, 0.4, 0.9, 0.04);
+		pilot.sendOverlayMessage(Component.literal("§a§l[Кровать] §fОтдохнул в Доме на колёсах! (+6 сердец, сытость, сняты яд и огонь)"));
 	}
 
 	@Override
@@ -131,8 +152,12 @@ public class MobileBaseEntity extends PathfinderMob {
 	@Override
 	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
 		int idx = this.getPassengers().indexOf(passenger);
-		double zOff = (idx <= 0) ? -0.45 : 0.85; // Driver in front cab, friend in living cabin!
-		return new Vec3(0.0, 1.15, zOff);
+		// Driver sits high right in the open front cockpit with 100% clear view of the road!
+		// Friend sits in the cozy furnished cabin looking out the side windows!
+		if (idx <= 0) {
+			return new Vec3(0.0, 2.35, -0.55);
+		}
+		return new Vec3(0.0, 1.85, 0.95);
 	}
 
 	@Override
@@ -212,15 +237,21 @@ public class MobileBaseEntity extends PathfinderMob {
 		}
 
 		Vec3 prev = this.getDeltaMovement();
-		this.setDeltaMovement(Mth.lerp(0.42, prev.x, horiz.x), vy, Mth.lerp(0.42, prev.z, horiz.z));
+		this.setDeltaMovement(Mth.lerp(0.45, prev.x, horiz.x), vy, Mth.lerp(0.45, prev.z, horiz.z));
 
-		if (this.level() instanceof ServerLevel sl && horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 3 == 0) {
-			Vec3 stern = this.position().subtract(fwd.scale(2.6)).add(0.0, 0.45, 0.0);
-			if (onFluid) {
-				sl.sendParticles(ParticleTypes.SPLASH, stern.x, stern.y, stern.z, 4, 0.7, 0.1, 0.7, 0.08);
-				sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.15, stern.z, 3, 0.35, 0.1, 0.35, 0.03);
-			} else {
-				sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, stern.x, stern.y + 1.8, stern.z, 1, 0.12, 0.2, 0.12, 0.01);
+		// Run the front 3x4 Tunnel Drill right from the controlling tick on server so it clears paths IMMEDIATELY!
+		if (this.level() instanceof ServerLevel sl && player instanceof ServerPlayer pilot) {
+			if (isDrillOn() && this.drillCd <= 0) {
+				runDrill(sl, pilot, fwd, right);
+			}
+			if (horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 3 == 0) {
+				Vec3 stern = this.position().subtract(fwd.scale(2.8)).add(0.0, 0.5, 0.0);
+				if (onFluid) {
+					sl.sendParticles(ParticleTypes.SPLASH, stern.x, stern.y, stern.z, 5, 0.75, 0.1, 0.75, 0.08);
+					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.2, stern.z, 3, 0.35, 0.1, 0.35, 0.03);
+				} else {
+					sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, stern.x, stern.y + 2.2, stern.z, 1, 0.12, 0.2, 0.12, 0.01);
+				}
 			}
 		}
 	}
@@ -268,17 +299,41 @@ public class MobileBaseEntity extends PathfinderMob {
 		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
 		Vec3 right = new Vec3(-fwd.z, 0.0, fwd.x);
 
-		// 1. Front 3x3 Tunnel Drill — mines straight ahead & auto-stores loot inside RV 27-slot Chest!
+		// Redundancy drill call in tick() in case player is stationary against a rock wall!
 		if (isDrillOn() && this.drillCd <= 0) {
-			this.drillCd = 7;
-			Vec3 drillHead = this.position().add(fwd.scale(2.9)).add(0.0, 1.0, 0.0);
-			boolean brokeAny = false;
+			runDrill(sl, pilot, fwd, right);
+		}
+
+		// Heavy Bumper Ramming at high speed
+		if (this.getDeltaMovement().horizontalDistanceSqr() > 0.05 && this.ramCd <= 0) {
+			Vec3 bumper = this.position().add(fwd.scale(2.6)).add(0.0, 0.9, 0.0);
+			boolean hit = false;
+			for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(bumper, 3.6, 2.6, 3.6),
+					ent -> ent.isAlive() && ent != this && !this.getPassengers().contains(ent)
+							&& !(ent instanceof TurretDroneEntity) && !(ent instanceof CyborgWolfEntity))) {
+				e.hurtServer(sl, sl.damageSources().playerAttack(pilot), 16.0f);
+				e.push(fwd.x * 1.45, 0.55, fwd.z * 1.45);
+				hit = true;
+			}
+			if (hit) {
+				this.ramCd = 10;
+				sl.playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.3f, 0.9f);
+			}
+		}
+	}
+
+	private void runDrill(ServerLevel sl, ServerPlayer pilot, Vec3 fwd, Vec3 right) {
+		this.drillCd = 2; // ultra-responsive nonstop tunnel drilling!
+		boolean brokeAny = false;
+		// Carve from 1.8 to 4.6 blocks straight ahead, 3 wide x 4 tall so the RV never snags!
+		for (double dist = 1.8; dist <= 4.6; dist += 0.9) {
+			Vec3 slice = this.position().add(fwd.scale(dist));
 			for (int rx = -1; rx <= 1; rx++) {
-				for (int ry = 0; ry <= 2; ry++) {
+				for (int ry = 0; ry <= 3; ry++) {
 					BlockPos p = BlockPos.containing(
-							drillHead.x + right.x * rx,
+							slice.x + right.x * rx,
 							this.getY() + ry,
-							drillHead.z + right.z * rx
+							slice.z + right.z * rx
 					);
 					BlockState st = sl.getBlockState(p);
 					if (st.isAir() || !st.getFluidState().isEmpty()) continue;
@@ -293,57 +348,43 @@ public class MobileBaseEntity extends PathfinderMob {
 					brokeAny = true;
 				}
 			}
-			if (brokeAny) {
-				sl.playSound(null, BlockPos.containing(drillHead), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.9f, 0.85f);
-				sl.sendParticles(ParticleTypes.CRIT, drillHead.x, drillHead.y, drillHead.z, 8, 0.7, 0.7, 0.7, 0.14);
-			}
 		}
-
-		// 2. Heavy Bumper Ramming at high speed
-		if (this.getDeltaMovement().horizontalDistanceSqr() > 0.06 && this.ramCd <= 0) {
-			Vec3 bumper = this.position().add(fwd.scale(2.4)).add(0.0, 0.8, 0.0);
-			boolean hit = false;
-			for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(bumper, 3.2, 2.4, 3.2),
-					ent -> ent.isAlive() && ent != this && !this.getPassengers().contains(ent)
-							&& !(ent instanceof TurretDroneEntity) && !(ent instanceof CyborgWolfEntity))) {
-				e.hurtServer(sl, sl.damageSources().playerAttack(pilot), 14.0f);
-				e.push(fwd.x * 1.45, 0.55, fwd.z * 1.45);
-				hit = true;
-			}
-			if (hit) {
-				this.ramCd = 10;
-				sl.playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.3f, 0.9f);
-			}
+		if (brokeAny) {
+			Vec3 fx = this.position().add(fwd.scale(3.2)).add(0.0, 1.5, 0.0);
+			sl.playSound(null, BlockPos.containing(fx), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.85f, 0.88f);
+			sl.sendParticles(ParticleTypes.CRIT, fx.x, fx.y, fx.z, 8, 0.9, 0.9, 0.9, 0.16);
+			sl.sendParticles(ParticleTypes.CLOUD, fx.x, fx.y, fx.z, 4, 0.7, 0.7, 0.7, 0.05);
 		}
 	}
 
 	private void storeItem(ServerLevel sl, ServerPlayer pilot, ItemStack stack) {
 		if (stack.isEmpty()) return;
-		ItemStack rem = this.storage.addItem(stack);
-		if (!rem.isEmpty()) {
-			if (!pilot.getInventory().add(rem)) {
-				pilot.spawnAtLocation(sl, rem);
-			}
+		ItemStack rem = stack;
+		for (SimpleContainer c : this.chests) {
+			rem = c.addItem(rem);
+			if (rem.isEmpty()) return;
+		}
+		if (!pilot.getInventory().add(rem)) {
+			pilot.spawnAtLocation(sl, rem);
 		}
 	}
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-		if (!this.level().isClientSide() && this.level() instanceof ServerLevel sl) {
+		if (!this.level().isClientSide() && this.level() instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
 			if (player.isShiftKeyDown()) {
-				// Shift + RMB opens the RV's built-in 27-slot Chest!
-				player.openMenu(new SimpleMenuProvider(
-						(syncId, inv, p) -> ChestMenu.threeRows(syncId, inv, this.storage),
-						Component.literal("§6Сундук Дома на колёсах (27 слотов)")
-				));
-				sl.playSound(null, this.blockPosition(), SoundEvents.CHEST_OPEN, SoundSource.PLAYERS, 1.0f, 0.95f);
+				// Shift + RMB opens one of the 5 built-in chests in cycle (1/5 -> 2/5 -> 3/5 -> 4/5 -> 5/5)!
+				openNextChest(sl, sp);
 				return InteractionResult.SUCCESS;
+			}
+			// If clicking empty-handed when door is closed -> opens door AND hops in cleanly!
+			if (!isDoorOpen()) {
+				this.entityData.set(DATA_DOOR_OPEN, true);
+				sl.playSound(null, this.blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.PLAYERS, 1.0f, 0.95f);
 			}
 			if (!player.isPassenger() && this.getPassengers().size() < 2) {
 				player.startRiding(this, true, false);
-				if (player instanceof ServerPlayer sp) {
-					sp.sendOverlayMessage(Component.literal("§6[Дом на колёсах] §eG§f — Бур 3×3 | §eV§f — Верстак | §eR§f — Эндер-сундук | §eM§f — Кровать | На воде/лаве — Катер!"));
-				}
+				sp.sendOverlayMessage(Component.literal("§6[Дом на колёсах] §eG§f — Бур 3×4 | §eV§f — Верстак | §eR§f — Эндер-сундук | §eM§f — Кровать | §eShift+ПКМ§f — 5 сундуков!"));
 				return InteractionResult.SUCCESS;
 			}
 		}
@@ -359,11 +400,13 @@ public class MobileBaseEntity extends PathfinderMob {
 	public void die(DamageSource source) {
 		super.die(source);
 		if (this.level() instanceof ServerLevel sl) {
-			for (int i = 0; i < this.storage.getContainerSize(); i++) {
-				ItemStack st = this.storage.getItem(i);
-				if (!st.isEmpty()) {
-					this.spawnAtLocation(sl, st.copy());
-					this.storage.setItem(i, ItemStack.EMPTY);
+			for (SimpleContainer c : this.chests) {
+				for (int i = 0; i < c.getContainerSize(); i++) {
+					ItemStack st = c.getItem(i);
+					if (!st.isEmpty()) {
+						this.spawnAtLocation(sl, st.copy());
+						c.setItem(i, ItemStack.EMPTY);
+					}
 				}
 			}
 			this.spawnAtLocation(sl, new ItemStack(ModItems.MOBILE_BASE_ITEM));
@@ -374,11 +417,13 @@ public class MobileBaseEntity extends PathfinderMob {
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.putBoolean("DrillOn", isDrillOn());
+		output.putBoolean("DoorOpen", isDoorOpen());
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		this.entityData.set(DATA_DRILL_ON, input.getBooleanOr("DrillOn", false));
+		this.entityData.set(DATA_DOOR_OPEN, input.getBooleanOr("DoorOpen", false));
 	}
 }

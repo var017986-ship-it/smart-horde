@@ -32,8 +32,8 @@ public class BlackHoleEntity extends Entity {
 	private static final EntityDataAccessor<Integer> DATA_AGE =
 			SynchedEntityData.defineId(BlackHoleEntity.class, EntityDataSerializers.INT);
 
-	public static final int TOTAL_TICKS = 80; // 4 seconds
-	private static final double PULL_RADIUS = 14.5;
+	public static final int TOTAL_TICKS = 90; // 4.5 seconds
+	private static final double PULL_RADIUS = 20.0;
 	private static final DustParticleOptions VIOLET_DUST = new DustParticleOptions(0xFF9028FF, 1.9f);
 	private static final DustParticleOptions DARK_DUST = new DustParticleOptions(0xFF140422, 2.2f);
 
@@ -126,9 +126,9 @@ public class BlackHoleEntity extends Entity {
 					e -> e.isAlive() && !(e instanceof Player) && !(e instanceof TurretDroneEntity)
 							&& !(e instanceof CyborgWolfEntity) && !(e instanceof MobileBaseEntity))) {
 				double d = victim.position().distanceTo(center);
-				if (d <= 9.5) {
-					float falloff = (float) Math.max(0.45, 1.0 - d / 11.0);
-					victim.hurtServer(level, src, 32.0f * falloff);
+				if (d <= 12.5) {
+					float falloff = (float) Math.max(0.5, 1.0 - d / 14.0);
+					victim.hurtServer(level, src, 48.0f * falloff);
 					Vec3 out = victim.position().subtract(center);
 					if (out.lengthSqr() < 0.01) out = new Vec3(0.0, 1.0, 0.0);
 					out = out.normalize();

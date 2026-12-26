@@ -50,6 +50,8 @@ public class CyborgWolfEntity extends PathfinderMob {
 
 	private UUID ownerId;
 	private int biteCd = 0;
+	private int jumpCd = 0;
+	private int autoLeapCd = 0;
 	private final SimpleContainer backpack = new SimpleContainer(27);
 
 	public CyborgWolfEntity(EntityType<? extends CyborgWolfEntity> type, Level level) {
@@ -144,16 +146,36 @@ public class CyborgWolfEntity extends PathfinderMob {
 		}
 	}
 
+	public void triggerJump(ServerLevel level, ServerPlayer rider) {
+		if (this.jumpCd > 0) return;
+		if (!this.onGround() && !this.isInWater()) return;
+		this.jumpCd = 14;
+		Vec3 fwd = Vec3.directionFromRotation(0.0f, rider.getYRot());
+		Vec3 cur = this.getDeltaMovement();
+		this.setDeltaMovement(cur.x + fwd.x * 0.25, 0.72, cur.z + fwd.z * 0.25);
+		level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.65f, 1.65f);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.15, this.getZ(), 10, 0.35, 0.12, 0.35, 0.12);
+		level.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.1, this.getZ(), 6, 0.35, 0.1, 0.35, 0.04);
+	}
+
 	@Override
 	public void tick() {
 		super.tick();
 		if (this.biteCd > 0) this.biteCd--;
+		if (this.jumpCd > 0) this.jumpCd--;
+		if (this.autoLeapCd > 0) this.autoLeapCd--;
 		if (!(this.level() instanceof ServerLevel level) || !this.isAlive()) {
 			return;
 		}
 		this.entityData.set(DATA_RIDDEN, this.isVehicle());
 		if (this.isVehicle()) {
 			return;
+		}
+
+		// Autonomous obstacle jump so the wolf smoothly vaults fences, ridges, and stairs!
+		if (this.horizontalCollision && this.onGround() && this.autoLeapCd <= 0) {
+			this.autoLeapCd = 16;
+			this.setDeltaMovement(this.getDeltaMovement().x, 0.56, this.getDeltaMovement().z);
 		}
 
 		ServerPlayer owner = this.ownerId != null ? level.getServer().getPlayerList().getPlayer(this.ownerId) : null;
@@ -165,8 +187,17 @@ public class CyborgWolfEntity extends PathfinderMob {
 		LivingEntity target = findTarget(level, owner);
 		if (target != null) {
 			this.getLookControl().setLookAt(target, 30.0f, 30.0f);
-			this.getNavigation().moveTo(target, 1.35);
+			this.getNavigation().moveTo(target, 1.38);
 			double dist = this.distanceTo(target);
+			// Autonomous POUNCE LEAP straight onto monsters (3.5..9 blocks away)!
+			if (dist >= 3.5 && dist <= 9.0 && this.onGround() && this.autoLeapCd <= 0) {
+				this.autoLeapCd = 42;
+				Vec3 to = target.position().subtract(this.position());
+				double h = Math.max(0.1, Math.hypot(to.x, to.z));
+				this.setDeltaMovement(to.x / h * 0.72, 0.56, to.z / h * 0.72);
+				level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.55f, 1.75f);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.3, this.getZ(), 8, 0.3, 0.15, 0.3, 0.1);
+			}
 			if (dist <= 2.6 && this.biteCd <= 0) {
 				this.biteCd = 14;
 				target.hurtServer(level, level.damageSources().playerAttack(owner), 12.0f);
@@ -186,6 +217,13 @@ public class CyborgWolfEntity extends PathfinderMob {
 			this.teleportTo(owner.getX() + 1.5, owner.getY(), owner.getZ() + 1.5);
 		} else if (distOwner > 4.2) {
 			this.getNavigation().moveTo(owner, 1.25);
+			// Playful autonomous hop while catching up to owner!
+			if (distOwner > 8.5 && this.onGround() && this.autoLeapCd <= 0 && level.getRandom().nextFloat() < 0.08f) {
+				this.autoLeapCd = 45;
+				Vec3 to = owner.position().subtract(this.position());
+				double h = Math.max(0.1, Math.hypot(to.x, to.z));
+				this.setDeltaMovement(to.x / h * 0.48, 0.48, to.z / h * 0.48);
+			}
 		} else {
 			this.getNavigation().stop();
 		}

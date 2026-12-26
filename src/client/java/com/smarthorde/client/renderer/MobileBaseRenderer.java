@@ -26,6 +26,7 @@ public class MobileBaseRenderer extends MobRenderer<MobileBaseEntity, MobileBase
 		state.age = entity.tickCount + partialTick;
 		state.drillOn = entity.isDrillOn();
 		state.boatMode = entity.isBoatMode();
+		state.doorOpen = entity.isDoorOpen();
 	}
 
 	@Override
