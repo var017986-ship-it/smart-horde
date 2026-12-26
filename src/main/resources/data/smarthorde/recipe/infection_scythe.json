@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": "smarthorde:half_infected_flesh",
+    "D": "minecraft:diamond",
+    "E": "minecraft:fermented_spider_eye",
+    "B": "minecraft:breeze_rod",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "FDF",
+    "EB ",
+    "S  "
+  ],
+  "result": {
+    "id": "smarthorde:infection_scythe"
+  }
+}

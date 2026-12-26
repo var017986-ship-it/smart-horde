@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:crafting_table",
+    "K": "smarthorde:butcher_knife"
+  },
+  "pattern": [
+    "IKI",
+    "ICI",
+    "III"
+  ],
+  "result": {
+    "id": "smarthorde:limb_bench"
+  }
+}

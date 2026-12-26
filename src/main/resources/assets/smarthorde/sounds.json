@@ -1,0 +1,30 @@
+{
+	"entity.john_cena_creeper.blast": {
+		"sounds": [
+			"smarthorde:john_cena_blast"
+		],
+		"subtitle": "subtitles.smarthorde.john_cena_blast"
+	},
+	"entity.creeper.stealth_fuse": {
+		"sounds": [
+			"smarthorde:stealth_fuse"
+		],
+		"subtitle": "subtitles.smarthorde.stealth_fuse"
+	},
+	"entity.gigachad_zombie.theme": {
+		"sounds": [
+			{
+				"name": "smarthorde:gigachad_theme",
+				"stream": true,
+				"attenuation_distance": 28
+			}
+		],
+		"subtitle": "subtitles.smarthorde.gigachad_theme"
+	},
+	"entity.bonk_doge.bonk": {
+		"sounds": [
+			"smarthorde:bonk"
+		],
+		"subtitle": "subtitles.smarthorde.bonk"
+	}
+}

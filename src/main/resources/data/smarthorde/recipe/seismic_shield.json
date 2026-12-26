@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "O": "minecraft:obsidian",
+    "B": "minecraft:breeze_rod",
+    "G": "minecraft:gold_block",
+    "S": "minecraft:shield",
+    "C": "minecraft:crying_obsidian",
+    "E": "minecraft:echo_shard"
+  },
+  "pattern": [
+    "OBO",
+    "GSG",
+    "CEC"
+  ],
+  "result": {
+    "id": "smarthorde:seismic_shield"
+  }
+}

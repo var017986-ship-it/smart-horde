@@ -1,0 +1,276 @@
+package com.smarthorde.registry;
+
+import com.smarthorde.SmartHordeMod;
+import com.smarthorde.entity.BlackMerchantEntity;
+import com.smarthorde.entity.CarrierSkeletonEntity;
+import com.smarthorde.entity.HalfInfectedVillagerEntity;
+import com.smarthorde.entity.JohnCenaCreeperEntity;
+import com.smarthorde.entity.LimbMechEntity;
+import com.smarthorde.entity.MinerZombieEntity;
+import com.smarthorde.entity.MiniSkeletonEntity;
+import com.smarthorde.entity.boss.AncientBuilderEntity;
+import com.smarthorde.entity.boss.BuilderCloneEntity;
+import com.smarthorde.entity.boss.BuilderShardEntity;
+import com.smarthorde.entity.boss.KrakenEntity;
+import com.smarthorde.entity.boss.ObsidianGolemEntity;
+import com.smarthorde.entity.boss.PurpurGolemEntity;
+import com.smarthorde.entity.livestock.ZombieChickenEntity;
+import com.smarthorde.entity.livestock.ZombieCowEntity;
+import com.smarthorde.entity.livestock.ZombiePigEntity;
+import com.smarthorde.entity.livestock.ZombieSheepEntity;
+import com.smarthorde.entity.livestock.ZombieSmartHorseEntity;
+import com.smarthorde.entity.meme.BackroomsStalkerEntity;
+import com.smarthorde.entity.meme.BonkDogeEntity;
+import com.smarthorde.entity.meme.BuffVillagerEntity;
+import com.smarthorde.entity.meme.DoppelgangerEntity;
+import com.smarthorde.entity.meme.GigachadZombieEntity;
+import com.smarthorde.entity.meme.SusCreeperEntity;
+import com.smarthorde.entity.projectile.BoomerangProjectileEntity;
+import com.smarthorde.entity.projectile.GrenadeProjectileEntity;
+import com.smarthorde.entity.projectile.TentacleWhipEntity;
+import com.smarthorde.entity.projectile.VillagerMissileEntity;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+
+public final class ModEntities {
+	public static final EntityType<JohnCenaCreeperEntity> JOHN_CENA_CREEPER = register(
+			"john_cena_creeper",
+			EntityType.Builder.of(JohnCenaCreeperEntity::new, MobCategory.MONSTER)
+					.sized(0.72f, 1.92f)
+					.clientTrackingRange(10)
+	);
+
+	public static final EntityType<CarrierSkeletonEntity> CARRIER_SKELETON = register(
+			"carrier_skeleton",
+			EntityType.Builder.of(CarrierSkeletonEntity::new, MobCategory.MONSTER)
+					.sized(0.66f, 2.05f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<MiniSkeletonEntity> MINI_SKELETON = register(
+			"mini_skeleton",
+			EntityType.Builder.of(MiniSkeletonEntity::new, MobCategory.MONSTER)
+					.sized(0.42f, 1.05f)
+					.eyeHeight(0.88f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<MinerZombieEntity> MINER_ZOMBIE = register(
+			"miner_zombie",
+			EntityType.Builder.of(MinerZombieEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<ZombieCowEntity> ZOMBIE_COW = register(
+			"zombie_cow",
+			EntityType.Builder.of(ZombieCowEntity::new, MobCategory.MONSTER)
+					.sized(0.9f, 1.4f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<ZombieSheepEntity> ZOMBIE_SHEEP = register(
+			"zombie_sheep",
+			EntityType.Builder.of(ZombieSheepEntity::new, MobCategory.MONSTER)
+					.sized(0.9f, 1.3f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<ZombiePigEntity> ZOMBIE_PIG = register(
+			"zombie_pig",
+			EntityType.Builder.of(ZombiePigEntity::new, MobCategory.MONSTER)
+					.sized(0.9f, 0.9f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<ZombieChickenEntity> ZOMBIE_CHICKEN = register(
+			"zombie_chicken",
+			EntityType.Builder.of(ZombieChickenEntity::new, MobCategory.MONSTER)
+					.sized(0.4f, 0.7f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<ZombieSmartHorseEntity> ZOMBIE_HORSE = register(
+			"zombie_horse",
+			EntityType.Builder.of(ZombieSmartHorseEntity::new, MobCategory.MONSTER)
+					.sized(1.3964844f, 1.6f)
+					.clientTrackingRange(10)
+	);
+
+	public static final EntityType<AncientBuilderEntity> ANCIENT_BUILDER = register(
+			"ancient_builder",
+			EntityType.Builder.of(AncientBuilderEntity::new, MobCategory.MONSTER)
+					.sized(0.9f, 2.75f)
+					.eyeHeight(2.35f)
+					.clientTrackingRange(16)
+	);
+
+	public static final EntityType<BuilderShardEntity> BUILDER_SHARD = register(
+			"builder_shard",
+			EntityType.Builder.of(BuilderShardEntity::new, MobCategory.MONSTER)
+					.sized(0.65f, 0.9f)
+					.clientTrackingRange(12)
+	);
+
+	public static final EntityType<BuilderCloneEntity> BUILDER_CLONE = register(
+			"builder_clone",
+			EntityType.Builder.of(BuilderCloneEntity::new, MobCategory.MONSTER)
+					.sized(0.75f, 2.3f)
+					.clientTrackingRange(12)
+	);
+
+	public static final EntityType<PurpurGolemEntity> PURPUR_GOLEM = register(
+			"purpur_golem",
+			EntityType.Builder.of(PurpurGolemEntity::new, MobCategory.MONSTER)
+					.sized(0.95f, 1.85f)
+					.clientTrackingRange(10)
+	);
+
+	public static final EntityType<HalfInfectedVillagerEntity> HALF_INFECTED_VILLAGER = register(
+			"half_infected_villager",
+			EntityType.Builder.of(HalfInfectedVillagerEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<GrenadeProjectileEntity> GRENADE_PROJECTILE = register(
+			"grenade_projectile",
+			EntityType.Builder.<GrenadeProjectileEntity>of(GrenadeProjectileEntity::new, MobCategory.MISC)
+					.sized(0.28f, 0.28f)
+					.clientTrackingRange(6)
+	);
+
+	public static final EntityType<BoomerangProjectileEntity> BOOMERANG_PROJECTILE = register(
+			"boomerang_projectile",
+			EntityType.Builder.<BoomerangProjectileEntity>of(BoomerangProjectileEntity::new, MobCategory.MISC)
+					.sized(0.45f, 0.45f)
+					.clientTrackingRange(6)
+	);
+
+	// Colossal Sea Monster: The Kraken
+	public static final EntityType<KrakenEntity> KRAKEN = register(
+			"kraken",
+			EntityType.Builder.of(KrakenEntity::new, MobCategory.WATER_CREATURE)
+					.sized(4.8f, 4.8f)
+					.eyeHeight(2.6f)
+					.clientTrackingRange(16)
+	);
+
+	// Meme Mobs
+	public static final EntityType<GigachadZombieEntity> GIGACHAD_ZOMBIE = register(
+			"gigachad_zombie",
+			EntityType.Builder.of(GigachadZombieEntity::new, MobCategory.MONSTER)
+					.sized(0.76f, 2.22f)
+					.clientTrackingRange(10)
+	);
+
+	public static final EntityType<BonkDogeEntity> BONK_DOGE = register(
+			"bonk_doge",
+			EntityType.Builder.of(BonkDogeEntity::new, MobCategory.MONSTER)
+					.sized(0.68f, 0.92f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<SusCreeperEntity> SUS_CREEPER = register(
+			"sus_creeper",
+			EntityType.Builder.of(SusCreeperEntity::new, MobCategory.MONSTER)
+					.sized(0.75f, 1.48f)
+					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<BuffVillagerEntity> BUFF_VILLAGER = register(
+			"buff_villager",
+			EntityType.Builder.of(BuffVillagerEntity::new, MobCategory.MONSTER)
+					.sized(1.65f, 3.25f)
+					.clientTrackingRange(12)
+	);
+
+	public static final EntityType<BackroomsStalkerEntity> BACKROOMS_STALKER = register(
+			"backrooms_stalker",
+			EntityType.Builder.of(BackroomsStalkerEntity::new, MobCategory.MONSTER)
+					.sized(0.65f, 3.45f)
+					.clientTrackingRange(14)
+	);
+
+	public static final EntityType<DoppelgangerEntity> DOPPELGANGER = register(
+			"doppelganger",
+			EntityType.Builder.of(DoppelgangerEntity::new, MobCategory.MISC)
+					.sized(0.6f, 1.8f)
+					.clientTrackingRange(14)
+	);
+
+	public static final EntityType<BlackMerchantEntity> BLACK_MERCHANT = register(
+			"black_merchant",
+			EntityType.Builder.of(BlackMerchantEntity::new, MobCategory.CREATURE)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(10)
+	);
+
+	public static final EntityType<TentacleWhipEntity> TENTACLE_WHIP = register(
+			"tentacle_whip",
+			EntityType.Builder.of(TentacleWhipEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.clientTrackingRange(16)
+	);
+
+	public static final EntityType<VillagerMissileEntity> VILLAGER_MISSILE = register(
+			"villager_missile",
+			EntityType.Builder.of(VillagerMissileEntity::new, MobCategory.MISC)
+					.sized(0.85f, 0.85f)
+					.clientTrackingRange(20)
+	);
+
+	public static final EntityType<ObsidianGolemEntity> OBSIDIAN_GOLEM = register(
+			"obsidian_golem",
+			EntityType.Builder.of(ObsidianGolemEntity::new, MobCategory.MONSTER)
+					.sized(1.9f, 4.1f)
+					.clientTrackingRange(14)
+	);
+
+	public static final EntityType<LimbMechEntity> LIMB_MECH = register(
+			"limb_mech",
+			EntityType.Builder.of(LimbMechEntity::new, MobCategory.MISC)
+					.sized(2.1f, 3.8f)
+					.clientTrackingRange(14)
+	);
+
+	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
+		Identifier id = SmartHordeMod.id(name);
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
+		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+	}
+
+	public static void init() {
+		FabricDefaultAttributeRegistry.register(JOHN_CENA_CREEPER, JohnCenaCreeperEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CARRIER_SKELETON, CarrierSkeletonEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MINI_SKELETON, MiniSkeletonEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MINER_ZOMBIE, MinerZombieEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_COW, ZombieCowEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_SHEEP, ZombieSheepEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_PIG, ZombiePigEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_CHICKEN, ZombieChickenEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_HORSE, ZombieSmartHorseEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ANCIENT_BUILDER, AncientBuilderEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BUILDER_SHARD, BuilderShardEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BUILDER_CLONE, BuilderCloneEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(PURPUR_GOLEM, PurpurGolemEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(HALF_INFECTED_VILLAGER, HalfInfectedVillagerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(KRAKEN, KrakenEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(GIGACHAD_ZOMBIE, GigachadZombieEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BONK_DOGE, BonkDogeEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SUS_CREEPER, SusCreeperEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BUFF_VILLAGER, BuffVillagerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BACKROOMS_STALKER, BackroomsStalkerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(DOPPELGANGER, DoppelgangerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BLACK_MERCHANT, BlackMerchantEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(OBSIDIAN_GOLEM, ObsidianGolemEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(LIMB_MECH, LimbMechEntity.createAttributes());
+	}
+}

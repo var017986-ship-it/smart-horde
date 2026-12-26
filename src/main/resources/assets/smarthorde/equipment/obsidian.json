@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "smarthorde:obsidian"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "smarthorde:obsidian"
+      }
+    ]
+  }
+}

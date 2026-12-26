@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": "minecraft:bone_block",
+    "C": "minecraft:crossbow",
+    "S": "minecraft:string",
+    "T": "minecraft:tripwire_hook",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "BCB",
+    "STS",
+    " I "
+  ],
+  "result": {
+    "id": "smarthorde:bone_shotgun"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:string",
+    "G": "minecraft:gunpowder",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " S ",
+    "GIG",
+    " G "
+  ],
+  "result": {
+    "id": "smarthorde:gunpowder_grenade",
+    "count": 4
+  }
+}

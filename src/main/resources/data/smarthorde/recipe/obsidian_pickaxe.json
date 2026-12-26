@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "O": "minecraft:obsidian",
+    "C": "minecraft:crying_obsidian",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "OCO",
+    " S ",
+    " S "
+  ],
+  "result": {
+    "id": "smarthorde:obsidian_pickaxe"
+  }
+}

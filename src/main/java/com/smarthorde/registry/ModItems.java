@@ -1,0 +1,263 @@
+package com.smarthorde.registry;
+
+import com.smarthorde.SmartHordeMod;
+import com.smarthorde.item.AbyssalTentacleItem;
+import com.smarthorde.item.BoneDaggerItem;
+import com.smarthorde.item.BoneShotgunItem;
+import com.smarthorde.item.BuilderStaffItem;
+import com.smarthorde.item.ChampionHammerItem;
+import com.smarthorde.item.GunpowderGrenadeItem;
+import com.smarthorde.item.InfectionScytheItem;
+import com.smarthorde.item.MinerBoomerangItem;
+import com.smarthorde.item.ObsidianCleaverItem;
+import com.smarthorde.item.PowderLauncherItem;
+import com.smarthorde.item.SculkSpearItem;
+import com.smarthorde.item.SeismicShieldItem;
+import com.smarthorde.item.ShadowBladeItem;
+import com.smarthorde.item.VoidHarpoonItem;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+
+public final class ModItems {
+	public static final ToolMaterial OBSIDIAN_TOOL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_NETHERITE_TOOL,
+			2800,
+			11.0f,
+			5.0f,
+			14,
+			ItemTags.REPAIRS_NETHERITE_ARMOR
+	);
+	// Original 5 weapons
+	public static final Item BUILDER_STAFF = register(
+			"builder_staff",
+			new BuilderStaffItem(
+					baseProps("builder_staff").stacksTo(1).rarity(Rarity.EPIC).fireResistant()
+			)
+	);
+
+	public static final Item OBSIDIAN_CLEAVER = register(
+			"obsidian_cleaver",
+			new ObsidianCleaverItem(
+					baseProps("obsidian_cleaver").sword(ToolMaterial.NETHERITE, 6.0f, -2.9f).rarity(Rarity.RARE).fireResistant()
+			)
+	);
+
+	public static final Item BONE_DAGGER = register(
+			"bone_dagger",
+			new BoneDaggerItem(
+					baseProps("bone_dagger").sword(ToolMaterial.IRON, 3.5f, -1.5f).rarity(Rarity.UNCOMMON)
+			)
+	);
+
+	public static final Item SCULK_SPEAR = register(
+			"sculk_spear",
+			new SculkSpearItem(
+					baseProps("sculk_spear").sword(ToolMaterial.DIAMOND, 4.5f, -2.4f).rarity(Rarity.RARE)
+			)
+	);
+
+	public static final Item CHAMPION_HAMMER = register(
+			"champion_hammer",
+			new ChampionHammerItem(
+					baseProps("champion_hammer").axe(ToolMaterial.GOLD, 9.0f, -3.1f).durability(1200).rarity(Rarity.EPIC)
+			)
+	);
+
+	// 7 New Weapons + Ammo + Rare Drop
+	public static final Item VOID_HARPOON = register(
+			"void_harpoon",
+			new VoidHarpoonItem(
+					baseProps("void_harpoon").stacksTo(1).durability(650).rarity(Rarity.RARE)
+			)
+	);
+
+	public static final Item SHADOW_BLADE = register(
+			"shadow_blade",
+			new ShadowBladeItem(
+					baseProps("shadow_blade").sword(ToolMaterial.NETHERITE, 4.5f, -1.8f).rarity(Rarity.EPIC).fireResistant()
+			)
+	);
+
+	public static final Item POWDER_LAUNCHER = register(
+			"powder_launcher",
+			new PowderLauncherItem(
+					baseProps("powder_launcher").stacksTo(1).durability(420).rarity(Rarity.RARE)
+			)
+	);
+
+	public static final Item GUNPOWDER_GRENADE = register(
+			"gunpowder_grenade",
+			new GunpowderGrenadeItem(
+					baseProps("gunpowder_grenade").stacksTo(32)
+			)
+	);
+
+	public static final Item BONE_SHOTGUN = register(
+			"bone_shotgun",
+			new BoneShotgunItem(
+					baseProps("bone_shotgun").stacksTo(1).durability(512).rarity(Rarity.UNCOMMON)
+			)
+	);
+
+	public static final Item MINER_BOOMERANG = register(
+			"miner_boomerang",
+			new MinerBoomerangItem(
+					baseProps("miner_boomerang").axe(ToolMaterial.IRON, 5.5f, -2.5f).durability(450).rarity(Rarity.RARE)
+			)
+	);
+
+	// Buffed to 15 HP total damage (ToolMaterial.NETHERITE base 1 + 4 = 5 -> +10 = 15 total dmg!)
+	public static final Item INFECTION_SCYTHE = register(
+			"infection_scythe",
+			new InfectionScytheItem(
+					baseProps("infection_scythe").sword(ToolMaterial.NETHERITE, 10.0f, -2.4f).rarity(Rarity.EPIC).fireResistant()
+			)
+	);
+
+	public static final Item SEISMIC_SHIELD = register(
+			"seismic_shield",
+			new SeismicShieldItem(
+					baseProps("seismic_shield").stacksTo(1).durability(900).rarity(Rarity.EPIC).fireResistant()
+			)
+	);
+
+	public static final Item HALF_INFECTED_FLESH = register(
+			"half_infected_flesh",
+			new Item(
+					baseProps("half_infected_flesh").rarity(Rarity.RARE)
+			)
+	);
+
+	// Obsidian Juggernaut Armor (huge defense + heavy slowness trade-off!)
+	public static final Item OBSIDIAN_HELMET = register(
+			"obsidian_helmet",
+			new Item(baseProps("obsidian_helmet").humanoidArmor(ModArmorMaterials.OBSIDIAN, ArmorType.HELMET).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_CHESTPLATE = register(
+			"obsidian_chestplate",
+			new Item(baseProps("obsidian_chestplate").humanoidArmor(ModArmorMaterials.OBSIDIAN, ArmorType.CHESTPLATE).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_LEGGINGS = register(
+			"obsidian_leggings",
+			new Item(baseProps("obsidian_leggings").humanoidArmor(ModArmorMaterials.OBSIDIAN, ArmorType.LEGGINGS).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_BOOTS = register(
+			"obsidian_boots",
+			new Item(baseProps("obsidian_boots").humanoidArmor(ModArmorMaterials.OBSIDIAN, ArmorType.BOOTS).rarity(Rarity.RARE).fireResistant())
+	);
+
+	// Full Obsidian Tool Set (durable 2800, strong heavy feel!)
+	public static final Item OBSIDIAN_SWORD = register(
+			"obsidian_sword",
+			new Item(baseProps("obsidian_sword").sword(OBSIDIAN_TOOL, 4.0f, -2.5f).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_PICKAXE = register(
+			"obsidian_pickaxe",
+			new Item(baseProps("obsidian_pickaxe").pickaxe(OBSIDIAN_TOOL, 1.5f, -2.8f).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_AXE = register(
+			"obsidian_axe",
+			new Item(baseProps("obsidian_axe").axe(OBSIDIAN_TOOL, 6.5f, -3.1f).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_SHOVEL = register(
+			"obsidian_shovel",
+			new Item(baseProps("obsidian_shovel").shovel(OBSIDIAN_TOOL, 1.5f, -3.0f).rarity(Rarity.RARE).fireResistant())
+	);
+
+	public static final Item OBSIDIAN_HOE = register(
+			"obsidian_hoe",
+			new Item(baseProps("obsidian_hoe").hoe(OBSIDIAN_TOOL, -4.0f, 0.0f).rarity(Rarity.RARE).fireResistant())
+	);
+
+	// Guaranteed Kraken Boss Trophy Weapon: grabs a mob & slams it up to 10 times (+2s cooldown per hit!)
+	public static final Item ABYSSAL_TENTACLE = register(
+			"abyssal_tentacle",
+			new AbyssalTentacleItem(
+					baseProps("abyssal_tentacle").stacksTo(1).durability(900).rarity(Rarity.EPIC).fireResistant()
+			)
+	);
+
+	// Butcher Knife: deals exact 5 HP total damage (Iron base 1 + 2 = 3 -> +2 bonus = 5 HP!) & harvests Mob Limbs!
+	public static final Item BUTCHER_KNIFE = register(
+			"butcher_knife",
+			new Item(baseProps("butcher_knife").sword(ToolMaterial.IRON, 2.0f, -2.2f).rarity(Rarity.UNCOMMON))
+	);
+
+	// Stackable Mob Limb harvested with the Butcher Knife (50 -> 1 Limb Block; 6 Blocks -> giant Mech!)
+	public static final Item MOB_LIMB = register(
+			"mob_limb",
+			new Item(baseProps("mob_limb").stacksTo(64).rarity(Rarity.UNCOMMON))
+	);
+
+	private static Item.Properties baseProps(String name) {
+		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
+	}
+
+	private static Item register(String name, Item item) {
+		Identifier id = SmartHordeMod.id(name);
+		return Registry.register(BuiltInRegistries.ITEM, id, item);
+	}
+
+	public static void init() {
+		Registry.register(
+				BuiltInRegistries.CREATIVE_MODE_TAB,
+				SmartHordeMod.id("main"),
+				FabricCreativeModeTab.builder()
+						.title(Component.translatable("itemGroup.smarthorde.main"))
+						.icon(() -> new ItemStack(VOID_HARPOON))
+						.displayItems((params, output) -> {
+							// Weapons & Boss Drops
+							output.accept(BUILDER_STAFF);
+							output.accept(ABYSSAL_TENTACLE);
+							output.accept(VOID_HARPOON);
+							output.accept(SHADOW_BLADE);
+							output.accept(POWDER_LAUNCHER);
+							output.accept(GUNPOWDER_GRENADE);
+							output.accept(BONE_SHOTGUN);
+							output.accept(MINER_BOOMERANG);
+							output.accept(INFECTION_SCYTHE);
+							output.accept(SEISMIC_SHIELD);
+							output.accept(OBSIDIAN_CLEAVER);
+							output.accept(BONE_DAGGER);
+							output.accept(SCULK_SPEAR);
+							output.accept(CHAMPION_HAMMER);
+							output.accept(HALF_INFECTED_FLESH);
+							// Butcher & Mech
+							output.accept(BUTCHER_KNIFE);
+							output.accept(MOB_LIMB);
+							output.accept(ModBlocks.LIMB_BENCH_ITEM);
+							output.accept(ModBlocks.LIMB_BLOCK_ITEM);
+							// Obsidian Armor
+							output.accept(OBSIDIAN_HELMET);
+							output.accept(OBSIDIAN_CHESTPLATE);
+							output.accept(OBSIDIAN_LEGGINGS);
+							output.accept(OBSIDIAN_BOOTS);
+							// Obsidian Tools
+							output.accept(OBSIDIAN_SWORD);
+							output.accept(OBSIDIAN_PICKAXE);
+							output.accept(OBSIDIAN_AXE);
+							output.accept(OBSIDIAN_SHOVEL);
+							output.accept(OBSIDIAN_HOE);
+						})
+						.build()
+		);
+	}
+}

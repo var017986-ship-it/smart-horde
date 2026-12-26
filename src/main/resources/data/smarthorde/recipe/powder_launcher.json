@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_block",
+    "D": "minecraft:dispenser",
+    "G": "minecraft:gold_block",
+    "T": "minecraft:tnt",
+    "F": "minecraft:fire_charge",
+    "N": "minecraft:netherite_ingot",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "IDG",
+    "TFT",
+    "NS "
+  ],
+  "result": {
+    "id": "smarthorde:powder_launcher"
+  }
+}

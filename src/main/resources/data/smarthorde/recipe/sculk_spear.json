@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": "minecraft:echo_shard",
+    "S": "minecraft:sculk_sensor",
+    "N": "minecraft:netherite_ingot"
+  },
+  "pattern": [
+    "  E",
+    " S ",
+    "N  "
+  ],
+  "result": {
+    "id": "smarthorde:sculk_spear"
+  }
+}

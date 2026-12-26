@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "smarthorde",
+	"version": "${version}",
+	"name": "Smart Horde",
+	"description": "Smart Horde AI & sieges, Ancient Builder post-dragon boss, Colossal Kraken & ocean dungeons, Fortified Buff Villager Citadel, drivable Limb Walker Mech, Obsidian Mega-Golem, Backrooms Stalker, Doppelganger, Black Merchant, meme mobs, Cow Stampede, 13+ weapons, and Obsidian armor & tools.",
+	"authors": [
+		"var01"
+	],
+	"license": "MIT",
+	"icon": "assets/smarthorde/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.smarthorde.SmartHordeMod"
+		],
+		"client": [
+			"com.smarthorde.client.SmartHordeClient"
+		]
+	},
+	"mixins": [
+		"smarthorde.mixins.json",
+		{
+			"config": "smarthorde.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

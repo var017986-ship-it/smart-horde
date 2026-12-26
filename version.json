@@ -1,0 +1,6 @@
+{
+  "version": "1.0.1",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.1/smarthorde-1.0.1.jar",
+  "sha256": "3fff63b43fad3b7514dc785892f0b7731284e2b66b9548eb40938cf49641535b",
+  "changelog": "Встроенный авто-апдейтер, фикс Качка-Жителя и подвала Цитадели"
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": "minecraft:phantom_membrane",
+    "E": "minecraft:echo_shard",
+    "G": "minecraft:ghast_tear",
+    "O": "minecraft:ender_eye",
+    "N": "minecraft:netherite_ingot",
+    "B": "minecraft:blaze_rod",
+    "W": "minecraft:wither_skeleton_skull",
+    "C": "minecraft:crying_obsidian",
+    "P": "minecraft:blaze_powder"
+  },
+  "pattern": [
+    "MEG",
+    "ONB",
+    "WCP"
+  ],
+  "result": {
+    "id": "smarthorde:shadow_blade"
+  }
+}

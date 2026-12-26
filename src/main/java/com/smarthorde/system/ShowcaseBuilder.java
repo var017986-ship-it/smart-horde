@@ -1,0 +1,633 @@
+package com.smarthorde.system;
+
+import com.smarthorde.entity.JohnCenaCreeperEntity;
+import com.smarthorde.entity.meme.DoppelgangerEntity;
+import com.smarthorde.entity.meme.GigachadZombieEntity;
+import com.smarthorde.registry.ModBlocks;
+import com.smarthorde.registry.ModEntities;
+import com.smarthorde.registry.ModItems;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+
+public final class ShowcaseBuilder {
+	private static final String AUTO_FLAG_FILE = "smarthorde_auto_showcase.flag";
+
+	private ShowcaseBuilder() {
+	}
+
+	public static void init() {
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			dispatcher.register(Commands.literal("smarthorde")
+					.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+					.then(Commands.literal("showcase").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						buildGallery(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("live").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						spawnLiveTestSquad(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("boss").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						spawnLiveBoss(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("staff").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.BUILDER_STAFF));
+						player.sendSystemMessage(Component.literal("§d[Smart Horde] Выдан Посох Древнего Строителя! ПКМ — телепорт, Shift+ПКМ — купол, R — Эндер-сундук, V — верстак."));
+						return 1;
+					}))
+					.then(Commands.literal("weapons").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.BUILDER_STAFF));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_CLEAVER));
+						player.getInventory().add(new ItemStack(ModItems.BONE_DAGGER));
+						player.getInventory().add(new ItemStack(ModItems.SCULK_SPEAR));
+						player.getInventory().add(new ItemStack(ModItems.CHAMPION_HAMMER));
+						player.getInventory().add(new ItemStack(ModItems.VOID_HARPOON));
+						player.getInventory().add(new ItemStack(ModItems.SHADOW_BLADE));
+						player.getInventory().add(new ItemStack(ModItems.POWDER_LAUNCHER));
+						player.getInventory().add(new ItemStack(ModItems.GUNPOWDER_GRENADE, 32));
+						player.getInventory().add(new ItemStack(ModItems.BONE_SHOTGUN));
+						player.getInventory().add(new ItemStack(ModItems.MINER_BOOMERANG));
+						player.getInventory().add(new ItemStack(ModItems.INFECTION_SCYTHE));
+						player.getInventory().add(new ItemStack(ModItems.SEISMIC_SHIELD));
+						player.getInventory().add(new ItemStack(ModItems.ABYSSAL_TENTACLE));
+						player.getInventory().add(new ItemStack(ModItems.HALF_INFECTED_FLESH, 4));
+						player.sendSystemMessage(Component.literal("§e[Smart Horde] Выданы все 12 оружий + гранаты + плоть полузаражённого жителя!"));
+						return 1;
+					}))
+					.then(Commands.literal("halfvillager").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.HALF_INFECTED_VILLAGER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 5.0, player.getY(), player.getZ() + player.getLookAngle().z * 5.0);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("enderman").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						spawnBoatEndermanTest(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("shield").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						spawnShieldZombieTest(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("chest").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						BlockPos chestPos = player.blockPosition().relative(player.getDirection(), 2);
+						placeItemsChest(player.level(), chestPos);
+						player.sendSystemMessage(Component.literal("§a[Smart Horde] Сундук со всеми новыми предметами поставлен перед тобой!"));
+						return 1;
+					}))
+					.then(Commands.literal("kit").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						BlockPos chestPos = player.blockPosition().relative(player.getDirection(), 2);
+						placeKitChest(player.level(), chestPos);
+						player.sendSystemMessage(Component.literal("§a[Smart Horde] Сундук с набором поставлен перед тобой!"));
+						return 1;
+					}))
+					.then(Commands.literal("armor").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_HELMET));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_CHESTPLATE));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_LEGGINGS));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_BOOTS));
+						player.sendSystemMessage(Component.literal("§5[Smart Horde] Выдана тяжёлая обсидиановая броня! Огромная защита + сопротивление откидыванию, но замедляет."));
+						return 1;
+					}))
+					.then(Commands.literal("tools").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_SWORD));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_PICKAXE));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_AXE));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_SHOVEL));
+						player.getInventory().add(new ItemStack(ModItems.OBSIDIAN_HOE));
+						player.sendSystemMessage(Component.literal("§5[Smart Horde] Выдан весь набор обсидиановых инструментов!"));
+						return 1;
+					}))
+					.then(Commands.literal("kraken").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob k = ModEntities.KRAKEN.create(player.level(), EntitySpawnReason.COMMAND);
+						if (k != null) {
+							k.setPos(player.getX() + player.getLookAngle().x * 16.0, player.getY() + 1.5, player.getZ() + player.getLookAngle().z * 16.0);
+							player.level().addFreshEntity(k);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("dungeon").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						KrakenDungeonBuilder.spawnCommandDungeon(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("finddungeon").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						KrakenDungeonBuilder.reportNearestDungeon(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("village").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						BuffVillageBuilder.spawnCommandVillage(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("findvillage").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						BuffVillageBuilder.reportNearestVillage(player.level(), player);
+						return 1;
+					}))
+					.then(Commands.literal("sus").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.SUS_CREEPER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("bonk").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.BONK_DOGE.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("gigachad").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.GIGACHAD_ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 7.0, player.getY(), player.getZ() + player.getLookAngle().z * 7.0);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("johncena").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.JOHN_CENA_CREEPER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("memes").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						List<EntityType<? extends Mob>> memes = List.of(
+								ModEntities.JOHN_CENA_CREEPER,
+								ModEntities.GIGACHAD_ZOMBIE,
+								ModEntities.BONK_DOGE,
+								ModEntities.SUS_CREEPER
+						);
+						for (int i = 0; i < memes.size(); i++) {
+							Mob m = memes.get(i).create(player.level(), EntitySpawnReason.COMMAND);
+							if (m == null) continue;
+							m.setPos(player.getX() + player.getLookAngle().x * 8.0 + (i - 1.5) * 2.5, player.getY(), player.getZ() + player.getLookAngle().z * 8.0);
+							player.level().addFreshEntity(m);
+						}
+						player.sendSystemMessage(Component.literal("§e[Smart Horde] Мемный отряд заспавнен: Джон Сина, Гигачад-Зомби, Бонк-Доге и Сас-Крипер!"));
+						return 1;
+					}))
+					.then(Commands.literal("superchad").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						GigachadZombieEntity sc = ModEntities.GIGACHAD_ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sc != null) {
+							sc.setPos(player.getX() + player.getLookAngle().x * 8.0, player.getY(), player.getZ() + player.getLookAngle().z * 8.0);
+							sc.setAscended(true);
+							player.level().addFreshEntity(sc);
+							sc.playAwakeningBlast(player.level());
+						}
+						return 1;
+					}))
+					.then(Commands.literal("buffvillager").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						com.smarthorde.entity.meme.BuffVillagerEntity bv = ModEntities.BUFF_VILLAGER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (bv != null) {
+							bv.setPos(player.getX() + player.getLookAngle().x * 7.0, player.getY(), player.getZ() + player.getLookAngle().z * 7.0);
+							bv.setAppeased(false);
+							bv.setTarget(player);
+							player.level().addFreshEntity(bv);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("stalker").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob st = ModEntities.BACKROOMS_STALKER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (st != null) {
+							st.setPos(player.getX() + player.getLookAngle().x * 16.0, player.getY(), player.getZ() + player.getLookAngle().z * 16.0);
+							player.level().addFreshEntity(st);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("stalkerwall").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						boolean ok = BackroomsStalkerManager.hauntWoodenWallNear(player.level(), player, 12, true);
+						player.sendSystemMessage(Component.literal(ok
+								? "§8[Smart Horde] Часть деревянной стены рядом изменена на камень с табличкой «hello»!"
+								: "§7[Smart Horde] Рядом в радиусе 12 блоков не нашлось деревянной стены из досок."));
+						return 1;
+					}))
+					.then(Commands.literal("doppelganger").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						DoppelgangerEntity dup = ModEntities.DOPPELGANGER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (dup != null) {
+							dup.setMimicPlayer(player);
+							dup.setPos(player.getX() + player.getLookAngle().x * 14.0, player.getY(), player.getZ() + player.getLookAngle().z * 14.0);
+							player.level().addFreshEntity(dup);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("merchant").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.BLACK_MERCHANT.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 5.0, player.getY(), player.getZ() + player.getLookAngle().z * 5.0);
+							m.finalizeSpawn(player.level(), player.level().getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.COMMAND, null);
+							player.level().addFreshEntity(m);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("obsgolem").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob g = ModEntities.OBSIDIAN_GOLEM.create(player.level(), EntitySpawnReason.COMMAND);
+						if (g != null) {
+							g.setPos(player.getX() + player.getLookAngle().x * 8.0, player.getY(), player.getZ() + player.getLookAngle().z * 8.0);
+							player.level().addFreshEntity(g);
+						}
+						return 1;
+					}))
+					.then(Commands.literal("mech").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob m = ModEntities.LIMB_MECH.create(player.level(), EntitySpawnReason.COMMAND);
+						if (m != null) {
+							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
+							player.level().addFreshEntity(m);
+							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: ПКМ — пушка, ЛКМ/R — захват и сжатие, G — бур 3×3, Пробел — прыжок (зажать до 50 бл.), на воде — авто-катер!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("butcher").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.BUTCHER_KNIFE));
+						player.getInventory().add(new ItemStack(ModBlocks.LIMB_BENCH_ITEM));
+						player.getInventory().add(new ItemStack(ModItems.MOB_LIMB, 60));
+						player.getInventory().add(new ItemStack(ModBlocks.LIMB_BLOCK_ITEM, 6));
+						player.sendSystemMessage(Component.literal("§c[Smart Horde] Выданы Нож Мясника (5 урона), Верстак Мясника, 60 конечностей и 6 Блоков Конечностей!"));
+						return 1;
+					}))
+					.then(Commands.literal("tentacle").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.ABYSSAL_TENTACLE));
+						// 3 frozen training dummies in front of you to test the whip on!
+						ServerLevel lvl = player.level();
+						for (int i = -1; i <= 1; i++) {
+							Zombie dummy = EntityTypes.ZOMBIE.create(lvl, EntitySpawnReason.COMMAND);
+							if (dummy != null) {
+								Vec3 f = player.getLookAngle();
+								Vec3 flat = new Vec3(f.x, 0.0, f.z).normalize();
+								Vec3 right = new Vec3(-flat.z, 0.0, flat.x);
+								dummy.setPos(player.getX() + flat.x * 7.0 + right.x * i * 2.5, player.getY(), player.getZ() + flat.z * 7.0 + right.z * i * 2.5);
+								dummy.setNoAi(true);
+								dummy.setPersistenceRequired();
+								dummy.addTag("smarthorde_processed");
+								dummy.setCustomName(Component.literal("\u00a77\u041c\u0430\u043d\u0435\u043a\u0435\u043d"));
+								lvl.addFreshEntity(dummy);
+							}
+						}
+						player.sendSystemMessage(Component.literal("\u00a73[Smart Horde] \u0425\u043b\u044b\u0441\u0442 \u0411\u0435\u0437\u0434\u043d\u044b \u0432\u044b\u0434\u0430\u043d, \u0432\u043f\u0435\u0440\u0435\u0434\u0438 3 \u043c\u0430\u043d\u0435\u043a\u0435\u043d\u0430. \u041f\u041a\u041c \u043f\u043e \u043c\u0430\u043d\u0435\u043a\u0435\u043d\u0443, \u043f\u043e\u043a\u0430 \u0434\u0435\u0440\u0436\u0438\u0448\u044c \u0445\u043b\u044b\u0441\u0442 \u0432 \u0440\u0443\u043a\u0435."));
+						return 1;
+					}))
+			);
+		});
+
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			Path worldRoot = server.getWorldPath(LevelResource.ROOT);
+			Path flag = worldRoot.resolve(AUTO_FLAG_FILE);
+			if (Files.exists(flag)) {
+				try {
+					Files.deleteIfExists(flag);
+				} catch (Exception ignored) {
+				}
+				ServerPlayer player = handler.getPlayer();
+				server.execute(() -> {
+					if (player.level() instanceof ServerLevel serverLevel) {
+						buildGallery(serverLevel, player);
+					}
+				});
+			}
+		});
+	}
+
+	public static void buildGallery(ServerLevel level, ServerPlayer player) {
+		player.setGameMode(GameType.CREATIVE);
+		BlockPos origin = new BlockPos(player.blockPosition().getX(), Math.min(130, Math.max(100, player.blockPosition().getY() + 18)), player.blockPosition().getZ());
+
+		int length = 42;
+		int halfW = 7;
+
+		// Clear interior air and lay smooth quartz walkway + polished deepslate trim
+		for (int x = -3; x <= length; x++) {
+			for (int z = -halfW; z <= halfW; z++) {
+				for (int y = 0; y <= 6; y++) {
+					BlockPos pos = origin.offset(x, y, z);
+					if (y == 0) {
+						boolean isWalkway = Math.abs(z) <= 2;
+						level.setBlockAndUpdate(pos, (isWalkway ? Blocks.QUARTZ_BLOCK : Blocks.POLISHED_DEEPSLATE).defaultBlockState());
+					} else if (y == 6 && Math.abs(z) <= 2 && x % 4 == 0) {
+						level.setBlockAndUpdate(pos, Blocks.SEA_LANTERN.defaultBlockState());
+					} else if (y == 5 && (Math.abs(z) == 4) && x % 4 == 2) {
+						level.setBlockAndUpdate(pos, Blocks.SEA_LANTERN.defaultBlockState());
+					} else {
+						level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+					}
+				}
+			}
+		}
+
+		// Glass front safety rail & back walls around each row of booths
+		for (int x = 1; x <= length - 1; x++) {
+			// Back walls
+			for (int y = 1; y <= 4; y++) {
+				level.setBlockAndUpdate(origin.offset(x, y, -halfW), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+				level.setBlockAndUpdate(origin.offset(x, y, halfW), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+				level.setBlockAndUpdate(origin.offset(x, y, -3), (y == 4 ? Blocks.SEA_LANTERN : Blocks.GLASS).defaultBlockState());
+				level.setBlockAndUpdate(origin.offset(x, y, 3), (y == 4 ? Blocks.SEA_LANTERN : Blocks.GLASS).defaultBlockState());
+			}
+			if (x % 4 == 1) {
+				for (int y = 1; y <= 4; y++) {
+					for (int z = -halfW + 1; z <= -4; z++) {
+						level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.STONE_BRICKS.defaultBlockState());
+					}
+					for (int z = 4; z <= halfW - 1; z++) {
+						level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.STONE_BRICKS.defaultBlockState());
+					}
+				}
+			}
+		}
+
+		// Roof strip over booths for clear viewing & sun protection
+		for (int x = 1; x <= length - 1; x++) {
+			for (int z = -halfW; z <= -3; z++) {
+				level.setBlockAndUpdate(origin.offset(x, 5, z), Blocks.SMOOTH_STONE.defaultBlockState());
+			}
+			for (int z = 3; z <= halfW; z++) {
+				level.setBlockAndUpdate(origin.offset(x, 5, z), Blocks.SMOOTH_STONE.defaultBlockState());
+			}
+		}
+
+		// End caps so walkway feels like a clean gallery
+		for (int z = -2; z <= 2; z++) {
+			for (int y = 1; y <= 3; y++) {
+				level.setBlockAndUpdate(origin.offset(-3, y, z), Blocks.GLASS.defaultBlockState());
+				level.setBlockAndUpdate(origin.offset(length, y, z), Blocks.GLASS.defaultBlockState());
+			}
+		}
+
+		// Spawn North Row (z = -5, facing South = yaw 0)
+		List<Entry> north = List.of(
+				new Entry("§eДжон Сина (видимый)", ModEntities.JOHN_CENA_CREEPER, m -> {
+					if (m instanceof JohnCenaCreeperEntity jc) jc.setShowcaseRevealed(true);
+				}),
+				new Entry("§bДжон Сина (стелс-форма)", ModEntities.JOHN_CENA_CREEPER, m -> {
+					if (m instanceof JohnCenaCreeperEntity jc) jc.setShowcaseRevealed(false);
+				}),
+				new Entry("§aСтелс-крипер", EntityTypes.CREEPER, null),
+				new Entry("§fСкелет (Арбалет)", EntityTypes.SKELETON, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW))),
+				new Entry("§3Скелет (Трезубец)", EntityTypes.SKELETON, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT))),
+				new Entry("§7Скелет (Железный топор)", EntityTypes.SKELETON, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE))),
+				new Entry("§dСкелет-носитель", ModEntities.CARRIER_SKELETON, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW))),
+				new Entry("§5§lПоследний Древний Строитель", ModEntities.ANCIENT_BUILDER, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.BUILDER_STAFF))),
+				new Entry("§dОсколок Края Строителя", ModEntities.BUILDER_SHARD, null),
+				new Entry("§aПолузаражённый житель", ModEntities.HALF_INFECTED_VILLAGER, null)
+		);
+
+		// Spawn South Row (z = +5, facing North = yaw 180)
+		List<Entry> south = List.of(
+				new Entry("§cМини-скелет", ModEntities.MINI_SKELETON, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BONE))),
+				new Entry("§6Зомби-шахтёр (Кирка)", ModEntities.MINER_ZOMBIE, m -> m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE))),
+				new Entry("§2Зомби-корова", ModEntities.ZOMBIE_COW, null),
+				new Entry("§2Зомби-овца", ModEntities.ZOMBIE_SHEEP, null),
+				new Entry("§2Зомби-свинья", ModEntities.ZOMBIE_PIG, null),
+				new Entry("§2Зомби-курица + мини-зомби", ModEntities.ZOMBIE_CHICKEN, m -> {
+					level.getServer().execute(() -> {
+						Zombie baby = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+						if (baby != null) {
+							baby.setBaby(true);
+							prepDisplayMob(baby, m.getX(), m.getY() + 0.4, m.getZ(), 180.0f, null);
+							level.addFreshEntity(baby);
+							baby.startRiding(m, true, false);
+						}
+					});
+				}),
+				new Entry("§2Зомби-лошадь + всадник", ModEntities.ZOMBIE_HORSE, m -> {
+					level.getServer().execute(() -> {
+						Zombie rider = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+						if (rider != null) {
+							prepDisplayMob(rider, m.getX(), m.getY() + 1.1, m.getZ(), 180.0f, null);
+							level.addFreshEntity(rider);
+							rider.startRiding(m, true, false);
+						}
+					});
+				}),
+				new Entry("§dФантом Строителя", ModEntities.BUILDER_CLONE, null),
+				new Entry("§5Пурпурный Голем-страж", ModEntities.PURPUR_GOLEM, null)
+		);
+
+		for (int i = 0; i < north.size(); i++) {
+			int bx = 3 + i * 4;
+			spawnBoothMob(level, north.get(i), origin.getX() + bx + 0.5, origin.getY() + 1.0, origin.getZ() - 5.0, 0.0f);
+		}
+		for (int i = 0; i < south.size(); i++) {
+			int bx = 3 + i * 4;
+			spawnBoothMob(level, south.get(i), origin.getX() + bx + 0.5, origin.getY() + 1.0, origin.getZ() + 5.0, 180.0f);
+		}
+
+		// Place glowing Weapons & Items Chest RIGHT in front of the player at the gallery entrance!
+		BlockPos chestPos = origin.offset(2, 1, 0);
+		level.setBlockAndUpdate(chestPos.below(), Blocks.SEA_LANTERN.defaultBlockState());
+		placeItemsChest(level, chestPos);
+
+		// Teleport player right at gallery entrance facing the chest and down the walkway (-90 yaw = +X)
+		player.teleportTo(level, origin.getX() - 0.5, origin.getY() + 1.0, origin.getZ() + 0.5, Set.of(), -90.0f, 10.0f, false);
+
+		player.sendSystemMessage(Component.literal("§a[Smart Horde] Галерея готова (19 экспонатов, включая полузаражённого жителя)!"));
+		player.sendSystemMessage(Component.literal("§6[Smart Horde] Сундук со ВСЕМИ новыми предметами стоит прямо перед тобой!"));
+		player.sendSystemMessage(Component.literal("§eКоманды: §f/smarthorde chest §7| §f/smarthorde boss §7| §f/smarthorde enderman §7| §f/smarthorde shield §7| §f/smarthorde weapons"));
+	}
+
+	private static void placeItemsChest(ServerLevel level, BlockPos pos) {
+		level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+		if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
+			chest.setItem(0, new ItemStack(ModItems.BUILDER_STAFF));
+			chest.setItem(1, new ItemStack(ModItems.VOID_HARPOON));
+			chest.setItem(2, new ItemStack(ModItems.SHADOW_BLADE));
+			chest.setItem(3, new ItemStack(ModItems.POWDER_LAUNCHER));
+			chest.setItem(4, new ItemStack(ModItems.GUNPOWDER_GRENADE, 32));
+			chest.setItem(5, new ItemStack(ModItems.BONE_SHOTGUN));
+			chest.setItem(6, new ItemStack(ModItems.MINER_BOOMERANG));
+			chest.setItem(7, new ItemStack(ModItems.INFECTION_SCYTHE));
+			chest.setItem(8, new ItemStack(ModItems.SEISMIC_SHIELD));
+			chest.setItem(9, new ItemStack(ModItems.OBSIDIAN_CLEAVER));
+			chest.setItem(10, new ItemStack(ModItems.BONE_DAGGER));
+			chest.setItem(11, new ItemStack(ModItems.SCULK_SPEAR));
+			chest.setItem(12, new ItemStack(ModItems.CHAMPION_HAMMER));
+			chest.setItem(13, new ItemStack(ModItems.HALF_INFECTED_FLESH, 16));
+			chest.setItem(14, new ItemStack(Items.ARROW, 64));
+			chest.setItem(15, new ItemStack(Items.BONE, 32));
+			chest.setItem(16, new ItemStack(ModItems.GUNPOWDER_GRENADE, 32));
+			chest.setItem(17, new ItemStack(ModItems.ABYSSAL_TENTACLE));
+			chest.setItem(18, new ItemStack(ModItems.OBSIDIAN_HELMET));
+			chest.setItem(19, new ItemStack(ModItems.OBSIDIAN_CHESTPLATE));
+			chest.setItem(20, new ItemStack(ModItems.OBSIDIAN_LEGGINGS));
+			chest.setItem(21, new ItemStack(ModItems.OBSIDIAN_BOOTS));
+			chest.setItem(22, new ItemStack(ModItems.OBSIDIAN_SWORD));
+			chest.setItem(23, new ItemStack(ModItems.OBSIDIAN_PICKAXE));
+			chest.setItem(24, new ItemStack(ModItems.OBSIDIAN_AXE));
+			chest.setItem(25, new ItemStack(ModItems.OBSIDIAN_SHOVEL));
+			chest.setItem(26, new ItemStack(ModItems.OBSIDIAN_HOE));
+			chest.setChanged();
+		}
+	}
+
+	private static void placeKitChest(ServerLevel level, BlockPos pos) {
+		level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+		if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
+			chest.setItem(0, new ItemStack(ModItems.POWDER_LAUNCHER));
+			chest.setItem(1, new ItemStack(ModItems.GUNPOWDER_GRENADE, 32));
+			chest.setItem(2, new ItemStack(ModItems.GUNPOWDER_GRENADE, 32));
+			chest.setItem(3, new ItemStack(ModItems.VOID_HARPOON));
+			chest.setItem(4, new ItemStack(Items.COOKED_BEEF, 64));
+			chest.setItem(5, new ItemStack(Items.DIRT, 64));
+			chest.setItem(6, new ItemStack(Items.CARVED_PUMPKIN, 64));
+			chest.setItem(7, new ItemStack(Items.IRON_BLOCK, 64));
+			chest.setItem(8, new ItemStack(Items.VILLAGER_SPAWN_EGG, 64));
+			chest.setItem(9, new ItemStack(Items.DIAMOND_HELMET));
+			chest.setItem(10, new ItemStack(Items.DIAMOND_CHESTPLATE));
+			chest.setItem(11, new ItemStack(Items.DIAMOND_LEGGINGS));
+			chest.setItem(12, new ItemStack(Items.DIAMOND_BOOTS));
+			chest.setChanged();
+		}
+	}
+
+	private static void spawnBoothMob(ServerLevel level, Entry entry, double x, double y, double z, float yaw) {
+		Mob mob = entry.type.create(level, EntitySpawnReason.COMMAND);
+		if (mob == null) {
+			return;
+		}
+		prepDisplayMob(mob, x, y, z, yaw, entry.label);
+		level.addFreshEntity(mob);
+		if (entry.customizer != null) {
+			entry.customizer.accept(mob);
+		}
+	}
+
+	private static void prepDisplayMob(Mob mob, double x, double y, double z, float yaw, String label) {
+		mob.addTag("smarthorde_processed");
+		mob.setPos(x, y, z);
+		mob.setYRot(yaw);
+		mob.setYHeadRot(yaw);
+		mob.setYBodyRot(yaw);
+		mob.setNoAi(true);
+		mob.setSilent(true);
+		mob.setPersistenceRequired();
+		if (label != null) {
+			mob.setCustomName(Component.literal(label));
+			mob.setCustomNameVisible(true);
+		}
+	}
+
+	private static void spawnLiveTestSquad(ServerLevel level, ServerPlayer player) {
+		double px = player.getX() + player.getLookAngle().x * 12.0;
+		double pz = player.getZ() + player.getLookAngle().z * 12.0;
+		double py = player.getY();
+		List<EntityType<? extends Mob>> squad = List.of(
+				ModEntities.JOHN_CENA_CREEPER,
+				ModEntities.CARRIER_SKELETON,
+				ModEntities.MINER_ZOMBIE,
+				ModEntities.ZOMBIE_COW,
+				ModEntities.ZOMBIE_HORSE
+		);
+		for (int i = 0; i < squad.size(); i++) {
+			Mob m = squad.get(i).create(level, EntitySpawnReason.COMMAND);
+			if (m == null) continue;
+			m.setPos(px + (i - 2) * 2.0, py, pz);
+			m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.COMMAND, null);
+			level.addFreshEntity(m);
+		}
+		player.sendSystemMessage(Component.literal("§6[Smart Horde] Живой тестовый отряд заспавнен перед тобой!"));
+	}
+
+	private static void spawnLiveBoss(ServerLevel level, ServerPlayer player) {
+		double bx = player.getX() + player.getLookAngle().x * 14.0;
+		double bz = player.getZ() + player.getLookAngle().z * 14.0;
+		Mob boss = ModEntities.ANCIENT_BUILDER.create(level, EntitySpawnReason.COMMAND);
+		if (boss != null) {
+			boss.setPos(bx, player.getY(), bz);
+			boss.finalizeSpawn(level, level.getCurrentDifficultyAt(boss.blockPosition()), EntitySpawnReason.COMMAND, null);
+			level.addFreshEntity(boss);
+			player.sendSystemMessage(Component.literal("§5§l[Smart Horde] Последний Древний Строитель явился!"));
+		}
+	}
+
+	private static void spawnBoatEndermanTest(ServerLevel level, ServerPlayer player) {
+		double ex = player.getX() + player.getLookAngle().x * 8.0;
+		double ez = player.getZ() + player.getLookAngle().z * 8.0;
+		var boat = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.COMMAND);
+		var enderman = EntityTypes.ENDERMAN.create(level, EntitySpawnReason.COMMAND);
+		if (boat != null && enderman != null) {
+			boat.setPos(ex, player.getY(), ez);
+			enderman.setPos(ex, player.getY() + 0.3, ez);
+			level.addFreshEntity(boat);
+			level.addFreshEntity(enderman);
+			enderman.startRiding(boat, true, false);
+			enderman.setTarget(player);
+			player.sendSystemMessage(Component.literal("§5[Smart Horde] Эндермен в лодке заспавнен! Смотри, как он поменяется с тобой местами."));
+		}
+	}
+
+	private static void spawnShieldZombieTest(ServerLevel level, ServerPlayer player) {
+		double zx = player.getX() + player.getLookAngle().x * 6.0;
+		double zz = player.getZ() + player.getLookAngle().z * 6.0;
+		Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		if (zombie != null) {
+			zombie.setPos(zx, player.getY(), zz);
+			zombie.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+			zombie.setTarget(player);
+			level.addFreshEntity(zombie);
+			player.sendSystemMessage(Component.literal("§e[Smart Horde] Про-зомби со щитом заспавнен! Бей спереди или топором, чтобы сбить блок."));
+		}
+	}
+
+	private record Entry(String label, EntityType<? extends Mob> type, Consumer<Mob> customizer) {
+	}
+}

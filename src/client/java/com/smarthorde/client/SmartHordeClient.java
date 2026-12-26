@@ -1,0 +1,165 @@
+package com.smarthorde.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.smarthorde.SmartHordeMod;
+import com.smarthorde.client.renderer.AncientBuilderRenderer;
+import com.smarthorde.client.renderer.BackroomsStalkerRenderer;
+import com.smarthorde.client.renderer.BlackMerchantRenderer;
+import com.smarthorde.client.renderer.BonkDogeRenderer;
+import com.smarthorde.client.renderer.BuffVillagerRenderer;
+import com.smarthorde.client.renderer.DoppelgangerRenderer;
+import com.smarthorde.client.renderer.BuilderCloneRenderer;
+import com.smarthorde.client.renderer.BuilderShardRenderer;
+import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
+import com.smarthorde.client.renderer.GigachadZombieRenderer;
+import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
+import com.smarthorde.client.renderer.JohnCenaCreeperRenderer;
+import com.smarthorde.client.renderer.KrakenRenderer;
+import com.smarthorde.client.renderer.LimbMechRenderer;
+import com.smarthorde.client.renderer.MinerZombieRenderer;
+import com.smarthorde.client.renderer.MiniSkeletonRenderer;
+import com.smarthorde.client.renderer.ObsidianGolemRenderer;
+import com.smarthorde.client.renderer.PurpurGolemRenderer;
+import com.smarthorde.client.renderer.SusCreeperRenderer;
+import com.smarthorde.client.renderer.TentacleWhipRenderer;
+import com.smarthorde.client.renderer.VillagerMissileRenderer;
+import com.smarthorde.client.renderer.ZombieChickenRenderer;
+import com.smarthorde.client.renderer.ZombieCowRenderer;
+import com.smarthorde.client.renderer.ZombiePigRenderer;
+import com.smarthorde.client.renderer.ZombieSheepRenderer;
+import com.smarthorde.client.renderer.ZombieSmartHorseRenderer;
+import com.smarthorde.client.update.SmartHordeUpdater;
+import com.smarthorde.entity.LimbMechEntity;
+import com.smarthorde.network.MechDrillPayload;
+import com.smarthorde.network.MechJumpPayload;
+import com.smarthorde.network.StaffActionPayload;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import com.smarthorde.registry.ModEntities;
+import com.smarthorde.registry.ModItems;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+
+public class SmartHordeClient implements ClientModInitializer {
+	private static KeyMapping openEnderChestKey;
+	private static KeyMapping openWorkbenchKey;
+	private static KeyMapping mechDrillKey;
+	private static int mechJumpHeldTicks = 0;
+	private static boolean mechAttackWasDown = false;
+
+	@Override
+	public void onInitializeClient() {
+		EntityRendererRegistry.register(ModEntities.JOHN_CENA_CREEPER, JohnCenaCreeperRenderer::new);
+		EntityRendererRegistry.register(ModEntities.CARRIER_SKELETON, CarrierSkeletonRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MINI_SKELETON, MiniSkeletonRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MINER_ZOMBIE, MinerZombieRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_COW, ZombieCowRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_SHEEP, ZombieSheepRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_PIG, ZombiePigRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_CHICKEN, ZombieChickenRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_HORSE, ZombieSmartHorseRenderer::new);
+
+		// Boss & minions
+		EntityRendererRegistry.register(ModEntities.ANCIENT_BUILDER, AncientBuilderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BUILDER_SHARD, BuilderShardRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BUILDER_CLONE, BuilderCloneRenderer::new);
+		EntityRendererRegistry.register(ModEntities.PURPUR_GOLEM, PurpurGolemRenderer::new);
+		EntityRendererRegistry.register(ModEntities.HALF_INFECTED_VILLAGER, HalfInfectedVillagerRenderer::new);
+		EntityRendererRegistry.register(ModEntities.GRENADE_PROJECTILE, ThrownItemRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BOOMERANG_PROJECTILE, ctx -> new ThrownItemRenderer<>(ctx, 1.35f, false));
+		EntityRendererRegistry.register(ModEntities.KRAKEN, KrakenRenderer::new);
+		EntityRendererRegistry.register(ModEntities.GIGACHAD_ZOMBIE, GigachadZombieRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BONK_DOGE, BonkDogeRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SUS_CREEPER, SusCreeperRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BUFF_VILLAGER, BuffVillagerRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BACKROOMS_STALKER, BackroomsStalkerRenderer::new);
+		EntityRendererRegistry.register(ModEntities.DOPPELGANGER, DoppelgangerRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BLACK_MERCHANT, BlackMerchantRenderer::new);
+		EntityRendererRegistry.register(ModEntities.TENTACLE_WHIP, TentacleWhipRenderer::new);
+		EntityRendererRegistry.register(ModEntities.VILLAGER_MISSILE, VillagerMissileRenderer::new);
+		EntityRendererRegistry.register(ModEntities.OBSIDIAN_GOLEM, ObsidianGolemRenderer::new);
+		EntityRendererRegistry.register(ModEntities.LIMB_MECH, LimbMechRenderer::new);
+
+		SmartHordeUpdater.init();
+
+		// Staff portable Ender Chest (R) & Workbench (V) hotkeys
+		KeyMapping.Category category = KeyMapping.Category.register(SmartHordeMod.id("controls"));
+		openEnderChestKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.ender_chest",
+				InputConstants.KEY_R,
+				category
+		));
+		openWorkbenchKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.crafting",
+				InputConstants.KEY_V,
+				category
+		));
+		mechDrillKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.mech_drill",
+				InputConstants.KEY_G,
+				category
+		));
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.player == null) {
+				return;
+			}
+			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
+			boolean holdingStaff = !ridingMech && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
+					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));
+			while (openEnderChestKey.consumeClick()) {
+				if (ridingMech) {
+					ClientPlayNetworking.send(new MechDrillPayload(3)); // R = GIANT HAND CRUSH!
+				} else if (holdingStaff) {
+					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_ENDER_CHEST));
+				}
+			}
+			while (openWorkbenchKey.consumeClick()) {
+				if (holdingStaff) {
+					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_WORKBENCH));
+				}
+			}
+			if (ridingMech && client.options.keyUse.isDown()) {
+				ClientPlayNetworking.send(new MechDrillPayload(2)); // RMB = CHEST TURBINE CANNON!
+			}
+			boolean mechAttackDown = ridingMech && client.options.keyAttack.isDown();
+			if (mechAttackDown && !mechAttackWasDown) {
+				ClientPlayNetworking.send(new MechDrillPayload(3)); // LMB press = GIANT HAND GRAB & CRUSH!
+			}
+			mechAttackWasDown = mechAttackDown;
+			if (mechDrillKey.isDown() && ridingMech) {
+				ClientPlayNetworking.send(new MechDrillPayload(1));
+			}
+
+			// Mech Jump: quick Space tap = 2-block hop; hold Space = charges rocket jump up to 50 blocks!
+			if (client.player.getVehicle() instanceof LimbMechEntity mech) {
+				boolean jumpDown = client.options.keyJump.isDown();
+				if (jumpDown) {
+					if (mech.onGround() || mech.isInWater() || mechJumpHeldTicks > 0) {
+						mechJumpHeldTicks++;
+						if (mechJumpHeldTicks > 6) {
+							float charge = Mth.clamp((mechJumpHeldTicks - 6) / 34.0f, 0.0f, 1.0f);
+							int blocks = Math.round(Mth.lerp(charge, 2.0f, 50.0f));
+							int bars = Math.round(charge * 10.0f);
+							String bar = "§6" + "█".repeat(bars) + "§8" + "░".repeat(10 - bars);
+							client.player.sendOverlayMessage(Component.literal("§eПрыжок: " + bar + " §f" + blocks + " / 50 бл."));
+						}
+					}
+				} else if (mechJumpHeldTicks > 0) {
+					int percent = mechJumpHeldTicks <= 6
+							? 0
+							: Math.round(Mth.clamp((mechJumpHeldTicks - 6) / 34.0f, 0.0f, 1.0f) * 100.0f);
+					mechJumpHeldTicks = 0;
+					ClientPlayNetworking.send(new MechJumpPayload(percent));
+				}
+			} else {
+				mechJumpHeldTicks = 0;
+			}
+		});
+	}
+}

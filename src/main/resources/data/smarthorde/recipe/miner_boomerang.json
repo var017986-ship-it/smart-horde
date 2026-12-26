@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": "minecraft:iron_axe",
+    "B": "minecraft:breeze_rod",
+    "P": "minecraft:iron_pickaxe",
+    "I": "minecraft:iron_block",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "ABP",
+    " I ",
+    " S "
+  ],
+  "result": {
+    "id": "smarthorde:miner_boomerang"
+  }
+}
