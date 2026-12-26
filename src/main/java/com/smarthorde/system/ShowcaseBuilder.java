@@ -286,6 +286,43 @@ public final class ShowcaseBuilder {
 						}
 						return 1;
 					}))
+					.then(Commands.literal("bomber").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						for (int i = -1; i <= 1; i += 2) {
+							Mob b = ModEntities.BOMBER_ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+							if (b != null) {
+								b.setPos(player.getX() + player.getLookAngle().x * 12.0 + i * 2.0, player.getY(), player.getZ() + player.getLookAngle().z * 12.0);
+								b.finalizeSpawn(player.level(), player.level().getCurrentDifficultyAt(b.blockPosition()), EntitySpawnReason.COMMAND, null);
+								player.level().addFreshEntity(b);
+							}
+						}
+						return 1;
+					}))
+					.then(Commands.literal("spidercavalry").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						double sx = player.getX() + player.getLookAngle().x * 10.0;
+						double sz = player.getZ() + player.getLookAngle().z * 10.0;
+						Mob sp1 = EntityTypes.SPIDER.create(player.level(), EntitySpawnReason.COMMAND);
+						Mob cr = EntityTypes.CREEPER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sp1 != null && cr != null) {
+							sp1.setPos(sx - 2.0, player.getY(), sz);
+							cr.setPos(sx - 2.0, player.getY() + 0.5, sz);
+							player.level().addFreshEntity(sp1);
+							player.level().addFreshEntity(cr);
+							cr.startRiding(sp1, true, false);
+						}
+						Mob sp2 = EntityTypes.SPIDER.create(player.level(), EntitySpawnReason.COMMAND);
+						Mob bm = ModEntities.BOMBER_ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sp2 != null && bm != null) {
+							sp2.setPos(sx + 2.0, player.getY(), sz);
+							bm.setPos(sx + 2.0, player.getY() + 0.5, sz);
+							bm.finalizeSpawn(player.level(), player.level().getCurrentDifficultyAt(bm.blockPosition()), EntitySpawnReason.COMMAND, null);
+							player.level().addFreshEntity(sp2);
+							player.level().addFreshEntity(bm);
+							bm.startRiding(sp2, true, false);
+						}
+						return 1;
+					}))
 					.then(Commands.literal("mech").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						Mob m = ModEntities.LIMB_MECH.create(player.level(), EntitySpawnReason.COMMAND);

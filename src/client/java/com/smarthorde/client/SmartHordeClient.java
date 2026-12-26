@@ -5,6 +5,7 @@ import com.smarthorde.SmartHordeMod;
 import com.smarthorde.client.renderer.AncientBuilderRenderer;
 import com.smarthorde.client.renderer.BackroomsStalkerRenderer;
 import com.smarthorde.client.renderer.BlackMerchantRenderer;
+import com.smarthorde.client.renderer.BomberZombieRenderer;
 import com.smarthorde.client.renderer.BonkDogeRenderer;
 import com.smarthorde.client.renderer.BuffVillagerRenderer;
 import com.smarthorde.client.renderer.DoppelgangerRenderer;
@@ -58,6 +59,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.CARRIER_SKELETON, CarrierSkeletonRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MINI_SKELETON, MiniSkeletonRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MINER_ZOMBIE, MinerZombieRenderer::new);
+		EntityRendererRegistry.register(ModEntities.BOMBER_ZOMBIE, BomberZombieRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ZOMBIE_COW, ZombieCowRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ZOMBIE_SHEEP, ZombieSheepRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ZOMBIE_PIG, ZombiePigRenderer::new);

@@ -98,6 +98,10 @@ public final class ModConfig {
 	public boolean enableDoppelganger = true;
 	public boolean enableBlackMerchant = true;
 
+	// Bomber Zombie & Spider distress call
+	public double bomberZombieSpawnChance = 0.08;
+	public double spiderDeathCallChance = 0.60;
+
 	// Mega update events
 	public double obsidianGolemChance = 0.30;
 	public double cowStampedeChance = 0.25;

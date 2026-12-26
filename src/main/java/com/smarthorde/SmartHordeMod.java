@@ -65,6 +65,8 @@ import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
@@ -313,6 +315,23 @@ public class SmartHordeMod implements ModInitializer {
 					buff.setTarget(killer);
 				}
 			}
+			// Spider death distress screech: 60% chance nearby mobs rush to the spot!
+			if (entity instanceof Spider) {
+				serverLevel.playSound(null, entity.blockPosition(), SoundEvents.SPIDER_DEATH, SoundSource.HOSTILE, 2.4f, 0.55f);
+				serverLevel.playSound(null, entity.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.HOSTILE, 2.0f, 1.5f);
+				serverLevel.sendParticles(ParticleTypes.SCULK_SOUL, entity.getX(), entity.getY() + 0.5, entity.getZ(), 10, 0.5, 0.3, 0.5, 0.04);
+				if (serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.spiderDeathCallChance) {
+					NoiseManager.emit(serverLevel, entity.blockPosition(), 42.0);
+					Player spiderKiller = damageSource.getEntity() instanceof Player pk && !pk.isCreative() && !pk.isSpectator() ? pk : null;
+					for (Monster nearby : serverLevel.getEntitiesOfClass(Monster.class, entity.getBoundingBox().inflate(36.0),
+							m -> m.isAlive() && m != entity && !(m instanceof com.smarthorde.entity.meme.BuffVillagerEntity))) {
+						nearby.getNavigation().moveTo(entity.getX(), entity.getY(), entity.getZ(), 1.22);
+						if (spiderKiller != null && nearby.getTarget() == null) {
+							nearby.setTarget(spiderKiller);
+						}
+					}
+				}
+			}
 			// Iron Golem killed by player -> 30% chance Obsidian Mega-Golem avenger rises 15s later!
 			if (entity.getType() == EntityTypes.IRON_GOLEM && damageSource.getEntity() instanceof ServerPlayer sp
 					&& serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.obsidianGolemChance) {
@@ -452,6 +471,8 @@ public class SmartHordeMod implements ModInitializer {
 					swapEntity(serverLevel, zombie, ModEntities.MINER_ZOMBIE);
 				} else if (roll < 0.05) {
 					swapEntity(serverLevel, zombie, ModEntities.GIGACHAD_ZOMBIE);
+				} else if (roll < 0.05 + ModConfig.INSTANCE.bomberZombieSpawnChance) {
+					swapEntity(serverLevel, zombie, ModEntities.BOMBER_ZOMBIE);
 				}
 			} else if (entity instanceof ZombieVillager zv && zv.getType() == EntityTypes.ZOMBIE_VILLAGER) {
 				zv.addTag(TAG_PROCESSED);

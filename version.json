@@ -1,6 +1,6 @@
 {
-  "version": "1.0.2",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.2/smarthorde-1.0.2.jar",
-  "sha256": "bfb065d5c75da19fa9251d07c8207064f8487db4562bc93006464987f0701134",
-  "changelog": "Ракеты замедлены (0.7x) и сбиваются; скелеты атакуют жителей"
+  "version": "1.0.3",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.3/smarthorde-1.0.3.jar",
+  "sha256": "617c5b45578b99ea17396ccdbce1118f030200617f391aa0f16ad49ee9a202ac",
+  "changelog": "Зомби-подрывник, крик паука (60%), паучья кавалерия"
 }

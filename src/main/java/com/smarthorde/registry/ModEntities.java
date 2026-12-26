@@ -2,6 +2,7 @@ package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.entity.BlackMerchantEntity;
+import com.smarthorde.entity.BomberZombieEntity;
 import com.smarthorde.entity.CarrierSkeletonEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
@@ -67,6 +68,13 @@ public final class ModEntities {
 			EntityType.Builder.of(MinerZombieEntity::new, MobCategory.MONSTER)
 					.sized(0.6f, 1.95f)
 					.clientTrackingRange(8)
+	);
+
+	public static final EntityType<BomberZombieEntity> BOMBER_ZOMBIE = register(
+			"bomber_zombie",
+			EntityType.Builder.of(BomberZombieEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(10)
 	);
 
 	public static final EntityType<ZombieCowEntity> ZOMBIE_COW = register(
@@ -252,6 +260,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(CARRIER_SKELETON, CarrierSkeletonEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MINI_SKELETON, MiniSkeletonEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MINER_ZOMBIE, MinerZombieEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(BOMBER_ZOMBIE, BomberZombieEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZOMBIE_COW, ZombieCowEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZOMBIE_SHEEP, ZombieSheepEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZOMBIE_PIG, ZombiePigEntity.createAttributes());

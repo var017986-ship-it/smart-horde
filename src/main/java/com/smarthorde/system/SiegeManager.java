@@ -11,6 +11,7 @@ import com.smarthorde.entity.meme.DoppelgangerEntity;
 import com.smarthorde.registry.ModEntities;
 import com.smarthorde.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +21,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -28,6 +30,8 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.Level;
@@ -63,6 +67,7 @@ public final class SiegeManager {
 		}
 		if (level.getGameTime() % 20 == 0) {
 			tickObsidianArmorWeight(level);
+			tickSpiderFriends(level);
 		}
 		if (level.dimension() != Level.OVERWORLD) {
 			return;
@@ -286,6 +291,50 @@ public final class SiegeManager {
 			if (pieces >= 3) {
 				// Unstoppable walking tank resistance!
 				player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 35, 0, false, false, true));
+			}
+		}
+	}
+
+	/**
+	 * Spiders are friends with Creepers, Bomber Zombies, and Zombies:
+	 * unmounted riders hop onto nearby spiders and ride together straight toward their target!
+	 */
+	private static void tickSpiderFriends(ServerLevel level) {
+		for (ServerPlayer player : level.players()) {
+			for (Spider spider : level.getEntitiesOfClass(Spider.class, player.getBoundingBox().inflate(36.0), Entity::isAlive)) {
+				if (spider.isVehicle()) {
+					if (spider.getFirstPassenger() instanceof Mob rider && rider.isAlive()) {
+						if (rider.getTarget() != null && rider.getTarget().isAlive() && spider.getTarget() == null) {
+							spider.setTarget(rider.getTarget());
+						} else if (spider.getTarget() != null && spider.getTarget().isAlive() && rider.getTarget() == null) {
+							rider.setTarget(spider.getTarget());
+						}
+					}
+					continue;
+				}
+				Mob candidate = null;
+				double bestDist = Double.MAX_VALUE;
+				for (Mob m : level.getEntitiesOfClass(Mob.class, spider.getBoundingBox().inflate(7.5),
+						e -> e.isAlive() && !e.isPassenger() && !e.isVehicle()
+								&& (e instanceof Creeper || e instanceof Zombie)
+								&& !(e instanceof com.smarthorde.entity.MinerZombieEntity)
+								&& !(e instanceof com.smarthorde.entity.meme.GigachadZombieEntity))) {
+					double d = m.distanceToSqr(spider);
+					if (d < bestDist) {
+						bestDist = d;
+						candidate = m;
+					}
+				}
+				if (candidate != null) {
+					candidate.startRiding(spider, true, false);
+					if (candidate.getTarget() != null) {
+						spider.setTarget(candidate.getTarget());
+					} else if (spider.getTarget() != null) {
+						candidate.setTarget(spider.getTarget());
+					}
+					level.playSound(null, spider.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.HOSTILE, 1.0f, 1.25f);
+					level.sendParticles(ParticleTypes.CLOUD, spider.getX(), spider.getY() + 0.6, spider.getZ(), 5, 0.3, 0.2, 0.3, 0.03);
+				}
 			}
 		}
 	}
