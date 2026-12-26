@@ -3,6 +3,7 @@ package com.smarthorde.entity;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -14,6 +15,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -418,6 +420,14 @@ public class MobileBaseEntity extends PathfinderMob {
 		super.addAdditionalSaveData(output);
 		output.putBoolean("DrillOn", isDrillOn());
 		output.putBoolean("DoorOpen", isDoorOpen());
+		ValueOutput.ValueOutputList chestList = output.childrenList("Chests");
+		for (SimpleContainer c : this.chests) {
+			NonNullList<ItemStack> items = NonNullList.withSize(c.getContainerSize(), ItemStack.EMPTY);
+			for (int i = 0; i < c.getContainerSize(); i++) {
+				items.set(i, c.getItem(i));
+			}
+			ContainerHelper.saveAllItems(chestList.addChild(), items);
+		}
 	}
 
 	@Override
@@ -425,5 +435,15 @@ public class MobileBaseEntity extends PathfinderMob {
 		super.readAdditionalSaveData(input);
 		this.entityData.set(DATA_DRILL_ON, input.getBooleanOr("DrillOn", false));
 		this.entityData.set(DATA_DOOR_OPEN, input.getBooleanOr("DoorOpen", false));
+		int idx = 0;
+		for (ValueInput child : input.childrenListOrEmpty("Chests")) {
+			if (idx >= this.chests.length) break;
+			SimpleContainer c = this.chests[idx++];
+			NonNullList<ItemStack> items = NonNullList.withSize(c.getContainerSize(), ItemStack.EMPTY);
+			ContainerHelper.loadAllItems(child, items);
+			for (int i = 0; i < c.getContainerSize(); i++) {
+				c.setItem(i, items.get(i));
+			}
+		}
 	}
 }

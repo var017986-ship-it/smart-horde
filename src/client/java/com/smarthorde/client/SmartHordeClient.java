@@ -3,6 +3,7 @@ package com.smarthorde.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.client.renderer.AncientBuilderRenderer;
+import com.smarthorde.client.renderer.AutoTurretRenderer;
 import com.smarthorde.client.renderer.BackroomsStalkerRenderer;
 import com.smarthorde.client.renderer.BlackHoleRenderer;
 import com.smarthorde.client.renderer.BlackMerchantRenderer;
@@ -14,6 +15,7 @@ import com.smarthorde.client.renderer.BuilderCloneRenderer;
 import com.smarthorde.client.renderer.BuilderShardRenderer;
 import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
 import com.smarthorde.client.renderer.CreepyTrapperRenderer;
+import com.smarthorde.client.renderer.CustomVehicleRenderer;
 import com.smarthorde.client.renderer.CyborgWolfRenderer;
 import com.smarthorde.client.renderer.GigachadZombieRenderer;
 import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
@@ -41,6 +43,7 @@ import com.smarthorde.client.renderer.VillageGuardRenderer;
 import com.smarthorde.client.renderer.ZombieChickenRenderer;
 import com.smarthorde.client.renderer.ZombieCowRenderer;
 import com.smarthorde.client.renderer.ZombiePigRenderer;
+import com.smarthorde.client.renderer.ZombieScientistRenderer;
 import com.smarthorde.client.renderer.ZombieSheepRenderer;
 import com.smarthorde.client.renderer.ZombieSmartHorseRenderer;
 import com.smarthorde.client.update.SmartHordeUpdater;
@@ -117,6 +120,9 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.BLACK_HOLE, BlackHoleRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MOBILE_BASE, MobileBaseRenderer::new);
 		EntityRendererRegistry.register(ModEntities.CREEPY_TRAPPER, CreepyTrapperRenderer::new);
+		EntityRendererRegistry.register(ModEntities.CUSTOM_VEHICLE, CustomVehicleRenderer::new);
+		EntityRendererRegistry.register(ModEntities.AUTO_TURRET, AutoTurretRenderer::new);
+		EntityRendererRegistry.register(ModEntities.ZOMBIE_SCIENTIST, ZombieScientistRenderer::new);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
@@ -149,7 +155,8 @@ public class SmartHordeClient implements ClientModInitializer {
 				return;
 			}
 			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
-			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity;
+			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity
+					|| client.player.getVehicle() instanceof com.smarthorde.entity.CustomVehicleEntity;
 			boolean wearingStark = StarkArmorManager.isWearingFullStark(client.player);
 			boolean holdingStaff = !ridingMech && !ridingRv && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
 					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));

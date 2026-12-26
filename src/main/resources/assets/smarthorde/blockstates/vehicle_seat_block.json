@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "smarthorde:block/vehicle_seat_block",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "smarthorde:block/vehicle_seat_block"
+    },
+    "facing=west": {
+      "model": "smarthorde:block/vehicle_seat_block",
+      "y": 90
+    },
+    "facing=east": {
+      "model": "smarthorde:block/vehicle_seat_block",
+      "y": 270
+    }
+  }
+}

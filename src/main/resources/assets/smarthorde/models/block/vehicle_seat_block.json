@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "smarthorde:block/vehicle_seat_top",
+    "front": "smarthorde:block/vehicle_seat_front",
+    "side": "smarthorde:block/vehicle_seat_side"
+  }
+}

@@ -1,0 +1,684 @@
+package com.smarthorde.entity;
+
+import com.smarthorde.block.VehicleSeatBlock;
+import com.smarthorde.item.BuilderStaffItem;
+import com.smarthorde.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * REAL Modular Player-Built Vehicle & Boat (Кастомный Транспорт / Катер):
+ * - Assembled dynamically from any connected blocks attached to VehicleSeatBlock!
+ * - More Tire blocks -> faster land speed & hill-climbing (step height 1.45).
+ * - Pontoon blocks -> floats & races fast on Water AND Lava (grants riders Fire Resistance!).
+ * - Drill blocks -> spin & bore tunnels directly ahead of EVERY mounted drill (G to toggle!).
+ * - Crafting Table (V), Ender Chest / Chests / Barrels / Furnaces (R), Bed rest (M)!
+ * - Shift + RMB outside parks & re-places ALL blocks + container contents back into the world!
+ */
+public class CustomVehicleEntity extends PathfinderMob {
+	public record VehiclePart(int lx, int ly, int lz, BlockState state) {}
+	public record StoredContainer(int lx, int ly, int lz, SimpleContainer inv) {}
+
+	private static final EntityDataAccessor<String> DATA_PARTS_SYNC =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.STRING);
+	private static final EntityDataAccessor<Boolean> DATA_DRILL_ON =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_BOAT_MODE =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Float> DATA_SEAT_Y =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.FLOAT);
+
+	private final List<VehiclePart> parts = new ArrayList<>();
+	private final List<StoredContainer> containers = new ArrayList<>();
+	private int tireCount = 0;
+	private int drillCount = 0;
+	private int pontoonCount = 0;
+	private boolean hasWorkbench = false;
+	private boolean hasEnderChest = false;
+	private boolean hasBed = false;
+	private int seatLocalY = 0;
+	private int nextContainerIdx = 0;
+	private int drillCd = 0;
+	private int ramCd = 0;
+	private int bedCd = 0;
+
+	public CustomVehicleEntity(EntityType<? extends CustomVehicleEntity> type, Level level) {
+		super(type, level);
+	}
+
+	public static AttributeSupplier.Builder createAttributes() {
+		return PathfinderMob.createMobAttributes()
+				.add(Attributes.MAX_HEALTH, 200.0)
+				.add(Attributes.ARMOR, 14.0)
+				.add(Attributes.MOVEMENT_SPEED, 0.42)
+				.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
+				.add(Attributes.STEP_HEIGHT, 1.45);
+	}
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		super.defineSynchedData(builder);
+		builder.define(DATA_PARTS_SYNC, "");
+		builder.define(DATA_DRILL_ON, false);
+		builder.define(DATA_BOAT_MODE, false);
+		builder.define(DATA_SEAT_Y, 0.0f);
+	}
+
+	public String getPartsSync() { return this.entityData.get(DATA_PARTS_SYNC); }
+	public boolean isDrillOn() { return this.entityData.get(DATA_DRILL_ON); }
+	public boolean isBoatMode() { return this.entityData.get(DATA_BOAT_MODE); }
+	public float getSeatY() { return this.entityData.get(DATA_SEAT_Y); }
+
+	public void setBlueprint(List<VehiclePart> newParts, List<StoredContainer> newContainers, int seatY) {
+		this.parts.clear();
+		this.parts.addAll(newParts);
+		this.containers.clear();
+		this.containers.addAll(newContainers);
+		this.seatLocalY = seatY;
+		this.entityData.set(DATA_SEAT_Y, (float) seatY);
+		recomputeCapabilities();
+		rebuildSyncString();
+	}
+
+	private void recomputeCapabilities() {
+		this.tireCount = 0;
+		this.drillCount = 0;
+		this.pontoonCount = 0;
+		this.hasWorkbench = false;
+		this.hasEnderChest = false;
+		this.hasBed = false;
+		for (VehiclePart p : this.parts) {
+			BlockState st = p.state();
+			if (st.is(ModBlocks.TIRE_BLOCK)) this.tireCount++;
+			else if (st.is(ModBlocks.DRILL_BLOCK)) this.drillCount++;
+			else if (st.is(ModBlocks.PONTOON_BLOCK)) this.pontoonCount++;
+			else if (st.is(Blocks.CRAFTING_TABLE)) this.hasWorkbench = true;
+			else if (st.is(Blocks.ENDER_CHEST)) this.hasEnderChest = true;
+			else if (st.is(BlockTags.BEDS)) this.hasBed = true;
+		}
+		var stepAttr = this.getAttribute(Attributes.STEP_HEIGHT);
+		if (stepAttr != null) {
+			stepAttr.setBaseValue(this.tireCount > 0 ? 1.45 : 0.6);
+		}
+		if (this.drillCount == 0 && isDrillOn()) {
+			this.entityData.set(DATA_DRILL_ON, false);
+		}
+	}
+
+	private void rebuildSyncString() {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < this.parts.size(); i++) {
+			VehiclePart p = this.parts.get(i);
+			if (i > 0) sb.append(';');
+			Identifier id = BuiltInRegistries.BLOCK.getKey(p.state().getBlock());
+			int facingVal = -1;
+			if (p.state().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+				facingVal = p.state().getValue(BlockStateProperties.HORIZONTAL_FACING).get3DDataValue();
+			} else if (p.state().hasProperty(BlockStateProperties.FACING)) {
+				facingVal = p.state().getValue(BlockStateProperties.FACING).get3DDataValue();
+			}
+			sb.append(p.lx()).append(',').append(p.ly()).append(',').append(p.lz()).append(',')
+					.append(id).append(',').append(facingVal);
+		}
+		this.entityData.set(DATA_PARTS_SYNC, sb.toString());
+	}
+
+	public void toggleDrill(ServerLevel level, ServerPlayer pilot) {
+		if (this.drillCount == 0) {
+			pilot.sendOverlayMessage(Component.literal("§c[Бур] §fПрикрепи к транспорту блок §eБур-Модуль§f!"));
+			return;
+		}
+		boolean next = !isDrillOn();
+		this.entityData.set(DATA_DRILL_ON, next);
+		level.playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 1.2f, next ? 1.4f : 0.7f);
+		pilot.sendOverlayMessage(Component.literal("§6[Транспорт] §fБуры (" + this.drillCount + " шт.): " + (next ? "§aВКЛЮЧЕНЫ" : "§cВЫКЛЮЧЕНЫ")));
+	}
+
+	public void openWorkbench(ServerPlayer pilot) {
+		if (!this.hasWorkbench) {
+			pilot.sendOverlayMessage(Component.literal("§c[Верстак] §fПрикрепи к транспорту §eВерстак§f!"));
+			return;
+		}
+		BuilderStaffItem.openPortableWorkbench(pilot);
+	}
+
+	public void openEnderChest(ServerPlayer pilot) {
+		int totalOptions = this.containers.size() + (this.hasEnderChest ? 1 : 0);
+		if (totalOptions == 0) {
+			pilot.sendOverlayMessage(Component.literal("§c[Хранилище] §fПрикрепи к транспорту §eСундук, Бочку или Эндер-сундук§f!"));
+			return;
+		}
+		int idx = this.nextContainerIdx % totalOptions;
+		this.nextContainerIdx = (idx + 1) % totalOptions;
+		if (this.hasEnderChest && idx == this.containers.size()) {
+			BuilderStaffItem.openPortableEnderChest(pilot);
+			return;
+		}
+		StoredContainer sc = this.containers.get(idx);
+		int size = sc.inv().getContainerSize();
+		int num = idx + 1;
+		int total = this.containers.size();
+		if (size >= 54) {
+			pilot.openMenu(new SimpleMenuProvider(
+					(syncId, inv, p) -> ChestMenu.sixRows(syncId, inv, sc.inv()),
+					Component.literal("§6Транспорт — Хранилище " + num + "/" + total)
+			));
+		} else {
+			pilot.openMenu(new SimpleMenuProvider(
+					(syncId, inv, p) -> ChestMenu.threeRows(syncId, inv, sc.inv()),
+					Component.literal("§6Транспорт — Хранилище " + num + "/" + total)
+			));
+		}
+		pilot.level().playSound(null, this.blockPosition(), SoundEvents.CHEST_OPEN, SoundSource.PLAYERS, 1.0f, 1.0f);
+	}
+
+	public void useBuiltInBed(ServerLevel level, ServerPlayer pilot) {
+		if (!this.hasBed) {
+			pilot.sendOverlayMessage(Component.literal("§c[Кровать] §fПрикрепи к транспорту §eКровать§f!"));
+			return;
+		}
+		if (this.bedCd > 0) {
+			pilot.sendOverlayMessage(Component.literal("§e[Кровать] §7Перезарядка отдыха..."));
+			return;
+		}
+		this.bedCd = 100;
+		pilot.heal(12.0f);
+		pilot.getFoodData().eat(8, 0.8f);
+		pilot.removeEffect(MobEffects.POISON);
+		pilot.removeEffect(MobEffects.WITHER);
+		pilot.clearFire();
+		level.playSound(null, this.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.25f);
+		level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.seatLocalY + 1.5, this.getZ(), 10, 0.8, 0.4, 0.8, 0.04);
+		pilot.sendOverlayMessage(Component.literal("§a§l[Кровать] §fОтдохнул в своём транспорте! (+6 сердец, сытость, сняты яд и огонь)"));
+	}
+
+	@Override
+	protected boolean canAddPassenger(Entity passenger) {
+		return this.getPassengers().size() < 2;
+	}
+
+	@Override
+	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+		int idx = this.getPassengers().indexOf(passenger);
+		float sy = getSeatY();
+		if (idx <= 0) {
+			return new Vec3(0.0, sy + 0.55, 0.0);
+		}
+		return new Vec3(0.0, sy + 0.55, -1.15);
+	}
+
+	@Override
+	public LivingEntity getControllingPassenger() {
+		return this.getFirstPassenger() instanceof Player p ? p : null;
+	}
+
+	@Override
+	protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
+		return new Vec3(player.xxa, 0.0, player.zza);
+	}
+
+	@Override
+	protected float getRiddenSpeed(Player player) {
+		double base = this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.045) : 0.18;
+		return (float) (player.isSprinting() ? base * 1.55 : base);
+	}
+
+	private boolean isFluidAt(BlockPos pos) {
+		var fs = this.level().getFluidState(pos);
+		return fs.is(FluidTags.WATER) || fs.is(FluidTags.LAVA);
+	}
+
+	private double findFluidSurfaceY() {
+		BlockPos bp = this.blockPosition();
+		BlockPos check = null;
+		if (isFluidAt(bp)) check = bp;
+		else if (isFluidAt(bp.below())) check = bp.below();
+		else if (isFluidAt(bp.above())) check = bp.above();
+		if (check == null) return Double.NaN;
+		for (int i = 0; i < 4 && isFluidAt(check.above()); i++) {
+			check = check.above();
+		}
+		return check.getY() + 0.90;
+	}
+
+	@Override
+	protected void tickRidden(Player player, Vec3 travelVector) {
+		super.tickRidden(player, travelVector);
+		this.fallDistance = 0.0f;
+		player.fallDistance = 0.0f;
+
+		this.setYRot(player.getYRot());
+		this.yRotO = this.getYRot();
+		this.yBodyRot = this.getYRot();
+		this.yHeadRot = this.getYRot();
+
+		double surfY = this.pontoonCount > 0 ? findFluidSurfaceY() : Double.NaN;
+		boolean onFluid = !Double.isNaN(surfY);
+		this.setNoGravity(onFluid);
+		if (!this.level().isClientSide()) {
+			this.entityData.set(DATA_BOAT_MODE, onFluid);
+			if (this.pontoonCount > 0) {
+				player.clearFire();
+				for (Entity pass : this.getPassengers()) {
+					if (pass instanceof LivingEntity le) {
+						le.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 45, 0, false, false, false));
+					}
+				}
+			}
+		}
+
+		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
+		Vec3 right = new Vec3(-fwd.z, 0.0, fwd.x);
+		boolean turbo = player.isSprinting();
+
+		double maxSpd;
+		if (onFluid) {
+			double boatBase = 0.65 + Math.min(this.pontoonCount, 6) * 0.06;
+			maxSpd = turbo ? Math.min(1.18, boatBase * 1.45) : boatBase;
+		} else {
+			double landBase = this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.045) : 0.18;
+			maxSpd = turbo ? landBase * 1.55 : landBase;
+		}
+
+		Vec3 horiz = Vec3.ZERO;
+		if (Math.abs(travelVector.z) > 0.01) horiz = horiz.add(fwd.scale(travelVector.z * maxSpd));
+		if (Math.abs(travelVector.x) > 0.01) horiz = horiz.add(right.scale(-travelVector.x * maxSpd * 0.62));
+
+		double vy;
+		if (onFluid) {
+			double desiredY = surfY + 0.05 + Mth.sin(this.tickCount * 0.14f) * 0.03;
+			vy = Mth.clamp((desiredY - this.getY()) * 0.45, -0.35, 0.45);
+		} else if (this.pontoonCount == 0 && (this.isInWater() || this.isInLava())) {
+			vy = Math.max(-0.45, this.getDeltaMovement().y - 0.06);
+		} else {
+			vy = this.onGround() ? -0.05 : Math.max(-0.85, this.getDeltaMovement().y - 0.08);
+		}
+
+		Vec3 prev = this.getDeltaMovement();
+		this.setDeltaMovement(Mth.lerp(0.45, prev.x, horiz.x), vy, Mth.lerp(0.45, prev.z, horiz.z));
+
+		if (this.level() instanceof ServerLevel sl && player instanceof ServerPlayer pilot) {
+			if (isDrillOn() && this.drillCount > 0 && this.drillCd <= 0) {
+				runDrills(sl, pilot);
+			}
+			if (horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 3 == 0) {
+				Vec3 stern = this.position().subtract(fwd.scale(2.1)).add(0.0, 0.4, 0.0);
+				if (onFluid) {
+					sl.sendParticles(ParticleTypes.SPLASH, stern.x, stern.y, stern.z, 5, 0.65, 0.1, 0.65, 0.08);
+					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.2, stern.z, 2, 0.3, 0.08, 0.3, 0.03);
+				} else if (this.tireCount > 0) {
+					sl.sendParticles(ParticleTypes.CLOUD, stern.x, stern.y, stern.z, 2, 0.45, 0.1, 0.45, 0.02);
+				}
+			}
+		}
+	}
+
+	@Override
+	public void travel(Vec3 travelVector) {
+		if (this.isVehicle() && this.getControllingPassenger() instanceof Player) {
+			this.move(MoverType.SELF, this.getDeltaMovement());
+			this.calculateEntityAnimation(false);
+		} else {
+			super.travel(travelVector);
+		}
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (this.pontoonCount > 0) {
+			this.clearFire();
+		}
+		if (this.drillCd > 0) this.drillCd--;
+		if (this.ramCd > 0) this.ramCd--;
+		if (this.bedCd > 0) this.bedCd--;
+
+		if (!(this.level() instanceof ServerLevel sl)) {
+			return;
+		}
+		if (!this.isVehicle()) {
+			double surfY = this.pontoonCount > 0 ? findFluidSurfaceY() : Double.NaN;
+			boolean onFluid = !Double.isNaN(surfY);
+			this.entityData.set(DATA_BOAT_MODE, onFluid);
+			if (onFluid) {
+				this.setNoGravity(true);
+				double desiredY = surfY + 0.05 + Mth.sin(this.tickCount * 0.12f) * 0.03;
+				Vec3 v = this.getDeltaMovement();
+				this.setDeltaMovement(v.x * 0.85, Mth.clamp((desiredY - this.getY()) * 0.35, -0.25, 0.35), v.z * 0.85);
+			} else {
+				this.setNoGravity(false);
+			}
+			return;
+		}
+		ServerPlayer pilot = this.getControllingPassenger() instanceof ServerPlayer sp ? sp : null;
+		if (pilot == null) return;
+		if (isDrillOn() && this.drillCount > 0 && this.drillCd <= 0) {
+			runDrills(sl, pilot);
+		}
+		if (this.getDeltaMovement().horizontalDistanceSqr() > 0.08 && this.ramCd <= 0) {
+			Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
+			Vec3 bumper = this.position().add(fwd.scale(2.2)).add(0.0, 0.9, 0.0);
+			boolean hit = false;
+			for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(bumper, 3.0, 2.4, 3.0),
+					ent -> ent.isAlive() && ent != this && !this.getPassengers().contains(ent)
+							&& !(ent instanceof TurretDroneEntity) && !(ent instanceof CyborgWolfEntity)
+							&& !(ent instanceof AutoTurretEntity))) {
+				e.hurtServer(sl, sl.damageSources().playerAttack(pilot), 14.0f);
+				e.push(fwd.x * 1.35, 0.45, fwd.z * 1.35);
+				hit = true;
+			}
+			if (hit) {
+				this.ramCd = 10;
+				sl.playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.15f, 0.95f);
+			}
+		}
+	}
+
+	private void runDrills(ServerLevel sl, ServerPlayer pilot) {
+		this.drillCd = 2;
+		double rad = Math.toRadians(this.getYRot());
+		double cos = Math.cos(rad);
+		double sin = Math.sin(rad);
+		Vec3 fwd = new Vec3(-sin, 0.0, cos);
+		Vec3 left = new Vec3(cos, 0.0, sin);
+		int minY = (int) Math.floor(this.getY());
+		boolean brokeAny = false;
+		Vec3 lastFx = this.position().add(fwd.scale(2.2)).add(0.0, 1.0, 0.0);
+
+		for (VehiclePart part : this.parts) {
+			if (!part.state().is(ModBlocks.DRILL_BLOCK)) continue;
+			Vec3 drillWorld = new Vec3(
+					this.getX() + part.lx() * cos - part.lz() * sin,
+					this.getY() + part.ly() + 0.5,
+					this.getZ() + part.lx() * sin + part.lz() * cos
+			);
+			lastFx = drillWorld.add(fwd.scale(1.6));
+			for (double dist = 1.0; dist <= 2.8; dist += 0.9) {
+				Vec3 slice = drillWorld.add(fwd.scale(dist));
+				for (int rx = -1; rx <= 1; rx++) {
+					for (int ry = -1; ry <= 1; ry++) {
+						int py = (int) Math.floor(slice.y + ry);
+						if (py < minY) continue;
+						BlockPos p = BlockPos.containing(slice.x + left.x * rx, py, slice.z + left.z * rx);
+						BlockState st = sl.getBlockState(p);
+						if (st.isAir() || !st.getFluidState().isEmpty()) continue;
+						float hard = st.getDestroySpeed(sl, p);
+						if (hard < 0.0f || hard > 60.0f || sl.getBlockEntity(p) != null) continue;
+						if (st.is(Blocks.END_PORTAL_FRAME) || st.is(Blocks.NETHER_PORTAL)
+								|| st.is(Blocks.OBSIDIAN) || st.is(Blocks.CRYING_OBSIDIAN)) continue;
+						List<ItemStack> drops = Block.getDrops(st, sl, p, null, pilot, new ItemStack(Items.NETHERITE_PICKAXE));
+						sl.destroyBlock(p, false);
+						for (ItemStack d : drops) {
+							storeItem(sl, pilot, d);
+						}
+						brokeAny = true;
+					}
+				}
+			}
+		}
+
+		if (brokeAny) {
+			sl.playSound(null, BlockPos.containing(lastFx), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.85f, 0.9f);
+			sl.sendParticles(ParticleTypes.CRIT, lastFx.x, lastFx.y, lastFx.z, 8, 0.8, 0.8, 0.8, 0.14);
+			sl.sendParticles(ParticleTypes.CLOUD, lastFx.x, lastFx.y, lastFx.z, 4, 0.6, 0.6, 0.6, 0.04);
+		}
+	}
+
+	private void storeItem(ServerLevel sl, ServerPlayer pilot, ItemStack stack) {
+		if (stack.isEmpty()) return;
+		ItemStack rem = stack;
+		for (StoredContainer sc : this.containers) {
+			if (sc.inv().getContainerSize() < 9) continue; // Prefer chests/barrels/hoppers over furnaces
+			rem = sc.inv().addItem(rem);
+			if (rem.isEmpty()) return;
+		}
+		if (!pilot.getInventory().add(rem)) {
+			pilot.spawnAtLocation(sl, rem);
+		}
+	}
+
+	private boolean parkAndUnpack(ServerLevel sl, ServerPlayer sp) {
+		if (this.parts.isEmpty()) {
+			return false;
+		}
+		this.ejectPassengers();
+
+		Direction targetFacing = Direction.fromYRot(this.getYRot());
+		Rotation fromCanonical = VehicleSeatBlock.fromCanonicalRotation(targetFacing);
+		double rad = Math.toRadians(targetFacing.toYRot());
+		int cos = (int) Math.round(Math.cos(rad));
+		int sin = (int) Math.round(Math.sin(rad));
+
+		BlockPos base = this.blockPosition();
+		// Pick first vertical offset (0..2) where core seat slot isn't buried in unbreakable blocks
+		int bestOffsetY = 0;
+		for (int oy = 0; oy <= 2; oy++) {
+			BlockPos test = base.above(oy);
+			if (sl.getBlockState(test).canBeReplaced() || sl.getBlockState(test).isAir()) {
+				bestOffsetY = oy;
+				break;
+			}
+		}
+		base = base.above(bestOffsetY);
+
+		// Place all blocks cleanly without neighbor break pops (flag 18 = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)
+		for (VehiclePart part : this.parts) {
+			int dx = part.lx() * cos - part.lz() * sin;
+			int dz = part.lx() * sin + part.lz() * cos;
+			BlockPos tp = base.offset(dx, part.ly(), dz);
+			BlockState existing = sl.getBlockState(tp);
+			if (existing.getDestroySpeed(sl, tp) < 0.0f) continue;
+			if (!existing.isAir() && !existing.canBeReplaced() && existing.getFluidState().isEmpty()) {
+				// Don't erase player bases — drop the part safely as an item if blocked!
+				for (ItemStack drop : Block.getDrops(part.state(), sl, tp, null)) {
+					this.spawnAtLocation(sl, drop);
+				}
+				continue;
+			}
+			BlockState placed = part.state().rotate(fromCanonical);
+			sl.setBlock(tp, placed, 18);
+		}
+
+		// Restore EVERY container's saved inventory back into the placed BlockEntity!
+		for (StoredContainer sc : this.containers) {
+			int dx = sc.lx() * cos - sc.lz() * sin;
+			int dz = sc.lx() * sin + sc.lz() * cos;
+			BlockPos tp = base.offset(dx, sc.ly(), dz);
+			BlockEntity be = sl.getBlockEntity(tp);
+			if (be instanceof Container cont) {
+				int limit = Math.min(cont.getContainerSize(), sc.inv().getContainerSize());
+				for (int i = 0; i < limit; i++) {
+					ItemStack st = sc.inv().getItem(i);
+					if (!st.isEmpty()) {
+						cont.setItem(i, st.copy());
+					}
+				}
+				be.setChanged();
+			} else {
+				// Safety fallback: drop items so loot is NEVER lost!
+				for (int i = 0; i < sc.inv().getContainerSize(); i++) {
+					ItemStack st = sc.inv().getItem(i);
+					if (!st.isEmpty()) this.spawnAtLocation(sl, st.copy());
+				}
+			}
+		}
+
+		// Sync block states to clients
+		for (VehiclePart part : this.parts) {
+			int dx = part.lx() * cos - part.lz() * sin;
+			int dz = part.lx() * sin + part.lz() * cos;
+			BlockPos tp = base.offset(dx, part.ly(), dz);
+			BlockState st = sl.getBlockState(tp);
+			sl.sendBlockUpdated(tp, st, st, 3);
+		}
+
+		sl.playSound(null, base, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.9f, 1.1f);
+		sl.sendParticles(ParticleTypes.CLOUD, base.getX() + 0.5, base.getY() + 0.8, base.getZ() + 0.5, 16, 1.1, 0.6, 1.1, 0.04);
+		sp.sendOverlayMessage(Component.literal("§a[Транспорт] §fПрипаркован! Все блоки и сундуки возвращены в мир."));
+		this.discard();
+		return true;
+	}
+
+	@Override
+	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+		if (!this.level().isClientSide() && this.level() instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (player.isShiftKeyDown()) {
+				parkAndUnpack(sl, sp);
+				return InteractionResult.SUCCESS;
+			}
+			if (!player.isPassenger() && this.getPassengers().size() < 2) {
+				player.startRiding(this, true, false);
+				sp.sendOverlayMessage(Component.literal(
+						"§6[Транспорт] §eG§f-Буры (" + this.drillCount + ") | §eV§f-Верстак | §eR§f-Сундуки/Эндер | §eM§f-Кровать | §eShift+ПКМ снаружи§f-Парковка"
+				));
+				return InteractionResult.SUCCESS;
+			}
+		}
+		return super.mobInteract(player, hand);
+	}
+
+	@Override
+	public boolean causeFallDamage(double fallDistance, float damageMultiplier, DamageSource source) {
+		return false;
+	}
+
+	@Override
+	public void die(DamageSource source) {
+		super.die(source);
+		if (this.level() instanceof ServerLevel sl) {
+			for (StoredContainer sc : this.containers) {
+				for (int i = 0; i < sc.inv().getContainerSize(); i++) {
+					ItemStack st = sc.inv().getItem(i);
+					if (!st.isEmpty()) {
+						this.spawnAtLocation(sl, st.copy());
+						sc.inv().setItem(i, ItemStack.EMPTY);
+					}
+				}
+			}
+			for (VehiclePart p : this.parts) {
+				ItemStack item = new ItemStack(p.state().getBlock());
+				if (!item.isEmpty()) {
+					this.spawnAtLocation(sl, item);
+				}
+			}
+		}
+	}
+
+	@Override
+	protected void addAdditionalSaveData(ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putInt("SeatY", this.seatLocalY);
+		output.putBoolean("DrillOn", isDrillOn());
+
+		ValueOutput.ValueOutputList partsList = output.childrenList("Parts");
+		for (VehiclePart p : this.parts) {
+			ValueOutput c = partsList.addChild();
+			c.putInt("x", p.lx());
+			c.putInt("y", p.ly());
+			c.putInt("z", p.lz());
+			c.store("state", BlockState.CODEC, p.state());
+		}
+
+		ValueOutput.ValueOutputList contList = output.childrenList("Containers");
+		for (StoredContainer sc : this.containers) {
+			ValueOutput c = contList.addChild();
+			c.putInt("x", sc.lx());
+			c.putInt("y", sc.ly());
+			c.putInt("z", sc.lz());
+			int sz = sc.inv().getContainerSize();
+			c.putInt("size", sz);
+			NonNullList<ItemStack> items = NonNullList.withSize(sz, ItemStack.EMPTY);
+			for (int i = 0; i < sz; i++) {
+				items.set(i, sc.inv().getItem(i));
+			}
+			ContainerHelper.saveAllItems(c, items);
+		}
+	}
+
+	@Override
+	protected void readAdditionalSaveData(ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.seatLocalY = input.getIntOr("SeatY", 0);
+		this.entityData.set(DATA_SEAT_Y, (float) this.seatLocalY);
+		this.entityData.set(DATA_DRILL_ON, input.getBooleanOr("DrillOn", false));
+
+		this.parts.clear();
+		for (ValueInput child : input.childrenListOrEmpty("Parts")) {
+			int lx = child.getIntOr("x", 0);
+			int ly = child.getIntOr("y", 0);
+			int lz = child.getIntOr("z", 0);
+			BlockState st = child.read("state", BlockState.CODEC).orElse(Blocks.AIR.defaultBlockState());
+			if (!st.isAir()) {
+				this.parts.add(new VehiclePart(lx, ly, lz, st));
+			}
+		}
+
+		this.containers.clear();
+		for (ValueInput child : input.childrenListOrEmpty("Containers")) {
+			int lx = child.getIntOr("x", 0);
+			int ly = child.getIntOr("y", 0);
+			int lz = child.getIntOr("z", 0);
+			int sz = Math.max(1, child.getIntOr("size", 27));
+			SimpleContainer sc = new SimpleContainer(sz);
+			NonNullList<ItemStack> items = NonNullList.withSize(sz, ItemStack.EMPTY);
+			ContainerHelper.loadAllItems(child, items);
+			for (int i = 0; i < sz; i++) {
+				sc.setItem(i, items.get(i));
+			}
+			this.containers.add(new StoredContainer(lx, ly, lz, sc));
+		}
+
+		recomputeCapabilities();
+		rebuildSyncString();
+	}
+}

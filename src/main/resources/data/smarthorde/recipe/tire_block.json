@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": "minecraft:coal",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CIC",
+    "IRI",
+    "CIC"
+  ],
+  "result": {
+    "id": "smarthorde:tire_block",
+    "count": 2
+  }
+}

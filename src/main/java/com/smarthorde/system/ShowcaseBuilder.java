@@ -368,8 +368,37 @@ public final class ShowcaseBuilder {
 					}))
 					.then(Commands.literal("rv").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
-						player.getInventory().add(new ItemStack(ModItems.MOBILE_BASE_ITEM));
-						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выдан Дом на Колёсах! §7ПКМ — поставить, ПКМ — сесть (2 места), Shift+ПКМ — Сундук 27 слотов; внутри: G — Бур 3×3, V — Верстак, R — Эндер-сундук, M — Кровать, на воде/лаве — Катер!"));
+						player.sendSystemMessage(Component.literal("§e[Smart Horde] Старый готовый Дом на Колёсах заменён на модульный конструктор! Используй §f/smarthorde vehiclekit§e — построй машину, катер или буровой дом сам!"));
+						return 1;
+					}))
+					.then(Commands.literal("vehiclekit").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModBlocks.VEHICLE_SEAT_BLOCK_ITEM, 1));
+						player.getInventory().add(new ItemStack(ModBlocks.TIRE_BLOCK_ITEM, 4));
+						player.getInventory().add(new ItemStack(ModBlocks.PONTOON_BLOCK_ITEM, 4));
+						player.getInventory().add(new ItemStack(ModBlocks.DRILL_BLOCK_ITEM, 3));
+						player.getInventory().add(new ItemStack(Items.CHEST, 2));
+						player.getInventory().add(new ItemStack(Items.CRAFTING_TABLE, 1));
+						player.getInventory().add(new ItemStack(Items.BED.red(), 1));
+						player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32));
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Набор конструктора транспорта выдан! §7Поставь блоки, прикрепи §eШины/Понтоны/Буры§7 и §eКресло Пилота§7 → ПКМ по креслу чтобы собрать!"));
+						return 1;
+					}))
+					.then(Commands.literal("turret").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.AUTO_TURRET_ITEM, 2));
+						player.sendSystemMessage(Component.literal("§b§l[Smart Horde] Выданы 2 Авто-Турели! §7ПКМ по земле — поставить (радиус 32 бл., крутится на 360°!), Shift+ПКМ — забрать, Железный слиток — починить."));
+						return 1;
+					}))
+					.then(Commands.literal("scientist").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Mob boss = ModEntities.ZOMBIE_SCIENTIST.create(player.level(), EntitySpawnReason.COMMAND);
+						if (boss != null) {
+							boss.setPos(player.getX() + player.getLookAngle().x * 10.0, player.getY(), player.getZ() + player.getLookAngle().z * 10.0);
+							boss.setTarget(player);
+							player.level().addFreshEntity(boss);
+							player.sendSystemMessage(Component.literal("§a§l[Smart Horde] Мини-босс Зомби-Учёный (160 HP) заспавнен! §7Кидает зомби, таранит стены рывком, гарантированно дропает Блок конечностей!"));
+						}
 						return 1;
 					}))
 					.then(Commands.literal("wolf").executes(ctx -> {

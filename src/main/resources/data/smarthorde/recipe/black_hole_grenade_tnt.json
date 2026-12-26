@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {"T":"minecraft:tnt","O":"minecraft:obsidian"},
-  "pattern": ["TTT","TOT","TTT"],
-  "result": {"id": "smarthorde:black_hole_grenade_item", "count": 1}
-}

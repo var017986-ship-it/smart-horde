@@ -659,7 +659,8 @@ public class TurretDroneEntity extends PathfinderMob {
 	private boolean isValidTarget(LivingEntity e, ServerPlayer owner, int mode) {
 		if (!e.isAlive() || e == this || e instanceof TurretDroneEntity || e instanceof Player) return false;
 		if (this.distanceTo(e) > 22.0) return false;
-		if (e instanceof Villager || e instanceof LimbMechEntity) return false;
+		if (e instanceof Villager || e instanceof LimbMechEntity || e instanceof AutoTurretEntity
+				|| e instanceof CustomVehicleEntity || e instanceof MobileBaseEntity || e instanceof CyborgWolfEntity) return false;
 		if (e instanceof BuffVillagerEntity bv && bv.isAppeased()) return false;
 		if (e instanceof SpartanVillagerEntity sv && sv.isAppeased()) return false;
 		if (e instanceof VillageGuardEntity vg && vg.isAppeased()) return false;

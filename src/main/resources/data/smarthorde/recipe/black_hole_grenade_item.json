@@ -1,7 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
-  "key": {"G":"smarthorde:gunpowder_grenade","O":"minecraft:obsidian"},
-  "pattern": ["GGG","GOG","GGG"],
-  "result": {"id": "smarthorde:black_hole_grenade_item", "count": 1}
+  "key": {
+    "N": "minecraft:netherite_block",
+    "B": "minecraft:beacon",
+    "C": "minecraft:end_crystal",
+    "S": "minecraft:nether_star"
+  },
+  "pattern": [
+    "NBN",
+    "CSC",
+    "NBN"
+  ],
+  "result": {
+    "id": "smarthorde:black_hole_grenade_item",
+    "count": 1
+  }
 }

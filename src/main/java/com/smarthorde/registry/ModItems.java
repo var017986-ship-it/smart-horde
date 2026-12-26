@@ -2,6 +2,7 @@ package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.item.AbyssalTentacleItem;
+import com.smarthorde.item.AutoTurretItem;
 import com.smarthorde.item.BlackHoleGrenadeItem;
 import com.smarthorde.item.BoneDaggerItem;
 import com.smarthorde.item.BoneShotgunItem;
@@ -347,6 +348,12 @@ public final class ModItems {
 			new Item(baseProps("flashlight").stacksTo(1).rarity(Rarity.UNCOMMON))
 	);
 
+	// Placeable 360-degree rotating Auto-Turret (defends base from hostile mobs within 32 blocks!)
+	public static final Item AUTO_TURRET_ITEM = register(
+			"auto_turret_item",
+			new AutoTurretItem(baseProps("auto_turret_item").stacksTo(8).rarity(Rarity.RARE).fireResistant())
+	);
+
 	// Guaranteed Silver Surfer Boss trophy: rideable flying liquid-chrome surfboard glider!
 	public static final Item SILVER_BOARD_ITEM = register(
 			"silver_board_item",
@@ -418,7 +425,11 @@ public final class ModItems {
 							output.accept(LAVA_CRUISER_ITEM);
 							output.accept(CYBORG_WOLF_ITEM);
 							output.accept(BLACK_HOLE_GRENADE_ITEM);
-							output.accept(MOBILE_BASE_ITEM);
+							output.accept(AUTO_TURRET_ITEM);
+							output.accept(ModBlocks.VEHICLE_SEAT_BLOCK_ITEM);
+							output.accept(ModBlocks.TIRE_BLOCK_ITEM);
+							output.accept(ModBlocks.DRILL_BLOCK_ITEM);
+							output.accept(ModBlocks.PONTOON_BLOCK_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);

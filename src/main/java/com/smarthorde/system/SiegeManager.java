@@ -148,6 +148,17 @@ public final class SiegeManager {
 			}
 		}
 
+		// 35% chance a Zombie Scientist mini-boss joins the night siege to breach walls!
+		if (random.nextDouble() < 0.35) {
+			int sx = (int) Math.round(player.getX() + Math.cos(baseAngle + 0.35) * 26.0);
+			int sz = (int) Math.round(player.getZ() + Math.sin(baseAngle + 0.35) * 26.0);
+			int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+			Mob scientist = ModEntities.ZOMBIE_SCIENTIST.create(level, EntitySpawnReason.EVENT);
+			if (scientist != null) {
+				spawnSiegeMob(level, scientist, new BlockPos(sx, sy, sz), player);
+			}
+		}
+
 		for (int i = 0; i < total; i++) {
 			double angle = baseAngle + (random.nextDouble() - 0.5) * 0.9;
 			double dist = 24.0 + random.nextDouble() * 10.0;

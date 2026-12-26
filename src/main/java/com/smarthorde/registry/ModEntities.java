@@ -1,11 +1,13 @@
 package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
+import com.smarthorde.entity.AutoTurretEntity;
 import com.smarthorde.entity.BlackHoleEntity;
 import com.smarthorde.entity.BlackMerchantEntity;
 import com.smarthorde.entity.BomberZombieEntity;
 import com.smarthorde.entity.CarrierSkeletonEntity;
 import com.smarthorde.entity.CreepyTrapperEntity;
+import com.smarthorde.entity.CustomVehicleEntity;
 import com.smarthorde.entity.CyborgWolfEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
@@ -19,6 +21,7 @@ import com.smarthorde.entity.OrbitalBeamEntity;
 import com.smarthorde.entity.OrbitalSatelliteEntity;
 import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.entity.ZombieScientistEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
 import com.smarthorde.entity.boss.BuilderShardEntity;
@@ -370,6 +373,29 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	public static final EntityType<CustomVehicleEntity> CUSTOM_VEHICLE = register(
+			"custom_vehicle",
+			EntityType.Builder.of(CustomVehicleEntity::new, MobCategory.MISC)
+					.sized(2.2f, 1.8f)
+					.fireImmune()
+					.clientTrackingRange(20)
+	);
+
+	public static final EntityType<AutoTurretEntity> AUTO_TURRET = register(
+			"auto_turret",
+			EntityType.Builder.of(AutoTurretEntity::new, MobCategory.MISC)
+					.sized(0.95f, 1.35f)
+					.fireImmune()
+					.clientTrackingRange(16)
+	);
+
+	public static final EntityType<ZombieScientistEntity> ZOMBIE_SCIENTIST = register(
+			"zombie_scientist",
+			EntityType.Builder.of(ZombieScientistEntity::new, MobCategory.MONSTER)
+					.sized(1.15f, 2.65f)
+					.clientTrackingRange(16)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -412,5 +438,8 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(CYBORG_WOLF, CyborgWolfEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MOBILE_BASE, MobileBaseEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(CREEPY_TRAPPER, CreepyTrapperEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CUSTOM_VEHICLE, CustomVehicleEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(AUTO_TURRET, AutoTurretEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZOMBIE_SCIENTIST, ZombieScientistEntity.createAttributes());
 	}
 }

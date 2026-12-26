@@ -3,6 +3,7 @@ package com.smarthorde.entity;
 import com.smarthorde.entity.meme.BuffVillagerEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.VillageGuardEntity;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -235,7 +237,8 @@ public class CyborgWolfEntity extends PathfinderMob {
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(18.0),
 				cand -> cand.isAlive() && cand != this && !(cand instanceof Player)
 						&& !(cand instanceof TurretDroneEntity) && !(cand instanceof CyborgWolfEntity)
-						&& !(cand instanceof MobileBaseEntity) && !(cand instanceof Villager)
+						&& !(cand instanceof MobileBaseEntity) && !(cand instanceof CustomVehicleEntity)
+						&& !(cand instanceof AutoTurretEntity) && !(cand instanceof Villager)
 						&& !(cand instanceof BuffVillagerEntity bv && bv.isAppeased())
 						&& !(cand instanceof SpartanVillagerEntity sv && sv.isAppeased())
 						&& !(cand instanceof VillageGuardEntity vg && vg.isAppeased())
@@ -293,6 +296,11 @@ public class CyborgWolfEntity extends PathfinderMob {
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		if (this.ownerId != null) output.putString("Owner", this.ownerId.toString());
+		NonNullList<ItemStack> items = NonNullList.withSize(this.backpack.getContainerSize(), ItemStack.EMPTY);
+		for (int i = 0; i < this.backpack.getContainerSize(); i++) {
+			items.set(i, this.backpack.getItem(i));
+		}
+		ContainerHelper.saveAllItems(output.child("Backpack"), items);
 	}
 
 	@Override
@@ -301,6 +309,11 @@ public class CyborgWolfEntity extends PathfinderMob {
 		String o = input.getStringOr("Owner", "");
 		if (!o.isEmpty()) {
 			try { this.ownerId = UUID.fromString(o); } catch (Exception ignored) {}
+		}
+		NonNullList<ItemStack> items = NonNullList.withSize(this.backpack.getContainerSize(), ItemStack.EMPTY);
+		ContainerHelper.loadAllItems(input.childOrEmpty("Backpack"), items);
+		for (int i = 0; i < this.backpack.getContainerSize(); i++) {
+			this.backpack.setItem(i, items.get(i));
 		}
 	}
 }

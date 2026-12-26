@@ -25,23 +25,24 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 /**
- * COLOSSAL Orbital Laser Cannon Strike fired from the Moon Satellite!
- *   - 0..60 ticks  (3.0s): Orbital Target Lock-on (crimson/cyan laser sight + spinning ground rings + rising charge hum)
- *   - 60..140 ticks (4.0s): COLOSSAL 11-block-wide plasma annihilation beam straight from the sky!
- *       * Vaporizes a massive crater (radius 10, depth 14) with molten magma/fire rim
- *       * Deals catastrophic sustained damage (32 dmg/pulse + 120 finale blast) to every mob/boss in 15 blocks!
- *   - 140..160 ticks (1.0s): Beam cools down & tapers off
+ * 5x SUPERCHARGED Orbital Laser Cannon Strike fired from the Moon Satellite!
+ *   - 0..60 ticks   (3.0s): Orbital Target Lock-on (24-block spinning rings + sky sight laser)
+ *   - 60..160 ticks (5.0s): COLOSSAL 28-block-wide plasma annihilation beam!
+ *       * Vaporizes a 25-block-radius x 26-block-deep scorched crater lined with magma/obsidian/fire (TPS-safe slices!)
+ *       * Deals 160 DMG/pulse across 32 blocks + 600 HP finale supernova blast across 44 blocks!
+ *   - 160..185 ticks (1.25s): Beam cools down & tapers off
  */
 public class OrbitalBeamEntity extends Entity {
 	private static final EntityDataAccessor<Integer> DATA_AGE =
 			SynchedEntityData.defineId(OrbitalBeamEntity.class, EntityDataSerializers.INT);
 
 	public static final int LOCK_TICKS = 60;
-	public static final int FIRE_END_TICKS = 140;
-	public static final int TOTAL_TICKS = 160;
+	public static final int FIRE_END_TICKS = 160;
+	public static final int TOTAL_TICKS = 185;
+	private static final int MAX_DEPTH = 26;
 
-	private static final DustParticleOptions CYAN_PLASMA = new DustParticleOptions(0xFF30F0FF, 2.5f);
-	private static final DustParticleOptions RED_LOCK = new DustParticleOptions(0xFFFF2038, 1.8f);
+	private static final DustParticleOptions CYAN_PLASMA = new DustParticleOptions(0xFF30F0FF, 3.2f);
+	private static final DustParticleOptions RED_LOCK = new DustParticleOptions(0xFFFF2038, 2.2f);
 
 	private UUID ownerId;
 	private int carvedDepth = 0;
@@ -83,24 +84,23 @@ public class OrbitalBeamEntity extends Entity {
 			return;
 		}
 
-		// Phase 1: 3-second Target Lock-On Warning!
+		// Phase 1: 3-second Target Lock-On Warning (24-block radius!)
 		if (age < LOCK_TICKS) {
 			if (age % 10 == 0) {
-				float pitch = 0.65f + (age / (float) LOCK_TICKS) * 1.25f;
-				level.playSound(null, this.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 3.0f, pitch);
-				level.playSound(null, this.blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 2.5f, pitch);
+				float pitch = 0.6f + (age / (float) LOCK_TICKS) * 1.35f;
+				level.playSound(null, this.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 4.0f, pitch);
+				level.playSound(null, this.blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 3.5f, pitch);
 			}
 			if (age == LOCK_TICKS - 24) {
-				level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 3.5f, 0.65f);
+				level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 4.5f, 0.55f);
 			}
-			// Spinning warning ring particles on ground
 			if (age % 2 == 0) {
-				double rad = 10.0 * (1.0 - (age / (double) LOCK_TICKS) * 0.25);
-				for (int i = 0; i < 12; i++) {
-					double a = age * 0.14 + (Math.PI * 2.0 * i) / 12.0;
-					level.sendParticles(RED_LOCK, this.getX() + Math.cos(a) * rad, this.getY() + 0.35, this.getZ() + Math.sin(a) * rad, 1, 0, 0, 0, 0);
+				double rad = 24.0 * (1.0 - (age / (double) LOCK_TICKS) * 0.16);
+				for (int i = 0; i < 24; i++) {
+					double a = age * 0.11 + (Math.PI * 2.0 * i) / 24.0;
+					level.sendParticles(RED_LOCK, this.getX() + Math.cos(a) * rad, this.getY() + 0.4, this.getZ() + Math.sin(a) * rad, 1, 0, 0, 0, 0);
 				}
-				level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.5, this.getZ(), 4, 0.4, 2.0, 0.4, 0.02);
+				level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.0, this.getZ(), 8, 1.2, 3.5, 1.2, 0.03);
 			}
 			return;
 		}
@@ -108,65 +108,64 @@ public class OrbitalBeamEntity extends Entity {
 		ServerPlayer owner = this.ownerId != null ? level.getServer().getPlayerList().getPlayer(this.ownerId) : null;
 		DamageSource dmgSrc = owner != null ? level.damageSources().playerAttack(owner) : level.damageSources().magic();
 
-		// Phase 2: COLOSSAL BEAM IGNITION!
+		// Phase 2: 5x COLOSSAL BEAM IGNITION!
 		if (age == LOCK_TICKS) {
-			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 5.0f, 0.55f);
-			level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 5.0f, 0.45f);
-			level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 5.0f, 0.65f);
-			level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 3.5f, 0.5f);
-			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 1.5, this.getZ(), 10, 4.5, 2.0, 4.5, 0.0);
-			level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 1.0, this.getZ(), 8, 5.5, 1.5, 5.5, 0.0);
+			level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 6.0f, 0.45f);
+			level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 6.0f, 0.35f);
+			level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0f, 0.55f);
+			level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 4.5f, 0.42f);
+			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 2.0, this.getZ(), 18, 11.0, 3.5, 11.0, 0.0);
+			level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 1.5, this.getZ(), 14, 13.0, 2.5, 13.0, 0.0);
 		}
 
 		if (age <= FIRE_END_TICKS) {
-			// Continuous roaring sky-beam FX
 			if (age % 5 == 0) {
-				level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 3.2f, 0.52f + level.getRandom().nextFloat() * 0.2f);
-				level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 3.5f, 0.7f);
+				level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 4.2f, 0.42f + level.getRandom().nextFloat() * 0.2f);
+				level.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 4.2f, 0.6f);
 			}
 			if (age % 2 == 0) {
-				for (int i = 0; i < 16; i++) {
+				for (int i = 0; i < 24; i++) {
 					double a = level.getRandom().nextDouble() * Math.PI * 2.0;
-					double r = 4.5 + level.getRandom().nextDouble() * 7.5;
-					level.sendParticles(CYAN_PLASMA, this.getX() + Math.cos(a) * r, this.getY() + 0.6 + level.getRandom().nextDouble() * 4.0, this.getZ() + Math.sin(a) * r, 1, 0.2, 0.2, 0.2, 0.0);
-					level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX() + Math.cos(a) * (r * 0.8), this.getY() + 0.5, this.getZ() + Math.sin(a) * (r * 0.8), 1, 0.2, 0.4, 0.2, 0.14);
+					double r = 6.0 + level.getRandom().nextDouble() * 19.0;
+					level.sendParticles(CYAN_PLASMA, this.getX() + Math.cos(a) * r, this.getY() + 0.8 + level.getRandom().nextDouble() * 6.0, this.getZ() + Math.sin(a) * r, 1, 0.3, 0.3, 0.3, 0.0);
+					level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX() + Math.cos(a) * (r * 0.85), this.getY() + 0.6, this.getZ() + Math.sin(a) * (r * 0.85), 1, 0.3, 0.6, 0.3, 0.16);
 				}
-				level.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 1.0 - this.carvedDepth * 0.4, this.getZ(), 6, 4.5, 2.5, 4.5, 0.0);
+				level.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 1.5 - this.carvedDepth * 0.5, this.getZ(), 10, 11.0, 3.5, 11.0, 0.0);
 			}
 
-			// Vaporize crater in dramatic vertical waves (radius 10, depth 14!)
-			if ((age - LOCK_TICKS) % 4 == 0 && this.carvedDepth < 14) {
+			// Vaporize colossal 25-block crater in TPS-safe slices every 3 ticks (depth 0..25 -> 26 deep!)
+			if ((age - LOCK_TICKS) % 3 == 0 && this.carvedDepth < MAX_DEPTH) {
 				carveCraterSlice(level, this.carvedDepth);
 				this.carvedDepth++;
 			}
 
-			// Catastrophic plasma damage pulse every 5 ticks!
+			// 5x catastrophic plasma damage pulse every 5 ticks!
 			if ((age - LOCK_TICKS) % 5 == 0) {
 				boolean finale = (age == FIRE_END_TICKS - 5);
-				float damage = finale ? 120.0f : 34.0f;
-				double hitRadius = finale ? 18.0 : 14.5;
+				float damage = finale ? 600.0f : 160.0f;
+				double hitRadius = finale ? 44.0 : 32.0;
 				AABB area = new AABB(
-						this.getX() - hitRadius, this.getY() - 22.0, this.getZ() - hitRadius,
-						this.getX() + hitRadius, this.getY() + 80.0, this.getZ() + hitRadius
+						this.getX() - hitRadius, this.getY() - 36.0, this.getZ() - hitRadius,
+						this.getX() + hitRadius, this.getY() + 110.0, this.getZ() + hitRadius
 				);
 				for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive)) {
 					double hDist = Math.hypot(target.getX() - this.getX(), target.getZ() - this.getZ());
 					if (hDist > hitRadius) continue;
-					if (owner != null && target.getUUID().equals(owner.getUUID()) && hDist > 5.5) {
-						continue; // Give the shooter generous edge safety!
+					if (owner != null && target.getUUID().equals(owner.getUUID()) && hDist > 24.0) {
+						continue; // Shooter edge safety outside inner blast zone
 					}
-					float falloff = (float) Math.max(0.35, 1.0 - (hDist / (hitRadius + 3.0)) * 0.55);
-					target.igniteForSeconds(8.0f);
+					float falloff = (float) Math.max(0.45, 1.0 - (hDist / (hitRadius + 6.0)) * 0.48);
+					target.igniteForSeconds(10.0f);
 					target.hurtServer(level, dmgSrc, damage * falloff);
 					Vec3 out = new Vec3(target.getX() - this.getX(), 0.0, target.getZ() - this.getZ());
 					if (out.lengthSqr() < 0.01) out = new Vec3(1.0, 0.0, 0.0);
 					out = out.normalize();
-					target.push(out.x * (finale ? 2.4 : 0.9), finale ? 1.1 : 0.45, out.z * (finale ? 2.4 : 0.9));
+					target.push(out.x * (finale ? 3.2 : 1.35), finale ? 1.45 : 0.65, out.z * (finale ? 3.2 : 1.35));
 				}
 				if (finale) {
-					level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 5.5f, 0.38f);
-					level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 14, 7.0, 3.0, 7.0, 0.0);
-					level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 1.0, this.getZ(), 12, 8.0, 2.0, 8.0, 0.0);
+					level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 6.0f, 0.30f);
+					level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 24, 16.0, 5.0, 16.0, 0.0);
+					level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 1.5, this.getZ(), 20, 18.0, 4.0, 18.0, 0.0);
 				}
 			}
 		}
@@ -177,26 +176,28 @@ public class OrbitalBeamEntity extends Entity {
 		int cy = (int) Math.floor(this.getY());
 		int cz = (int) Math.floor(this.getZ());
 
-		// Also clear overhanging trees/structures directly inside the beam column up to +24!
-		if (depth == 0) {
-			for (int dy = 1; dy <= 24; dy++) {
-				int r = 6;
+		// Clear overhanging mountains/trees/buildings inside beam column in 3 TPS-safe bands (dy 1..36, r=12)!
+		if (depth <= 2) {
+			int yStart = 1 + depth * 12;
+			int yEnd = yStart + 11;
+			int r = 12;
+			for (int dy = yStart; dy <= yEnd; dy++) {
 				for (int dx = -r; dx <= r; dx++) {
 					for (int dz = -r; dz <= r; dz++) {
 						if (dx * dx + dz * dz > r * r) continue;
 						BlockPos p = new BlockPos(cx + dx, cy + dy, cz + dz);
 						BlockState st = level.getBlockState(p);
 						if (!st.isAir() && canVaporize(level, p, st)) {
-							level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+							level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
 						}
 					}
 				}
 			}
 		}
 
-		// Deep bowl-shaped scorched crater!
-		double frac = depth / 14.0;
-		double rad = 10.2 * Math.sqrt(Math.max(0.08, 1.0 - frac * frac * 0.85));
+		// Deep colossal scorched bowl crater (radius 25, depth 26)!
+		double frac = depth / (double) MAX_DEPTH;
+		double rad = 25.0 * Math.sqrt(Math.max(0.08, 1.0 - frac * frac * 0.85));
 		int ri = (int) Math.ceil(rad);
 		int y = cy - depth;
 		if (y <= level.getMinY() + 4) return;
@@ -210,23 +211,30 @@ public class OrbitalBeamEntity extends Entity {
 				if (st.isAir()) continue;
 				if (!canVaporize(level, p, st)) continue;
 
-				boolean nearEdge = d2 > (rad - 1.3) * (rad - 1.3) || depth >= 12;
-				if (nearEdge && level.getRandom().nextFloat() < 0.22f) {
-					level.setBlock(p, Blocks.MAGMA_BLOCK.defaultBlockState(), 3);
+				boolean nearEdge = d2 > (rad - 1.6) * (rad - 1.6) || depth >= MAX_DEPTH - 2;
+				if (nearEdge) {
+					float roll = level.getRandom().nextFloat();
+					if (roll < 0.24f) {
+						level.setBlock(p, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+					} else if (roll < 0.42f) {
+						level.setBlock(p, Blocks.OBSIDIAN.defaultBlockState(), 2);
+					} else {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
 				} else {
-					level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
 				}
 			}
 		}
-		// Ignite rim fire patches for dramatic scorched crater aesthetic
-		if (depth == 2) {
-			for (int i = 0; i < 18; i++) {
+
+		if (depth == 3) {
+			for (int i = 0; i < 36; i++) {
 				double a = level.getRandom().nextDouble() * Math.PI * 2.0;
-				int fx = cx + (int) Math.round(Math.cos(a) * 10.5);
-				int fz = cz + (int) Math.round(Math.sin(a) * 10.5);
+				int fx = cx + (int) Math.round(Math.cos(a) * 25.5);
+				int fz = cz + (int) Math.round(Math.sin(a) * 25.5);
 				BlockPos fp = new BlockPos(fx, cy + 1, fz);
 				if (level.getBlockState(fp).isAir() && !level.getBlockState(fp.below()).isAir()) {
-					level.setBlock(fp, Blocks.FIRE.defaultBlockState(), 3);
+					level.setBlock(fp, Blocks.FIRE.defaultBlockState(), 2);
 				}
 			}
 		}
@@ -234,7 +242,7 @@ public class OrbitalBeamEntity extends Entity {
 
 	private boolean canVaporize(ServerLevel level, BlockPos pos, BlockState st) {
 		float hard = st.getDestroySpeed(level, pos);
-		if (hard < 0.0f) return false; // Never destroy bedrock, end portal frames, barriers!
+		if (hard < 0.0f) return false;
 		return !st.is(Blocks.END_PORTAL) && !st.is(Blocks.END_PORTAL_FRAME) && !st.is(Blocks.NETHER_PORTAL);
 	}
 

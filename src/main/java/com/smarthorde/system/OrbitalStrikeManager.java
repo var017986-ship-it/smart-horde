@@ -27,7 +27,7 @@ import java.util.UUID;
 public final class OrbitalStrikeManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String STATE_FILE = "smarthorde_orbital.json";
-	private static final long STRIKE_COOLDOWN_TICKS = 900L; // 45s cooldown
+	private static final long STRIKE_COOLDOWN_TICKS = 12000L; // 10 min cooldown (5x stronger beam!)
 
 	private static class OrbitalState {
 		int satellitesInOrbit = 0;
@@ -95,6 +95,13 @@ public final class OrbitalStrikeManager {
 		}
 	}
 
+	public static long getRemainingCooldownTicks(ServerLevel level, ServerPlayer player) {
+		if (player.isCreative()) return 0L;
+		long now = level.getGameTime();
+		long readyAt = PLAYER_COOLDOWNS.getOrDefault(player.getUUID(), 0L);
+		return Math.max(0L, readyAt - now);
+	}
+
 	public static boolean requestStrike(ServerLevel level, ServerPlayer player, Vec3 targetPos) {
 		if (!hasActiveSatellite(level)) {
 			player.sendSystemMessage(Component.literal("§c§l[ОРБИТА] §eНа орбите Луны нет спутника! Сначала скрафти и запусти §bОрбитальный Спутник§e под открытым небом."));
@@ -102,10 +109,11 @@ public final class OrbitalStrikeManager {
 			return false;
 		}
 		long now = level.getGameTime();
-		long readyAt = PLAYER_COOLDOWNS.getOrDefault(player.getUUID(), 0L);
-		if (!player.isCreative() && now < readyAt) {
-			long left = Math.max(1L, (readyAt - now) / 20L);
-			player.sendOverlayMessage(Component.literal("§b[Орбитальная пушка] §eПерезарядка конденсатора: §f" + left + " сек."));
+		long leftTicks = getRemainingCooldownTicks(level, player);
+		if (leftTicks > 0L) {
+			long leftSec = Math.max(1L, (leftTicks + 19L) / 20L);
+			String mmss = String.format("%02d:%02d", leftSec / 60L, leftSec % 60L);
+			player.sendOverlayMessage(Component.literal("§b[Орбитальная пушка] §eПерезарядка конденсатора: §f" + mmss));
 			level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.9f, 0.6f);
 			return false;
 		}
@@ -121,9 +129,9 @@ public final class OrbitalStrikeManager {
 		}
 		level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.5f, 1.35f);
 
-		Component warn = Component.literal("§b§l[ОРБИТАЛЬНЫЙ УДАР!] §cЦель захвачена спутником! §eОтойдите — удар через 3 секунды!");
+		Component warn = Component.literal("§b§l[ОРБИТАЛЬНЫЙ УДАР ×5!] §cСверхмощный луч нацелен! §eОтойдите на 45 бл. — удар через 3 секунды!");
 		for (ServerPlayer sp : level.players()) {
-			if (sp.position().distanceToSqr(targetPos) < 160.0 * 160.0) {
+			if (sp.position().distanceToSqr(targetPos) < 240.0 * 240.0) {
 				sp.sendSystemMessage(warn);
 			}
 		}
