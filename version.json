@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.6/smarthorde-1.0.6.jar",
-  "sha256": "4ef41b5da44477e11ed06896431a1ba2ca98c44fe02d7f90f1aab4f35c31220f",
-  "changelog": "Мех (Q — самоуничтожение на 500 ракет, ПКМ — бросок моба), Броня Старка (100 HP, полёт, R — ракеты, Q — Ядерная бомба), Житель-Спартанец (100 HP, 10%, щит + копьё + булава)"
+  "version": "1.0.7",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.7/smarthorde-1.0.7.jar",
+  "sha256": "c13b9241531d86abd0a7705cc7fd0c636612bd57221082379e5d4e2dba83e90c",
+  "changelog": "Полный редизайн: вся броня (Старка, Магмовая, Обсидиановая, Каска шахтёра), все обсидиановые инструменты + тесак, новая 3D-модель Костяно-Стального Меха и обновлённые големы"
 }
