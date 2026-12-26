@@ -24,19 +24,11 @@ public class TurretDroneItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (level instanceof ServerLevel sl) {
-			TurretDroneEntity drone = ModEntities.TURRET_DRONE.create(sl, EntitySpawnReason.SPAWN_ITEM_USE);
-			if (drone != null) {
-				Vec3 spawn = player.position().add(player.getLookAngle().scale(1.6)).add(0.0, 1.8, 0.0);
-				drone.setPos(spawn.x, spawn.y, spawn.z);
-				drone.setOwner(player);
-				sl.addFreshEntity(drone);
-				sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2f, 1.55f);
-				sl.sendParticles(ParticleTypes.END_ROD, spawn.x, spawn.y, spawn.z, 12, 0.3, 0.3, 0.3, 0.05);
-				player.sendOverlayMessage(Component.literal("§b[Дрон-Турель] §aРазвёрнут! §7ПКМ по дрону — сменить режим."));
-				if (!player.isCreative()) {
-					stack.shrink(1);
-				}
+		if (level instanceof ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+			com.smarthorde.system.DroneSlotManager.bindAndDeploy(sl, sp);
+			player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aДрон привязан навсегда! §7При гибели сам вернётся через 10 сек. ПКМ по дрону — режим."));
+			if (!player.isCreative()) {
+				stack.shrink(1);
 			}
 		}
 		return InteractionResult.SUCCESS;

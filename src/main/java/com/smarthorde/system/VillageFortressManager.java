@@ -20,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -150,29 +151,30 @@ public final class VillageFortressManager {
 	public static void fortifyAt(ServerLevel level, BlockPos center, int r, boolean spawnGarrison) {
 		int cx = center.getX();
 		int cz = center.getZ();
+		int refY = center.getY();
 
-		// 1. Perimeter Curtain Walls (6 tall + battlement crenellations + wooden walkway!)
+		// 1. Perimeter Curtain Walls (6 tall + battlement crenellations, grounded solidly to real terrain!)
 		for (int i = -r; i <= r; i++) {
-			buildWallColumn(level, cx + i, cz - r, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0, false);
-			buildWallColumn(level, cx + i, cz + r, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0, false);
-			buildWallColumn(level, cx - r, cz + i, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0, true);
-			buildWallColumn(level, cx + r, cz + i, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0, true);
+			buildWallColumn(level, cx + i, cz - r, refY, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0);
+			buildWallColumn(level, cx + i, cz + r, refY, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0);
+			buildWallColumn(level, cx - r, cz + i, refY, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0);
+			buildWallColumn(level, cx + r, cz + i, refY, Math.abs(i) % 2 == 0, Math.abs(i) % 8 == 0);
 		}
 
-		// 2. 4 Tall Corner Watchtowers (10 blocks tall with platform, battlements & lanterns!)
+		// 2. 4 Tall Corner Watchtowers (10 blocks tall, deep solid foundations!)
 		int[][] corners = {{-r, -r}, {r, -r}, {-r, r}, {r, r}};
 		for (int[] cn : corners) {
-			BlockPos top = buildTower(level, cx + cn[0], cz + cn[1]);
+			BlockPos top = buildTower(level, cx + cn[0], cz + cn[1], refY);
 			if (spawnGarrison) {
 				spawnGuard(level, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, true, true, null);
 			}
 		}
 
 		// 3. 4 Fortified Arched Gatehouses (North, South, West, East)
-		buildGate(level, cx, cz - r, Direction.NORTH, false);
-		buildGate(level, cx, cz + r, Direction.SOUTH, true);
-		buildGate(level, cx - r, cz, Direction.WEST, false);
-		buildGate(level, cx + r, cz, Direction.EAST, false);
+		buildGate(level, cx, cz - r, refY, Direction.NORTH, false);
+		buildGate(level, cx, cz + r, refY, Direction.SOUTH, true);
+		buildGate(level, cx - r, cz, refY, Direction.WEST, false);
+		buildGate(level, cx + r, cz, refY, Direction.EAST, false);
 
 		// 4. Spawn calm interior patrol defenders (1 Spartan + 4 Spearmen)
 		if (spawnGarrison) {
@@ -194,38 +196,68 @@ public final class VillageFortressManager {
 		}
 	}
 
-	private static void buildWallColumn(ServerLevel level, int x, int z, boolean merlon, boolean lantern, boolean xAxisWalk) {
-		int gy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-		// Ground foundation down to solid terrain (up to 6 blocks deep so walls never float!)
-		for (int fy = gy - 1; fy >= Math.max(level.getMinY() + 1, gy - 6); fy--) {
-			BlockPos fp = new BlockPos(x, fy, z);
-			if (level.getBlockState(fp).isAir() || !level.getBlockState(fp).getFluidState().isEmpty()) {
-				level.setBlockAndUpdate(fp, Blocks.COBBLESTONE.defaultBlockState());
-			} else {
+	private static int findSolidGroundY(ServerLevel level, int x, int z, int refY) {
+		int startY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+		int y = startY;
+		while (y > level.getMinY() + 2 && y > startY - 48) {
+			BlockState st = level.getBlockState(new BlockPos(x, y - 1, z));
+			if (isRealGround(st)) {
 				break;
 			}
+			y--;
 		}
+		// Never float above the terrain; follow natural hills smoothly within [-8, +6] of village center!
+		return Math.max(refY - 8, Math.min(refY + 6, y));
+	}
+
+	private static boolean isRealGround(BlockState st) {
+		return !st.isAir()
+				&& st.getFluidState().isEmpty()
+				&& !st.is(BlockTags.LEAVES)
+				&& !st.is(BlockTags.LOGS)
+				&& !st.is(BlockTags.FLOWERS)
+				&& !st.is(BlockTags.REPLACEABLE)
+				&& !st.is(Blocks.VINE)
+				&& !st.is(Blocks.BAMBOO)
+				&& !st.is(Blocks.SNOW);
+	}
+
+	private static void fillFoundationDown(ServerLevel level, int x, int topY, int z) {
+		for (int fy = topY - 1; fy >= Math.max(level.getMinY() + 1, topY - 40); fy--) {
+			BlockPos fp = new BlockPos(x, fy, z);
+			BlockState st = level.getBlockState(fp);
+			if (isRealGround(st)) {
+				break;
+			}
+			level.setBlockAndUpdate(fp, Blocks.COBBLESTONE.defaultBlockState());
+		}
+	}
+
+	private static void buildWallColumn(ServerLevel level, int x, int z, int refY, boolean merlon, boolean lantern) {
+		int gy = findSolidGroundY(level, x, z, refY);
+		fillFoundationDown(level, x, gy, z);
 		for (int dy = 0; dy < 5; dy++) {
 			BlockState st = (dy == 0) ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState();
 			level.setBlockAndUpdate(new BlockPos(x, gy + dy, z), st);
 		}
-		// Walkway trim & crenellation merlon
 		level.setBlockAndUpdate(new BlockPos(x, gy + 5, z), merlon ? Blocks.STONE_BRICK_WALL.defaultBlockState() : Blocks.AIR.defaultBlockState());
 		if (lantern) {
 			level.setBlockAndUpdate(new BlockPos(x, gy + 6, z), Blocks.LANTERN.defaultBlockState());
 		}
 	}
 
-	private static BlockPos buildTower(ServerLevel level, int cx, int cz) {
-		int base = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+	private static BlockPos buildTower(ServerLevel level, int cx, int cz, int refY) {
+		int minGround = Integer.MAX_VALUE;
 		for (int dx = -2; dx <= 2; dx++) {
 			for (int dz = -2; dz <= 2; dz++) {
-				for (int fy = base - 1; fy >= Math.max(level.getMinY() + 1, base - 6); fy--) {
-					BlockPos fp = new BlockPos(cx + dx, fy, cz + dz);
-					if (level.getBlockState(fp).isAir()) {
-						level.setBlockAndUpdate(fp, Blocks.COBBLESTONE.defaultBlockState());
-					} else break;
-				}
+				int gy = findSolidGroundY(level, cx + dx, cz + dz, refY);
+				if (gy < minGround) minGround = gy;
+			}
+		}
+		int base = minGround == Integer.MAX_VALUE ? refY : minGround;
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -2; dz <= 2; dz++) {
+				fillFoundationDown(level, cx + dx, base, cz + dz);
 				boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
 				for (int dy = 0; dy < 9; dy++) {
 					BlockPos p = new BlockPos(cx + dx, base + dy, cz + dz);
@@ -246,12 +278,20 @@ public final class VillageFortressManager {
 		return new BlockPos(cx, base + 9, cz);
 	}
 
-	private static void buildGate(ServerLevel level, int cx, int cz, Direction dir, boolean placeBell) {
-		int gy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+	private static void buildGate(ServerLevel level, int cx, int cz, int refY, Direction dir, boolean placeBell) {
 		boolean ns = (dir == Direction.NORTH || dir == Direction.SOUTH);
+		int minGround = Integer.MAX_VALUE;
 		for (int w = -2; w <= 2; w++) {
 			int gx = ns ? cx + w : cx;
 			int gz = ns ? cz : cz + w;
+			int g = findSolidGroundY(level, gx, gz, refY);
+			if (g < minGround) minGround = g;
+		}
+		int gy = minGround == Integer.MAX_VALUE ? refY : minGround;
+		for (int w = -2; w <= 2; w++) {
+			int gx = ns ? cx + w : cx;
+			int gz = ns ? cz : cz + w;
+			fillFoundationDown(level, gx, gy, gz);
 			boolean pillar = Math.abs(w) == 2;
 			for (int dy = 0; dy <= 6; dy++) {
 				BlockPos p = new BlockPos(gx, gy + dy, gz);

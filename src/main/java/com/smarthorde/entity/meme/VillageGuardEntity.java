@@ -126,8 +126,12 @@ public class VillageGuardEntity extends Monster {
 		this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
 		this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
 				(living, lvl) -> !isAppeased()));
-		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
-				(living, lvl) -> isAppeased() && living instanceof Enemy && !(living instanceof VillageGuardEntity) && !(living instanceof SpartanVillagerEntity) && !(living instanceof BuffVillagerEntity)));
+		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.Mob.class, 4, false, false,
+				(living, lvl) -> isAppeased() && living instanceof Enemy
+						&& !(living instanceof VillageGuardEntity)
+						&& !(living instanceof SpartanVillagerEntity)
+						&& !(living instanceof BuffVillagerEntity)
+						&& !(living instanceof com.smarthorde.entity.TurretDroneEntity)));
 	}
 
 	public void provoke(Player player) {

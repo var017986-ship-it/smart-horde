@@ -122,6 +122,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.ChainZiplineManager.clear();
 			com.smarthorde.system.NetherMafiaManager.clear();
 			com.smarthorde.system.StarkArmorManager.clear();
+			com.smarthorde.system.DroneSlotManager.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
@@ -152,7 +153,7 @@ public class SmartHordeMod implements ModInitializer {
 					} else if (code == 3) {
 						mech.triggerCrush(sl, player);
 					} else if (code == 4) {
-						mech.triggerSelfDestruct(sl, player);
+						mech.triggerSkyBarrage(sl, player);
 					}
 				}
 			});

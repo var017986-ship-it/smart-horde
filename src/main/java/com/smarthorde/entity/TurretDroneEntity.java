@@ -83,6 +83,22 @@ public class TurretDroneEntity extends PathfinderMob {
 		this.ownerId = owner.getUUID();
 	}
 
+	public UUID getOwnerId() {
+		return this.ownerId;
+	}
+
+	public void setMode(int mode) {
+		this.entityData.set(DATA_MODE, Mth.clamp(mode, 0, 2));
+	}
+
+	@Override
+	public void die(DamageSource source) {
+		super.die(source);
+		if (this.level() instanceof ServerLevel sl && this.ownerId != null) {
+			com.smarthorde.system.DroneSlotManager.onDroneDestroyed(sl, this.ownerId);
+		}
+	}
+
 	public int getMode() {
 		return this.entityData.get(DATA_MODE);
 	}
@@ -104,6 +120,7 @@ public class TurretDroneEntity extends PathfinderMob {
 			}
 			int next = (getMode() + 1) % 3;
 			this.entityData.set(DATA_MODE, next);
+			com.smarthorde.system.DroneSlotManager.updateMode(sl, this.ownerId, next);
 			String label = switch (next) {
 				case MODE_ATTACK_ALL -> "§cАТАКА ВСЕХ";
 				case MODE_HOLD -> "§eСТОП (стационарная турель)";

@@ -55,9 +55,21 @@ public class LimbMechEntity extends PathfinderMob {
 	private int crushCd = 0;
 	private UUID crushedTargetId = null;
 	private int crushTicks = 0;
-	private int selfDestructTicks = -1;
-	private int rocketsEmitted = 0;
-	private int blastsEmitted = 0;
+	private int skyBarrageTicks = 0;
+	private int skyBarrageCd = 0;
+	private double skyHoverY = 0.0;
+	private int skyTargetCursor = 0;
+	private final List<SkyRocket> skyRockets = new ArrayList<>();
+
+	private static class SkyRocket {
+		Vec3 pos;
+		Vec3 vel;
+		final UUID targetId;
+		int age;
+		SkyRocket(Vec3 pos, Vec3 vel, UUID targetId) {
+			this.pos = pos; this.vel = vel; this.targetId = targetId; this.age = 0;
+		}
+	}
 
 	private record ThrownVictim(UUID entityId, UUID pilotId, int age) {}
 	private static final List<ThrownVictim> THROWN_VICTIMS = new ArrayList<>();
@@ -161,14 +173,12 @@ public class LimbMechEntity extends PathfinderMob {
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.cannonCd > 0) this.cannonCd--;
 		if (this.crushCd > 0) this.crushCd--;
+		if (this.skyBarrageCd > 0) this.skyBarrageCd--;
 		if (this.level() instanceof ServerLevel sl && isCrushing()) {
 			tickCrush(sl);
 		}
-		if (this.level() instanceof ServerLevel sl && this.selfDestructTicks >= 0) {
-			tickSelfDestruct(sl);
-			if (this.isRemoved()) {
-				return;
-			}
+		if (this.level() instanceof ServerLevel sl && (this.skyBarrageTicks > 0 || !this.skyRockets.isEmpty())) {
+			tickSkyBarrage(sl);
 		}
 		this.fallDistance = 0.0f;
 		if (this.getFirstPassenger() instanceof Player p) {
@@ -513,158 +523,140 @@ public class LimbMechEntity extends PathfinderMob {
 	}
 
 	/**
-	 * SELF-DESTRUCT (Press LMB while piloting):
-	 * Cinematic 3-phase sequence (3.5s):
-	 *   Phase 1 (ticks 70..45): Siren charge-up, plasma arcs & gust tremors (Shift to eject!).
-	 *   Phase 2 (ticks 44..1):  500-rocket skyward fan barrage from shoulder pod + 36 vertical
-	 *                           falling rocket strikes slamming across a 50-block radius!
-	 *   Phase 3 (tick 0):       Auto-ejects pilot high into the air safely, then detonates a
-	 *                           colossal mushroom-cloud core blast (power 11.0f) and scatters scrap!
+	 * FLIGHT CORE / SKY BARRAGE (Press M while piloting, 60s cooldown):
+	 * - Launches the Mech ~14 blocks straight up & hovers cleanly in mid-air!
+	 * - Illuminates ALL enemies within 52 blocks with GLOWING (visible through walls!).
+	 * - Launches 16 real curved homing rockets with luminous golden-cyan trails that
+	 *   lock onto every visible enemy and blow them up (28 dmg each!).
 	 */
-	public void triggerSelfDestruct(ServerLevel level, ServerPlayer pilot) {
-		if (this.selfDestructTicks >= 0) {
+	public void triggerSkyBarrage(ServerLevel level, ServerPlayer pilot) {
+		if (this.skyBarrageTicks > 0) {
 			return;
 		}
-		this.selfDestructTicks = 70;
-		this.rocketsEmitted = 0;
-		this.blastsEmitted = 0;
-		if (isCrushing()) {
-			releaseCrush(level, pilot);
+		if (this.skyBarrageCd > 0) {
+			int secs = Math.max(1, this.skyBarrageCd / 20);
+			pilot.sendOverlayMessage(Component.literal("§c§lНЕБЕСНЫЙ ЗАЛП: §fперезарядка " + secs + " сек."));
+			return;
 		}
-		level.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 2.6f, 0.55f);
-		level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 2.4f, 1.45f);
-		level.playSound(null, this.blockPosition(), SoundEvents.TNT_PRIMED, SoundSource.PLAYERS, 2.4f, 0.65f);
-		pilot.sendOverlayMessage(Component.literal("§c§l[РЕАКТОР КРИТИЧЕСКИЙ] §f3.5с §e— Shift: КАТАПУЛЬТА!"));
+		this.skyBarrageCd = 1200; // 60 seconds cooldown!
+		this.skyBarrageTicks = 65; // ~3.25s airborne hover firing barrage!
+		this.skyHoverY = this.getY() + 14.0;
+		this.skyTargetCursor = 0;
+		this.setNoGravity(true);
+
+		Vec3 launch = new Vec3(0.0, 1.35, 0.0);
+		this.setDeltaMovement(launch);
+		pilot.connection.send(new ClientboundSetEntityMotionPacket(this.getId(), launch));
+
+		// Reveal ALL targets inside 52 blocks through walls & darkness!
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(52.0),
+				cand -> cand != this && cand != pilot && cand.isAlive() && !(cand instanceof net.minecraft.world.entity.npc.villager.Villager))) {
+			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 160, 0, false, false, false));
+		}
+
+		level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 2.4f, 0.55f);
+		level.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2.0f, 1.35f);
+		level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 0.3, this.getZ(), 3, 1.4, 0.3, 1.4, 0.0);
+		pilot.sendOverlayMessage(Component.literal("§b§l[НЕБЕСНЫЙ ЗАЛП] §fЦели захвачены! Пуск ракет!"));
 	}
 
-	private void tickSelfDestruct(ServerLevel level) {
-		double mx = this.getX();
-		double my = this.getY() + 3.0;
-		double mz = this.getZ();
-		var rng = level.getRandom();
-		int t = this.selfDestructTicks;
+	private void tickSkyBarrage(ServerLevel level) {
+		this.fallDistance = 0.0f;
+		ServerPlayer pilot = this.getFirstPassenger() instanceof ServerPlayer sp ? sp : null;
+		if (pilot != null) pilot.fallDistance = 0.0f;
 
-		// Escalating reactor alarm & overlay countdown
-		if (t > 0 && t % 14 == 0) {
-			float pitch = 0.7f + ((70 - t) / 70.0f) * 1.15f;
-			level.playSound(null, this.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 2.2f, pitch);
-			level.playSound(null, this.blockPosition(), SoundEvents.BLAZE_AMBIENT, SoundSource.PLAYERS, 1.6f, 0.6f + pitch * 0.4f);
-			if (this.getFirstPassenger() instanceof ServerPlayer pilot) {
-				String sec = String.format("%.1f", t / 20.0);
-				pilot.sendOverlayMessage(Component.literal("§c§l[САМОУНИЧТОЖЕНИЕ: " + sec + "с] §e— Shift: КАТАПУЛЬТА!"));
+		if (this.skyBarrageTicks > 0) {
+			this.skyBarrageTicks--;
+			this.setNoGravity(true);
+			// Smooth lift & hover at skyHoverY!
+			double vy = Mth.clamp((this.skyHoverY - this.getY()) * 0.25, -0.25, 0.85);
+			Vec3 cur = this.getDeltaMovement();
+			Vec3 hoverVel = new Vec3(cur.x * 0.78, vy, cur.z * 0.78);
+			this.setDeltaMovement(hoverVel);
+			if (pilot != null) {
+				pilot.connection.send(new ClientboundSetEntityMotionPacket(this.getId(), hoverVel));
+			}
+			// Hover jet exhaust
+			level.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.2, this.getZ(), 6, 0.7, 0.2, 0.7, 0.04);
+			level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.1, this.getZ(), 3, 0.6, 0.1, 0.6, 0.02);
+
+			// Fire 16 auto-locking homing rockets (1 every 4 ticks)!
+			if (this.skyBarrageTicks % 4 == 0) {
+				List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(52.0),
+						cand -> cand != this && cand != pilot && cand.isAlive()
+								&& !(cand instanceof net.minecraft.world.entity.npc.villager.Villager)
+								&& !(cand instanceof TurretDroneEntity)
+								&& !(cand instanceof Player));
+				// Prioritize hostile enemies first!
+				targets.sort((a, b) -> {
+					boolean ae = a instanceof net.minecraft.world.entity.monster.Enemy;
+					boolean be = b instanceof net.minecraft.world.entity.monster.Enemy;
+					if (ae != be) return ae ? -1 : 1;
+					return Double.compare(this.distanceToSqr(a), this.distanceToSqr(b));
+				});
+				if (!targets.isEmpty()) {
+					LivingEntity target = targets.get(this.skyTargetCursor % targets.size());
+					this.skyTargetCursor++;
+					target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 120, 0, false, false, false));
+
+					Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
+					double side = (this.skyTargetCursor % 2 == 0) ? 1.55 : -1.55;
+					Vec3 spawn = this.position().add(right.scale(side)).add(0.0, 4.3, 0.0);
+					Vec3 initVel = new Vec3(right.x * side * 0.28, 0.92, right.z * side * 0.28);
+					this.skyRockets.add(new SkyRocket(spawn, initVel, target.getUUID()));
+					level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.8f, 1.1f + (this.skyTargetCursor % 4) * 0.1f);
+					level.sendParticles(ParticleTypes.FIREWORK, spawn.x, spawn.y, spawn.z, 6, 0.15, 0.15, 0.15, 0.08);
+				}
+			}
+
+			if (this.skyBarrageTicks == 0) {
+				this.setNoGravity(false);
 			}
 		}
 
-		// Phase 1: Reactor overload tremors & energy arcs swirling into chest core!
-		if (t >= 45) {
-			for (int i = 0; i < 8; i++) {
-				double ang = rng.nextDouble() * Math.PI * 2.0;
-				double rr = 1.6 + rng.nextDouble() * 2.4;
-				level.sendParticles(ParticleTypes.END_ROD, mx + Math.cos(ang) * rr, my - 0.5 + rng.nextDouble() * 2.5, mz + Math.sin(ang) * rr, 0, -Math.cos(ang) * 0.25, -0.05, -Math.sin(ang) * 0.25, 0.75);
-			}
-			level.sendParticles(ParticleTypes.LAVA, mx, my, mz, 3, 0.8, 0.8, 0.8, 0.06);
-			level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, mx, my + 0.6, mz, 4, 0.6, 0.5, 0.6, 0.04);
-			if (t % 8 == 0) {
-				level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, mx, this.getY() + 0.5, mz, 1, 1.2, 0.2, 1.2, 0.0);
-			}
-		} else {
-			// Phase 2: 500 blazing upward rocket streaks fanning cleanly out of the shoulder launcher!
-			int elapsed = 45 - t; // 1..45
-			int targetRockets = Math.min(500, (elapsed * 500) / 45);
-			Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
-			double podX = mx + right.x * 1.4;
-			double podY = my + 1.5;
-			double podZ = mz + right.z * 1.4;
-
-			while (this.rocketsEmitted < targetRockets) {
-				this.rocketsEmitted++;
-				double ang = (this.rocketsEmitted * 2.39996) + rng.nextDouble() * 0.25; // golden-angle fan!
-				double spread = 0.28 + rng.nextDouble() * 1.35;
-				double vx = Math.cos(ang) * spread;
-				double vz = Math.sin(ang) * spread;
-				double vy = 1.05 + rng.nextDouble() * 1.65;
-				level.sendParticles(ParticleTypes.FIREWORK, podX, podY, podZ, 0, vx, vy, vz, 1.0);
-				if (this.rocketsEmitted % 2 == 0) {
-					level.sendParticles(ParticleTypes.FLAME, podX, podY, podZ, 0, vx * 0.92, vy * 0.92, vz * 0.92, 0.98);
+		// Update all active homing rockets with dazzling golden-cyan comet arcs!
+		ListIterator<SkyRocket> it = this.skyRockets.listIterator();
+		while (it.hasNext()) {
+			SkyRocket r = it.next();
+			r.age++;
+			Entity ent = level.getEntity(r.targetId);
+			if (ent instanceof LivingEntity t && t.isAlive()) {
+				Vec3 to = t.getBoundingBox().getCenter().subtract(r.pos);
+				double dist = to.length();
+				if (dist < 2.2) {
+					detonateSkyRocket(level, pilot, r.pos, t);
+					it.remove();
+					continue;
 				}
-				if (this.rocketsEmitted % 4 == 0) {
-					level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, podX, podY, podZ, 0, vx * 0.45, vy * 0.55, vz * 0.45, 0.65);
-				}
+				double speed = 1.45;
+				Vec3 desired = to.normalize().scale(speed);
+				r.vel = r.vel.scale(0.66).add(desired.scale(0.34));
+				if (r.vel.lengthSqr() > 0.01) r.vel = r.vel.normalize().scale(speed);
 			}
+			r.pos = r.pos.add(r.vel);
+			level.sendParticles(ParticleTypes.FLAME, r.pos.x, r.pos.y, r.pos.z, 2, 0.05, 0.05, 0.05, 0.01);
+			level.sendParticles(ParticleTypes.END_ROD, r.pos.x, r.pos.y, r.pos.z, 2, 0.06, 0.06, 0.06, 0.01);
+			level.sendParticles(ParticleTypes.CLOUD, r.pos.x, r.pos.y, r.pos.z, 1, 0.08, 0.08, 0.08, 0.01);
 
-			// 36 staggered vertical falling missile strikes across radius 50 blocks!
-			int targetBlasts = Math.min(36, (elapsed * 36) / 45);
-			while (this.blastsEmitted < targetBlasts) {
-				this.blastsEmitted++;
-				double ang = (this.blastsEmitted * 2.39996) + rng.nextDouble() * 0.35;
-				double rad = 7.0 + Math.sqrt(rng.nextDouble()) * 43.0;
-				double bx = mx + Math.cos(ang) * rad;
-				double bz = mz + Math.sin(ang) * rad;
-				int surfaceY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-						Mth.floor(bx), Mth.floor(bz));
-				double by = Math.max(level.getMinY() + 1, surfaceY);
-
-				// Draw unmistakable screaming vertical fire-and-smoke missile column from the sky!
-				for (int sy = 4; sy <= 40; sy += 4) {
-					level.sendParticles(ParticleTypes.FLAME, bx, by + sy, bz, 2, 0.18, 0.5, 0.18, 0.02);
-					level.sendParticles(ParticleTypes.LARGE_SMOKE, bx, by + sy + 1.5, bz, 1, 0.25, 0.6, 0.25, 0.01);
-				}
-				level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, bx, by + 0.6, bz, 2, 0.6, 0.4, 0.6, 0.0);
-				level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, bx, by + 0.5, bz, 1, 0.8, 0.3, 0.8, 0.0);
-				level.sendParticles(ParticleTypes.LAVA, bx, by + 0.8, bz, 8, 0.9, 0.8, 0.9, 0.16);
-				level.playSound(null, BlockPos.containing(bx, by, bz), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.2f, 0.68f + rng.nextFloat() * 0.3f);
-				level.explode(this, bx, by + 0.3, bz, 2.8f, Level.ExplosionInteraction.MOB);
-			}
-
-			if (t % 4 == 0) {
-				level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 2.4f, 0.72f + rng.nextFloat() * 0.6f);
+			if (r.age >= 75) {
+				detonateSkyRocket(level, pilot, r.pos, null);
+				it.remove();
 			}
 		}
+	}
 
-		this.selfDestructTicks--;
-		if (this.selfDestructTicks < 0) {
-			// Phase 3: Safely auto-eject pilot straight up if still seated, then NUCLEAR CORE DETONATION!
-			if (this.getFirstPassenger() instanceof ServerPlayer pilot) {
-				pilot.stopRiding();
-				Vec3 eject = new Vec3(0.0, 1.65, 0.0);
-				pilot.setDeltaMovement(eject);
-				pilot.connection.send(new ClientboundSetEntityMotionPacket(pilot.getId(), eject));
-				pilot.fallDistance = 0.0f;
-				pilot.sendOverlayMessage(Component.literal("§a§lКАТАПУЛЬТАЦИЯ!"));
-			}
-
-			double x = this.getX(), y = this.getY() + 1.0, z = this.getZ();
-			level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 4.5f, 0.42f);
-			level.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 3.2f, 0.48f);
-			level.playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 3.8f, 0.42f);
-
-			// Massive mushroom cloud pillar + fireball cap + shockwave ring!
-			for (int py = 0; py <= 26; py += 2) {
-				level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + py, z, 10, 1.5, 1.0, 1.5, 0.04);
-				level.sendParticles(ParticleTypes.FLAME, x, y + py, z, 8, 1.2, 0.8, 1.2, 0.08);
-			}
-			for (int i = 0; i < 36; i++) {
-				double ang = (Math.PI * 2.0 * i) / 36.0;
-				double cx = x + Math.cos(ang) * 9.0;
-				double cz = z + Math.sin(ang) * 9.0;
-				level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, y + 23.0, cz, 1, 1.4, 0.8, 1.4, 0.0);
-				level.sendParticles(ParticleTypes.FLAME, cx, y + 22.0, cz, 5, 1.5, 0.9, 1.5, 0.14);
-				level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, y + 24.5, cz, 5, 1.8, 1.0, 1.8, 0.05);
-				level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, x + Math.cos(ang) * 14.0, y + 1.0, z + Math.sin(ang) * 14.0, 1, 0.7, 0.3, 0.7, 0.0);
-			}
-			level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 2.0, z, 40, 2.5, 2.0, 2.5, 0.45);
-
-			level.explode(this, x, y + 0.5, z, 11.0f, Level.ExplosionInteraction.MOB);
-			for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(22.0), Entity::isAlive)) {
-				if (near == this || near instanceof ServerPlayer) continue;
-				near.igniteForSeconds(5.0f);
-				near.hurtServer(level, level.damageSources().explosion(this, this), 28.0f);
-				Vec3 push = near.position().subtract(this.position()).normalize();
-				near.push(push.x * 2.1, 1.05, push.z * 2.1);
-			}
-			this.spawnAtLocation(level, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 8 + rng.nextInt(9)));
-			this.spawnAtLocation(level, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GUNPOWDER, 6 + rng.nextInt(7)));
-			this.discard();
+	private void detonateSkyRocket(ServerLevel level, ServerPlayer pilot, Vec3 pos, LivingEntity direct) {
+		level.playSound(null, BlockPos.containing(pos), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.8f, 1.05f);
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, pos.x, pos.y, pos.z, 1, 0.25, 0.25, 0.25, 0.0);
+		level.sendParticles(ParticleTypes.FIREWORK, pos.x, pos.y, pos.z, 14, 0.5, 0.5, 0.5, 0.16);
+		level.explode(this, pos.x, pos.y, pos.z, 1.8f, Level.ExplosionInteraction.MOB);
+		DamageSource src = pilot != null ? level.damageSources().playerAttack(pilot) : level.damageSources().mobAttack(this);
+		if (direct != null && direct.isAlive()) {
+			direct.hurtServer(level, src, 28.0f);
+		}
+		for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(pos, pos).inflate(3.5),
+				e -> e != this && e != pilot && !(e instanceof Player) && e.isAlive())) {
+			near.hurtServer(level, src, 16.0f);
 		}
 	}
 

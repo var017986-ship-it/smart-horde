@@ -58,6 +58,7 @@ public class SmartHordeClient implements ClientModInitializer {
 	private static KeyMapping openEnderChestKey;
 	private static KeyMapping openWorkbenchKey;
 	private static KeyMapping mechDrillKey;
+	private static KeyMapping mechSkyBarrageKey;
 	private static int mechJumpHeldTicks = 0;
 	private static boolean mechAttackWasDown = false;
 	private static boolean qWasDown = false;
@@ -122,6 +123,11 @@ public class SmartHordeClient implements ClientModInitializer {
 				InputConstants.KEY_G,
 				category
 		));
+		mechSkyBarrageKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.mech_barrage",
+				InputConstants.KEY_M,
+				category
+		));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.player == null) {
@@ -148,16 +154,21 @@ public class SmartHordeClient implements ClientModInitializer {
 			if (ridingMech && client.options.keyUse.isDown()) {
 				ClientPlayNetworking.send(new MechDrillPayload(2)); // RMB = CHEST TURBINE CANNON (or throw grabbed mob!)
 			}
-			// LMB: Mech = NEW 500-Rocket Orbital Self-Destruct! | Full Stark Armor = 3D Nuclear Bomb!
+			// LMB: Mech = GRAB & CRUSH (restored!) | Full Stark Armor = 3D Nuclear Bomb!
 			boolean lmbDown = client.gui.screen() == null && client.options.keyAttack.isDown();
 			if (lmbDown && !mechAttackWasDown) {
 				if (ridingMech) {
-					ClientPlayNetworking.send(new MechDrillPayload(4)); // LMB = MECH SELF-DESTRUCT!
+					ClientPlayNetworking.send(new MechDrillPayload(3)); // LMB = MECH GRAB & CRUSH!
 				} else if (wearingStark) {
 					ClientPlayNetworking.send(new MechDrillPayload(6)); // LMB = STARK 3D NUCLEAR BOMB!
 				}
 			}
 			mechAttackWasDown = lmbDown;
+			while (mechSkyBarrageKey.consumeClick()) {
+				if (ridingMech) {
+					ClientPlayNetworking.send(new MechDrillPayload(4)); // M = SKY BARRAGE (takeoff + homing kill missiles, 60s cd!)
+				}
+			}
 			qWasDown = false;
 			if (mechDrillKey.isDown() && ridingMech) {
 				ClientPlayNetworking.send(new MechDrillPayload(1));

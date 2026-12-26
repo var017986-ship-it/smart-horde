@@ -40,7 +40,9 @@ public final class MinerHelmetManager {
 			UUID id = player.getUUID();
 			boolean wearing = player.isAlive()
 					&& !player.isSpectator()
-					&& player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.MINER_HELMET);
+					&& (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.MINER_HELMET)
+					|| player.getMainHandItem().is(ModItems.FLASHLIGHT)
+					|| player.getOffhandItem().is(ModItems.FLASHLIGHT));
 
 			LightEntry prev = ACTIVE_LIGHTS.get(id);
 			if (!wearing) {

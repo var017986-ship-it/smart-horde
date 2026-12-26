@@ -281,6 +281,12 @@ public final class ModItems {
 			new TurretDroneItem(baseProps("turret_drone_item").stacksTo(4).rarity(Rarity.RARE))
 	);
 
+	// Portable Handheld Flashlight (dynamic level-15 light in air & water in either hand!)
+	public static final Item FLASHLIGHT = register(
+			"flashlight",
+			new Item(baseProps("flashlight").stacksTo(1).rarity(Rarity.UNCOMMON))
+	);
+
 	// Guaranteed Silver Surfer Boss trophy: rideable flying liquid-chrome surfboard glider!
 	public static final Item SILVER_BOARD_ITEM = register(
 			"silver_board_item",
@@ -327,6 +333,7 @@ public final class ModItems {
 							output.accept(ModBlocks.LIMB_BLOCK_ITEM);
 							// Miner Gear & Ziplines
 							output.accept(MINER_HELMET);
+							output.accept(FLASHLIGHT);
 							output.accept(CHAIN_LAUNCHER);
 							output.accept(CHAIN_TROLLEY);
 							// Magma Worm Scale & Armor

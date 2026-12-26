@@ -1,6 +1,6 @@
 {
-  "version": "1.0.9",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.9/smarthorde-1.0.9.jar",
-  "sha256": "662487ecd8b76d8a872fafb090cd8a9e3d9be64d9223e2af27d80e986a7be276",
-  "changelog": "Босс Серебряный Сёрфер (260 HP, космические лучи, таран, сверхновая) + его летающий 3D-Глайдер (100% дроп)"
+  "version": "1.1.0",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.0/smarthorde-1.1.0.jar",
+  "sha256": "2869a44eb11c74f87fa1ec838c5f71b4157816c34c0aed04d55701f14a1a3868",
+  "changelog": "Фикс стен/ворот/башен деревень, стража бьёт ВСЕХ врагов (криперов/эндерменов), вечный Слот Дрона (10с респавн), новый скилл Меха M (взлёт + 16 самонаводящихся ракет, 60с) и ручной Фонарик"
 }
