@@ -329,7 +329,7 @@ public final class ShowcaseBuilder {
 						if (m != null) {
 							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
 							player.level().addFreshEntity(m);
-							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: ПКМ — пушка (или бросок схваченного моба!), ЛКМ/R — захват и сжатие, G — бур 3×3, Q — самоуничтожение (500 ракет!), Пробел — прыжок (до 50 бл.), на воде — авто-катер!"));
+							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: §cЛКМ — Самоуничтожение (500 ракет + гриб!)§e, R — захват и сжатие, ПКМ — пушка / бросок схваченного моба, G — бур 3×3, Пробел — прыжок (до 50 бл.), на воде — авто-катер!"));
 						}
 						return 1;
 					}))
@@ -339,7 +339,23 @@ public final class ShowcaseBuilder {
 						player.getInventory().add(new ItemStack(ModItems.STARK_CHESTPLATE));
 						player.getInventory().add(new ItemStack(ModItems.STARK_LEGGINGS));
 						player.getInventory().add(new ItemStack(ModItems.STARK_BOOTS));
-						player.sendSystemMessage(Component.literal("§c§l[Smart Horde] Выдана Броня Старка! §fПолный сет: 100 HP, полёт, подводный режим, R — двойной залп ракет, Q — Ядерная бомба!"));
+						player.sendSystemMessage(Component.literal("§c§l[Smart Horde] Выдана Броня Старка! §fПолный сет: 100 HP, полёт, подводный режим, R — двойной залп ракет, §cЛКМ — 3D Ядерная бомба!"));
+						return 1;
+					}))
+					.then(Commands.literal("drone").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.TURRET_DRONE_ITEM));
+						player.sendSystemMessage(Component.literal("§b[Smart Horde] Выдан Дрон-Турель с пулями! ПКМ в воздух — развернуть, ПКМ по дрону — сменить режим (Охрана / Атака всех / Стоп)."));
+						return 1;
+					}))
+					.then(Commands.literal("garrison").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						VillageFortressManager.spawn25WarriorSquad(player.level(), player, player.blockPosition());
+						return 1;
+					}))
+					.then(Commands.literal("fortify").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						VillageFortressManager.fortifyCommand(player.level(), player);
 						return 1;
 					}))
 					.then(Commands.literal("nuke").executes(ctx -> {

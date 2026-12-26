@@ -16,6 +16,7 @@ import com.smarthorde.item.PowderLauncherItem;
 import com.smarthorde.item.SculkSpearItem;
 import com.smarthorde.item.SeismicShieldItem;
 import com.smarthorde.item.ShadowBladeItem;
+import com.smarthorde.item.TurretDroneItem;
 import com.smarthorde.item.VoidHarpoonItem;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
@@ -273,6 +274,12 @@ public final class ModItems {
 			new Item(baseProps("stark_boots").humanoidArmor(ModArmorMaterials.STARK, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
 	);
 
+	// Flying Bullet Turret Drone deployable!
+	public static final Item TURRET_DRONE_ITEM = register(
+			"turret_drone_item",
+			new TurretDroneItem(baseProps("turret_drone_item").stacksTo(4).rarity(Rarity.RARE))
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -326,6 +333,7 @@ public final class ModItems {
 							output.accept(STARK_CHESTPLATE);
 							output.accept(STARK_LEGGINGS);
 							output.accept(STARK_BOOTS);
+							output.accept(TURRET_DRONE_ITEM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

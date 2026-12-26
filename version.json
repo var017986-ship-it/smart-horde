@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.7/smarthorde-1.0.7.jar",
-  "sha256": "c13b9241531d86abd0a7705cc7fd0c636612bd57221082379e5d4e2dba83e90c",
-  "changelog": "Полный редизайн: вся броня (Старка, Магмовая, Обсидиановая, Каска шахтёра), все обсидиановые инструменты + тесак, новая 3D-модель Костяно-Стального Меха и обновлённые големы"
+  "version": "1.0.8",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.0.8/smarthorde-1.0.8.jar",
+  "sha256": "53be00c016224aa104bf2782833dd05023c4651cb5cfddbb0f696311e1f7021c",
+  "changelog": "ЛКМ: новое самоуничтожение Меха и Ядерная бомба Старка, Дрон-Турель с пулями, укреплённые деревни (стены/башни/ворота) и отряд 25 воинов при ударе жителя"
 }

@@ -10,6 +10,7 @@ import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
+import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
 import com.smarthorde.entity.boss.BuilderShardEntity;
@@ -28,6 +29,7 @@ import com.smarthorde.entity.meme.DoppelgangerEntity;
 import com.smarthorde.entity.meme.GigachadZombieEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.SusCreeperEntity;
+import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.entity.projectile.BoomerangProjectileEntity;
 import com.smarthorde.entity.projectile.GrenadeProjectileEntity;
 import com.smarthorde.entity.projectile.NukeEntity;
@@ -274,6 +276,20 @@ public final class ModEntities {
 					.clientTrackingRange(12)
 	);
 
+	public static final EntityType<VillageGuardEntity> VILLAGE_GUARD = register(
+			"village_guard",
+			EntityType.Builder.of(VillageGuardEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(12)
+	);
+
+	public static final EntityType<TurretDroneEntity> TURRET_DRONE = register(
+			"turret_drone",
+			EntityType.Builder.of(TurretDroneEntity::new, MobCategory.MISC)
+					.sized(0.75f, 0.75f)
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -308,5 +324,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(LIMB_MECH, LimbMechEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MAGMA_WORM, MagmaWormEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SPARTAN_VILLAGER, SpartanVillagerEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(VILLAGE_GUARD, VillageGuardEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(TURRET_DRONE, TurretDroneEntity.createAttributes());
 	}
 }

@@ -13,6 +13,7 @@ import com.smarthorde.entity.livestock.ZombieLivestockEntity;
 import com.smarthorde.entity.meme.BuffVillagerEntity;
 import com.smarthorde.entity.meme.GigachadZombieEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
+import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
@@ -121,6 +122,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.ChainZiplineManager.clear();
 			com.smarthorde.system.NetherMafiaManager.clear();
 			com.smarthorde.system.StarkArmorManager.clear();
+			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
 
@@ -340,19 +342,11 @@ public class SmartHordeMod implements ModInitializer {
 			if (damageTaken <= 0.0f || !(entity.level() instanceof ServerLevel serverLevel)) {
 				return;
 			}
-			if ((entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM)
+			if ((entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM
+					|| entity instanceof VillageGuardEntity || entity instanceof SpartanVillagerEntity || entity instanceof BuffVillagerEntity)
 					&& damageSource.getEntity() instanceof Player attacker
 					&& !attacker.isCreative() && !attacker.isSpectator()) {
-				for (BuffVillagerEntity buff : serverLevel.getEntitiesOfClass(BuffVillagerEntity.class, entity.getBoundingBox().inflate(32.0), Entity::isAlive)) {
-					if (buff.isAppeased()) {
-						buff.provoke(serverLevel, attacker);
-					}
-				}
-				for (SpartanVillagerEntity spartan : serverLevel.getEntitiesOfClass(SpartanVillagerEntity.class, entity.getBoundingBox().inflate(32.0), Entity::isAlive)) {
-					if (spartan.isAppeased()) {
-						spartan.provoke(serverLevel, attacker);
-					}
-				}
+				com.smarthorde.system.VillageFortressManager.triggerAlarm(serverLevel, attacker, entity.blockPosition());
 			}
 			// Magma Armor (3+ pcs) ignites melee attackers for 4 seconds!
 			if (entity instanceof Player wearer && damageSource.getEntity() instanceof LivingEntity attacker && attacker != wearer) {
@@ -378,6 +372,9 @@ public class SmartHordeMod implements ModInitializer {
 				}
 				for (SpartanVillagerEntity spartan : serverLevel.getEntities(ModEntities.SPARTAN_VILLAGER, Entity::isAlive)) {
 					spartan.calmDownAfterPlayerDeath(serverLevel, deadPlayer.getUUID());
+				}
+				for (VillageGuardEntity vg : serverLevel.getEntities(ModEntities.VILLAGE_GUARD, Entity::isAlive)) {
+					vg.calmDownAfterPlayerDeath(deadPlayer.getUUID());
 				}
 			}
 			// Any Villager killed near a Buff Villager triggers 2x damage & 2x speed rage stack!

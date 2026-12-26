@@ -62,6 +62,7 @@ public final class SiegeManager {
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
 		BuffVillageBuilder.tickNaturalGeneration(level);
+		VillageFortressManager.tick(level);
 		BackroomsStalkerManager.tick(level);
 		WorldEventsDirector.tick(level);
 		if (level.getGameTime() % 60 == 0) {

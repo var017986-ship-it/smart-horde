@@ -26,7 +26,9 @@ import com.smarthorde.client.renderer.PurpurGolemRenderer;
 import com.smarthorde.client.renderer.SpartanVillagerRenderer;
 import com.smarthorde.client.renderer.SusCreeperRenderer;
 import com.smarthorde.client.renderer.TentacleWhipRenderer;
+import com.smarthorde.client.renderer.TurretDroneRenderer;
 import com.smarthorde.client.renderer.VillagerMissileRenderer;
+import com.smarthorde.client.renderer.VillageGuardRenderer;
 import com.smarthorde.client.renderer.ZombieChickenRenderer;
 import com.smarthorde.client.renderer.ZombieCowRenderer;
 import com.smarthorde.client.renderer.ZombiePigRenderer;
@@ -94,6 +96,8 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.MAGMA_WORM, MagmaWormRenderer::new);
 		EntityRendererRegistry.register(ModEntities.NUKE, NukeRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SPARTAN_VILLAGER, SpartanVillagerRenderer::new);
+		EntityRendererRegistry.register(ModEntities.VILLAGE_GUARD, VillageGuardRenderer::new);
+		EntityRendererRegistry.register(ModEntities.TURRET_DRONE, TurretDroneRenderer::new);
 
 		SmartHordeUpdater.init();
 
@@ -125,35 +129,32 @@ public class SmartHordeClient implements ClientModInitializer {
 					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));
 			while (openEnderChestKey.consumeClick()) {
 				if (ridingMech) {
-					ClientPlayNetworking.send(new MechDrillPayload(3)); // R = GIANT HAND CRUSH!
+					ClientPlayNetworking.send(new MechDrillPayload(3)); // R = GIANT HAND CRUSH (moved off LMB!)
 				} else if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_ENDER_CHEST));
 				} else if (wearingStark) {
 					ClientPlayNetworking.send(new MechDrillPayload(5)); // R = STARK TWIN HOMING MISSILES!
 				}
 			}
-			boolean qDown = client.gui.screen() == null && client.options.keyDrop.isDown();
-			if (qDown && !qWasDown) {
-				if (ridingMech) {
-					ClientPlayNetworking.send(new MechDrillPayload(4)); // Q = MECH SELF-DESTRUCT (500 ROCKETS)!
-				} else if (wearingStark) {
-					ClientPlayNetworking.send(new MechDrillPayload(6)); // Q = STARK 3D NUCLEAR BOMB!
-				}
-			}
-			qWasDown = qDown;
 			while (openWorkbenchKey.consumeClick()) {
 				if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_WORKBENCH));
 				}
 			}
 			if (ridingMech && client.options.keyUse.isDown()) {
-				ClientPlayNetworking.send(new MechDrillPayload(2)); // RMB = CHEST TURBINE CANNON!
+				ClientPlayNetworking.send(new MechDrillPayload(2)); // RMB = CHEST TURBINE CANNON (or throw grabbed mob!)
 			}
-			boolean mechAttackDown = ridingMech && client.options.keyAttack.isDown();
-			if (mechAttackDown && !mechAttackWasDown) {
-				ClientPlayNetworking.send(new MechDrillPayload(3)); // LMB press = GIANT HAND GRAB & CRUSH!
+			// LMB: Mech = NEW 500-Rocket Orbital Self-Destruct! | Full Stark Armor = 3D Nuclear Bomb!
+			boolean lmbDown = client.gui.screen() == null && client.options.keyAttack.isDown();
+			if (lmbDown && !mechAttackWasDown) {
+				if (ridingMech) {
+					ClientPlayNetworking.send(new MechDrillPayload(4)); // LMB = MECH SELF-DESTRUCT!
+				} else if (wearingStark) {
+					ClientPlayNetworking.send(new MechDrillPayload(6)); // LMB = STARK 3D NUCLEAR BOMB!
+				}
 			}
-			mechAttackWasDown = mechAttackDown;
+			mechAttackWasDown = lmbDown;
+			qWasDown = false;
 			if (mechDrillKey.isDown() && ridingMech) {
 				ClientPlayNetworking.send(new MechDrillPayload(1));
 			}
