@@ -14,6 +14,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -34,7 +35,7 @@ public class VillagerMissileEntity extends Entity {
 
 	private UUID ownerId;
 	private UUID targetId;
-	private int maxLife = 130;
+	private int maxLife = 185;
 	private boolean exploded = false;
 
 	public VillagerMissileEntity(EntityType<? extends VillagerMissileEntity> type, Level level) {
@@ -50,9 +51,10 @@ public class VillagerMissileEntity extends Entity {
 	public void configure(LivingEntity owner, LivingEntity target, Vec3 initialVel, boolean playCenaHorn) {
 		this.ownerId = owner.getUUID();
 		this.targetId = target.getUUID();
-		this.setDeltaMovement(initialVel);
+		Vec3 slowed = initialVel.scale(0.7);
+		this.setDeltaMovement(slowed);
 		this.entityData.set(DATA_PLAY_HORN, playCenaHorn);
-		updateRotationFromVelocity(initialVel);
+		updateRotationFromVelocity(slowed);
 	}
 
 	private void updateRotationFromVelocity(Vec3 vel) {
@@ -91,7 +93,7 @@ public class VillagerMissileEntity extends Entity {
 					detonate(level);
 					return;
 				}
-				double speed = 0.62;
+				double speed = 0.62 * 0.7; // 0.7x speed so players can shoot missiles down!
 				Vec3 desired = toTarget.normalize().scale(speed);
 				vel = vel.scale(0.76).add(desired.scale(0.24));
 				if (vel.lengthSqr() > 1.0E-5) {
@@ -99,6 +101,19 @@ public class VillagerMissileEntity extends Entity {
 				}
 				this.setDeltaMovement(vel);
 				updateRotationFromVelocity(vel);
+			}
+
+			// Allow shooting missiles down mid-air with ANY projectile (arrows, shotgun, trident, boomerang, grenade, snowballs)!
+			AABB interceptBox = this.getBoundingBox().inflate(0.75);
+			for (Projectile proj : level.getEntitiesOfClass(Projectile.class, interceptBox, Entity::isAlive)) {
+				if (this.ownerId != null && proj.getOwner() != null && this.ownerId.equals(proj.getOwner().getUUID())) {
+					continue;
+				}
+				if (!(proj instanceof BoomerangProjectileEntity)) {
+					proj.discard();
+				}
+				intercept(level);
+				return;
 			}
 
 			// Check direct entity hit (ignore owner, other missiles, and buff villagers)
@@ -160,9 +175,44 @@ public class VillagerMissileEntity extends Entity {
 		this.discard();
 	}
 
+	private void intercept(ServerLevel level) {
+		if (this.exploded) {
+			return;
+		}
+		this.exploded = true;
+		level.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.HOSTILE, 2.0f, 1.35f);
+		level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 1.8f, 1.2f);
+		level.playSound(null, this.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.HOSTILE, 1.6f, 1.4f);
+		level.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY(), this.getZ(), 1, 0.25, 0.25, 0.25, 0.0);
+		level.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY(), this.getZ(), 16, 0.5, 0.5, 0.5, 0.18);
+		level.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 14, 0.45, 0.45, 0.45, 0.08);
+		this.discard();
+	}
+
+	@Override
+	public boolean isPickable() {
+		return !this.exploded && this.isAlive();
+	}
+
+	@Override
+	public float getPickRadius() {
+		return 0.65f;
+	}
+
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-		return false;
+		if (this.exploded || amount <= 0.0f) {
+			return false;
+		}
+		Entity attacker = source.getEntity();
+		if (attacker instanceof VillagerMissileEntity) {
+			return false;
+		}
+		if (this.ownerId != null && attacker != null && this.ownerId.equals(attacker.getUUID())) {
+			return false;
+		}
+		intercept(level);
+		return true;
 	}
 
 	@Override

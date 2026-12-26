@@ -8,8 +8,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -31,6 +33,7 @@ public abstract class SkeletonLoadoutMixin extends Monster {
 			this.goalSelector.addGoal(1, new PreciseRangedAttackGoal(self, 1.0, 26, 18.0f));
 		}
 		this.goalSelector.addGoal(5, new InvestigateNoiseGoal(self, 1.05));
+		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(self, Villager.class, true));
 	}
 
 	@Inject(method = "populateDefaultEquipmentSlots", at = @At("TAIL"))
