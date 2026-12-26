@@ -26,9 +26,11 @@ import com.smarthorde.entity.meme.BonkDogeEntity;
 import com.smarthorde.entity.meme.BuffVillagerEntity;
 import com.smarthorde.entity.meme.DoppelgangerEntity;
 import com.smarthorde.entity.meme.GigachadZombieEntity;
+import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.SusCreeperEntity;
 import com.smarthorde.entity.projectile.BoomerangProjectileEntity;
 import com.smarthorde.entity.projectile.GrenadeProjectileEntity;
+import com.smarthorde.entity.projectile.NukeEntity;
 import com.smarthorde.entity.projectile.TentacleWhipEntity;
 import com.smarthorde.entity.projectile.VillagerMissileEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -258,6 +260,20 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	public static final EntityType<NukeEntity> NUKE = register(
+			"nuke",
+			EntityType.Builder.of(NukeEntity::new, MobCategory.MISC)
+					.sized(1.1f, 1.1f)
+					.clientTrackingRange(16)
+	);
+
+	public static final EntityType<SpartanVillagerEntity> SPARTAN_VILLAGER = register(
+			"spartan_villager",
+			EntityType.Builder.of(SpartanVillagerEntity::new, MobCategory.MONSTER)
+					.sized(0.68f, 2.05f)
+					.clientTrackingRange(12)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -291,5 +307,6 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(OBSIDIAN_GOLEM, ObsidianGolemEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(LIMB_MECH, LimbMechEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MAGMA_WORM, MagmaWormEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SPARTAN_VILLAGER, SpartanVillagerEntity.createAttributes());
 	}
 }

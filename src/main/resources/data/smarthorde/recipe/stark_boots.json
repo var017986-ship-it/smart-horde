@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": "minecraft:gold_block",
+    "M": "smarthorde:magma_scale",
+    "B": "minecraft:blaze_rod"
+  },
+  "pattern": [
+    "G G",
+    "M M",
+    "B B"
+  ],
+  "result": {"id": "smarthorde:stark_boots"}
+}

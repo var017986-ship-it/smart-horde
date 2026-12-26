@@ -20,8 +20,10 @@ import com.smarthorde.client.renderer.LimbMechRenderer;
 import com.smarthorde.client.renderer.MagmaWormRenderer;
 import com.smarthorde.client.renderer.MinerZombieRenderer;
 import com.smarthorde.client.renderer.MiniSkeletonRenderer;
+import com.smarthorde.client.renderer.NukeRenderer;
 import com.smarthorde.client.renderer.ObsidianGolemRenderer;
 import com.smarthorde.client.renderer.PurpurGolemRenderer;
+import com.smarthorde.client.renderer.SpartanVillagerRenderer;
 import com.smarthorde.client.renderer.SusCreeperRenderer;
 import com.smarthorde.client.renderer.TentacleWhipRenderer;
 import com.smarthorde.client.renderer.VillagerMissileRenderer;
@@ -39,6 +41,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import com.smarthorde.registry.ModEntities;
 import com.smarthorde.registry.ModItems;
+import com.smarthorde.system.StarkArmorManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -53,6 +56,7 @@ public class SmartHordeClient implements ClientModInitializer {
 	private static KeyMapping mechDrillKey;
 	private static int mechJumpHeldTicks = 0;
 	private static boolean mechAttackWasDown = false;
+	private static boolean qWasDown = false;
 
 	@Override
 	public void onInitializeClient() {
@@ -88,6 +92,8 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.OBSIDIAN_GOLEM, ObsidianGolemRenderer::new);
 		EntityRendererRegistry.register(ModEntities.LIMB_MECH, LimbMechRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MAGMA_WORM, MagmaWormRenderer::new);
+		EntityRendererRegistry.register(ModEntities.NUKE, NukeRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SPARTAN_VILLAGER, SpartanVillagerRenderer::new);
 
 		SmartHordeUpdater.init();
 
@@ -114,6 +120,7 @@ public class SmartHordeClient implements ClientModInitializer {
 				return;
 			}
 			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
+			boolean wearingStark = StarkArmorManager.isWearingFullStark(client.player);
 			boolean holdingStaff = !ridingMech && (client.player.getMainHandItem().is(ModItems.BUILDER_STAFF)
 					|| client.player.getOffhandItem().is(ModItems.BUILDER_STAFF));
 			while (openEnderChestKey.consumeClick()) {
@@ -121,8 +128,19 @@ public class SmartHordeClient implements ClientModInitializer {
 					ClientPlayNetworking.send(new MechDrillPayload(3)); // R = GIANT HAND CRUSH!
 				} else if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_ENDER_CHEST));
+				} else if (wearingStark) {
+					ClientPlayNetworking.send(new MechDrillPayload(5)); // R = STARK TWIN HOMING MISSILES!
 				}
 			}
+			boolean qDown = client.gui.screen() == null && client.options.keyDrop.isDown();
+			if (qDown && !qWasDown) {
+				if (ridingMech) {
+					ClientPlayNetworking.send(new MechDrillPayload(4)); // Q = MECH SELF-DESTRUCT (500 ROCKETS)!
+				} else if (wearingStark) {
+					ClientPlayNetworking.send(new MechDrillPayload(6)); // Q = STARK 3D NUCLEAR BOMB!
+				}
+			}
+			qWasDown = qDown;
 			while (openWorkbenchKey.consumeClick()) {
 				if (holdingStaff) {
 					ClientPlayNetworking.send(new StaffActionPayload(StaffActionPayload.ACTION_WORKBENCH));

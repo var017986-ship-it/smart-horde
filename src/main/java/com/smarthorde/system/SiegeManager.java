@@ -57,6 +57,8 @@ public final class SiegeManager {
 		MinerHelmetManager.tick(level);
 		ChainZiplineManager.tick(level);
 		NetherMafiaManager.tick(level);
+		StarkArmorManager.tick(level);
+		com.smarthorde.entity.LimbMechEntity.tickThrownVictims(level);
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
 		BuffVillageBuilder.tickNaturalGeneration(level);

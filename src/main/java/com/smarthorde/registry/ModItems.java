@@ -252,6 +252,27 @@ public final class ModItems {
 			new Item(baseProps("magma_boots").humanoidArmor(ModArmorMaterials.MAGMA, ArmorType.BOOTS).rarity(Rarity.RARE).fireResistant())
 	);
 
+	// Stark Mark-85 Exo-Armor (full set: 100 HP, flight, underwater life support, R=missiles, Q=Nuclear Bomb!)
+	public static final Item STARK_HELMET = register(
+			"stark_helmet",
+			new Item(baseProps("stark_helmet").humanoidArmor(ModArmorMaterials.STARK, ArmorType.HELMET).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	public static final Item STARK_CHESTPLATE = register(
+			"stark_chestplate",
+			new Item(baseProps("stark_chestplate").humanoidArmor(ModArmorMaterials.STARK, ArmorType.CHESTPLATE).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	public static final Item STARK_LEGGINGS = register(
+			"stark_leggings",
+			new Item(baseProps("stark_leggings").humanoidArmor(ModArmorMaterials.STARK, ArmorType.LEGGINGS).rarity(Rarity.EPIC).fireResistant())
+	);
+
+	public static final Item STARK_BOOTS = register(
+			"stark_boots",
+			new Item(baseProps("stark_boots").humanoidArmor(ModArmorMaterials.STARK, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -300,6 +321,11 @@ public final class ModItems {
 							output.accept(MAGMA_CHESTPLATE);
 							output.accept(MAGMA_LEGGINGS);
 							output.accept(MAGMA_BOOTS);
+							// Stark Mark-85 Exo-Armor
+							output.accept(STARK_HELMET);
+							output.accept(STARK_CHESTPLATE);
+							output.accept(STARK_LEGGINGS);
+							output.accept(STARK_BOOTS);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

@@ -84,9 +84,10 @@ public class VillagerMissileEntity extends Entity {
 				return;
 			}
 
-			// True homing guidance steering smoothly toward target!
+			// True homing guidance steering smoothly toward target (never home onto owner)!
 			Entity targetEnt = this.targetId != null ? level.getEntity(this.targetId) : null;
-			if (targetEnt instanceof LivingEntity target && target.isAlive()) {
+			if (targetEnt instanceof LivingEntity target && target.isAlive()
+					&& (this.ownerId == null || !target.getUUID().equals(this.ownerId))) {
 				Vec3 toTarget = target.getEyePosition().subtract(this.position());
 				double dist = toTarget.length();
 				if (dist < 2.2) {

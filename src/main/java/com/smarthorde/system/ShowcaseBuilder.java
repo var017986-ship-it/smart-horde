@@ -329,7 +329,43 @@ public final class ShowcaseBuilder {
 						if (m != null) {
 							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
 							player.level().addFreshEntity(m);
-							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: ПКМ — пушка, ЛКМ/R — захват и сжатие, G — бур 3×3, Пробел — прыжок (зажать до 50 бл.), на воде — авто-катер!"));
+							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: ПКМ — пушка (или бросок схваченного моба!), ЛКМ/R — захват и сжатие, G — бур 3×3, Q — самоуничтожение (500 ракет!), Пробел — прыжок (до 50 бл.), на воде — авто-катер!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("stark").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.STARK_HELMET));
+						player.getInventory().add(new ItemStack(ModItems.STARK_CHESTPLATE));
+						player.getInventory().add(new ItemStack(ModItems.STARK_LEGGINGS));
+						player.getInventory().add(new ItemStack(ModItems.STARK_BOOTS));
+						player.sendSystemMessage(Component.literal("§c§l[Smart Horde] Выдана Броня Старка! §fПолный сет: 100 HP, полёт, подводный режим, R — двойной залп ракет, Q — Ядерная бомба!"));
+						return 1;
+					}))
+					.then(Commands.literal("nuke").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						ServerLevel sl = player.level();
+						com.smarthorde.entity.projectile.NukeEntity nuke = ModEntities.NUKE.create(sl, EntitySpawnReason.COMMAND);
+						if (nuke != null) {
+							Vec3 look = player.getLookAngle().normalize();
+							Vec3 spawn = player.getEyePosition().add(look.scale(1.8)).add(0.0, -0.4, 0.0);
+							nuke.setPos(spawn.x, spawn.y, spawn.z);
+							nuke.configure(player, look.scale(1.05).add(0.0, 0.22, 0.0));
+							sl.addFreshEntity(nuke);
+						}
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Ядерная бомба запущена!"));
+						return 1;
+					}))
+					.then(Commands.literal("spartan").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						com.smarthorde.entity.meme.SpartanVillagerEntity sp = ModEntities.SPARTAN_VILLAGER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sp != null) {
+							sp.setPos(player.getX() + player.getLookAngle().x * 7.0, player.getY(), player.getZ() + player.getLookAngle().z * 7.0);
+							sp.finalizeSpawn(player.level(), player.level().getCurrentDifficultyAt(sp.blockPosition()), EntitySpawnReason.COMMAND, null);
+							sp.setAppeased(false);
+							sp.setTarget(player);
+							player.level().addFreshEntity(sp);
+							player.sendSystemMessage(Component.literal("§6[Smart Horde] Житель-Спартанец (100 HP, щит + копьё + булава) заспавнен!"));
 						}
 						return 1;
 					}))

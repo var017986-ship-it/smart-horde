@@ -12,6 +12,7 @@ import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.livestock.ZombieLivestockEntity;
 import com.smarthorde.entity.meme.BuffVillagerEntity;
 import com.smarthorde.entity.meme.GigachadZombieEntity;
+import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
@@ -119,6 +120,8 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.MinerHelmetManager.clear();
 			com.smarthorde.system.ChainZiplineManager.clear();
 			com.smarthorde.system.NetherMafiaManager.clear();
+			com.smarthorde.system.StarkArmorManager.clear();
+			LimbMechEntity.clearThrownVictims();
 		});
 
 		LOGGER.info("Smart Horde initialized for Minecraft 26.3!");
@@ -131,13 +134,23 @@ public class SmartHordeMod implements ModInitializer {
 		ServerPlayNetworking.registerGlobalReceiver(MechDrillPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
-				if (player.getVehicle() instanceof LimbMechEntity mech && player.level() instanceof ServerLevel sl) {
-					if (payload.dummy() == 1) {
+				if (!(player.level() instanceof ServerLevel sl)) {
+					return;
+				}
+				int code = payload.dummy();
+				if (code == 5) {
+					com.smarthorde.system.StarkArmorManager.fireMissiles(sl, player);
+				} else if (code == 6) {
+					com.smarthorde.system.StarkArmorManager.launchNuke(sl, player);
+				} else if (player.getVehicle() instanceof LimbMechEntity mech) {
+					if (code == 1) {
 						mech.triggerDrill(sl);
-					} else if (payload.dummy() == 2) {
+					} else if (code == 2) {
 						mech.triggerCannon(sl, player);
-					} else if (payload.dummy() == 3) {
+					} else if (code == 3) {
 						mech.triggerCrush(sl, player);
+					} else if (code == 4) {
+						mech.triggerSelfDestruct(sl, player);
 					}
 				}
 			});
@@ -251,6 +264,36 @@ public class SmartHordeMod implements ModInitializer {
 					return false;
 				}
 			}
+			// 10% Spartan Villager awakening on ANY regular Villager death (100 HP PvP master with shield, spear & mace)!
+			if (entity.level() instanceof ServerLevel serverLevel
+					&& entity.getType() == EntityTypes.VILLAGER
+					&& !entity.entityTags().contains("smarthorde_buffed")
+					&& !entity.entityTags().contains("smarthorde_villager_minion")
+					&& serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.spartanVillagerChance) {
+				entity.addTag("smarthorde_buffed");
+				SpartanVillagerEntity spartan = ModEntities.SPARTAN_VILLAGER.create(serverLevel, EntitySpawnReason.CONVERSION);
+				if (spartan != null) {
+					spartan.setPos(entity.getX(), entity.getY(), entity.getZ());
+					spartan.setYRot(entity.getYRot());
+					spartan.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(entity.blockPosition()), EntitySpawnReason.CONVERSION, null);
+					LivingEntity killer = damageSource.getEntity() instanceof LivingEntity le ? le : null;
+					if (killer instanceof Player && !(killer.isSpectator())) {
+						spartan.setAppeased(false);
+						spartan.setTarget(killer);
+					} else {
+						spartan.setAppeased(true);
+						if (killer instanceof Enemy && killer.isAlive()) {
+							spartan.setTarget(killer);
+						}
+					}
+					serverLevel.addFreshEntity(spartan);
+					serverLevel.playSound(null, entity.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.HOSTILE, 1.8f, 0.85f);
+					serverLevel.playSound(null, entity.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.HOSTILE, 1.8f, 1.0f);
+					serverLevel.sendParticles(ParticleTypes.CRIT, entity.getX(), entity.getY() + 1.2, entity.getZ(), 24, 0.6, 0.9, 0.6, 0.18);
+					entity.discard();
+					return false;
+				}
+			}
 			// 50% Revenge of the Buff Villager when a player kills a regular Villager,
 			// 70% Guardian Awakening when a hostile mob (skeleton, zombie, creeper, raider, etc.) kills one!
 			if (entity.level() instanceof ServerLevel serverLevel
@@ -305,6 +348,11 @@ public class SmartHordeMod implements ModInitializer {
 						buff.provoke(serverLevel, attacker);
 					}
 				}
+				for (SpartanVillagerEntity spartan : serverLevel.getEntitiesOfClass(SpartanVillagerEntity.class, entity.getBoundingBox().inflate(32.0), Entity::isAlive)) {
+					if (spartan.isAppeased()) {
+						spartan.provoke(serverLevel, attacker);
+					}
+				}
 			}
 			// Magma Armor (3+ pcs) ignites melee attackers for 4 seconds!
 			if (entity instanceof Player wearer && damageSource.getEntity() instanceof LivingEntity attacker && attacker != wearer) {
@@ -323,10 +371,13 @@ public class SmartHordeMod implements ModInitializer {
 			if (!(entity.level() instanceof ServerLevel serverLevel)) {
 				return;
 			}
-			// After a hunted player dies, the Buff Villager stops hunting them until they provoke someone again!
+			// After a hunted player dies, the Buff Villager & Spartan Villager stop hunting them until provoked again!
 			if (entity instanceof ServerPlayer deadPlayer) {
 				for (BuffVillagerEntity buff : serverLevel.getEntities(ModEntities.BUFF_VILLAGER, Entity::isAlive)) {
 					buff.calmDownAfterPlayerDeath(serverLevel, deadPlayer.getUUID());
+				}
+				for (SpartanVillagerEntity spartan : serverLevel.getEntities(ModEntities.SPARTAN_VILLAGER, Entity::isAlive)) {
+					spartan.calmDownAfterPlayerDeath(serverLevel, deadPlayer.getUUID());
 				}
 			}
 			// Any Villager killed near a Buff Villager triggers 2x damage & 2x speed rage stack!

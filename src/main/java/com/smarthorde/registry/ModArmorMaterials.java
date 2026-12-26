@@ -18,6 +18,26 @@ public final class ModArmorMaterials {
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("miner"));
 	public static final ResourceKey<EquipmentAsset> MAGMA_ASSET =
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("magma"));
+	public static final ResourceKey<EquipmentAsset> STARK_ASSET =
+			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("stark"));
+
+	// Stark Mark-85 Exo-Armor: 28 total armor, toughness 4.0, no slowness, full set grants 100 HP + flight + missiles + Nuke!
+	public static final ArmorMaterial STARK = new ArmorMaterial(
+			45,
+			Map.of(
+					ArmorType.HELMET, 4,
+					ArmorType.CHESTPLATE, 10,
+					ArmorType.LEGGINGS, 8,
+					ArmorType.BOOTS, 6,
+					ArmorType.BODY, 13
+			),
+			18,
+			SoundEvents.ARMOR_EQUIP_NETHERITE,
+			4.0f,
+			0.20f,
+			ItemTags.REPAIRS_NETHERITE_ARMOR,
+			STARK_ASSET
+	);
 
 	// Magma Worm Scale Armor: stronger than Diamond, no slowness, full fire resistance at 3+ pcs!
 	public static final ArmorMaterial MAGMA = new ArmorMaterial(

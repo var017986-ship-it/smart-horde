@@ -89,6 +89,8 @@ public final class ModConfig {
 	// Buff Bodybuilder Villager (50% when player kills a Villager, 70% when a hostile mob kills one)
 	public double villagerBuffChance = 0.50;
 	public double villagerBuffByMobChance = 0.70;
+	// Spartan Villager (10% chance to spawn on any Villager death, 100 HP PvP master with shield, spear & mace)
+	public double spartanVillagerChance = 0.10;
 
 	// Backrooms Stalker (deep caves Y < 0) & subtle wooden-wall "hello" haunting
 	public boolean enableBackroomsStalker = true;

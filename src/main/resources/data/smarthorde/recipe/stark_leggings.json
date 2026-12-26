@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": "minecraft:gold_block",
+    "M": "smarthorde:magma_scale",
+    "I": "minecraft:iron_block",
+    "R": "minecraft:redstone_block"
+  },
+  "pattern": [
+    "GMG",
+    "I I",
+    "R R"
+  ],
+  "result": {"id": "smarthorde:stark_leggings"}
+}
