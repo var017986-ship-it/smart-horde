@@ -25,6 +25,8 @@ public class LimbMechModel extends EntityModel<LimbMechModel.State> {
 	public static class State extends LivingEntityRenderState {
 		public boolean boatMode;
 		public boolean crushing;
+		public boolean swordActive;
+		public int swingTicks;
 		public boolean firstPersonPilot;
 		public float age;
 	}
@@ -251,6 +253,22 @@ public class LimbMechModel extends EntityModel<LimbMechModel.State> {
 				this.rightClawInner.zRot = jaw;
 				this.leftClawOuter.zRot = jaw;
 				this.leftClawInner.zRot = -jaw;
+			} else if (state.swordActive) {
+				// Heroic colossal energy greatsword stance + dramatic sweeping cleave!
+				float swingPhase = state.swingTicks > 0 ? (1.0f - state.swingTicks / 12.0f) : 0.0f;
+				if (state.swingTicks > 0) {
+					float sweep = Mth.sin(swingPhase * (float) Math.PI);
+					this.rightArm.xRot = -1.55f + sweep * 0.45f;
+					this.rightArm.yRot = -1.25f + swingPhase * 2.5f;
+					this.rightArm.zRot = 0.25f;
+				} else {
+					this.rightArm.xRot = -1.18f + Mth.sin(state.age * 0.09f) * 0.06f;
+					this.rightArm.yRot = -0.22f;
+					this.rightArm.zRot = 0.14f;
+				}
+				this.leftArm.xRot = -swing * 0.45f;
+				this.leftArm.yRot = 0.0f;
+				this.leftArm.zRot = -0.15f;
 			} else {
 				this.rightArm.xRot = -swing * 0.58f;
 				this.leftArm.xRot = swing * 0.58f;

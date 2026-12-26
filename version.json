@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.0/smarthorde-1.1.0.jar",
-  "sha256": "2869a44eb11c74f87fa1ec838c5f71b4157816c34c0aed04d55701f14a1a3868",
-  "changelog": "Фикс стен/ворот/башен деревень, стража бьёт ВСЕХ врагов (криперов/эндерменов), вечный Слот Дрона (10с респавн), новый скилл Меха M (взлёт + 16 самонаводящихся ракет, 60с) и ручной Фонарик"
+  "version": "1.1.1",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v1.1.1/smarthorde-1.1.1.jar",
+  "sha256": "27d0c42053152ad7ccb09dad17b0aa70cf1ec254f6aba3abd90fe45a999ed144",
+  "changelog": "Слот Дрона прямо в инвентаре (над щитом), Гигантский 3D энерго-меч Меха на M (10.5 бл., 34 урона), фикс подводных деревень и ложных тревог на 25 воинов"
 }

@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -103,7 +104,7 @@ public final class VillageFortressManager {
 		for (ServerPlayer player : level.players()) {
 			AABB box = player.getBoundingBox().inflate(42.0);
 			List<Villager> villagers = level.getEntitiesOfClass(Villager.class, box, Entity::isAlive);
-			if (villagers.size() < 3) {
+			if (villagers.size() < 4) {
 				continue;
 			}
 			double cx = 0, cz = 0;
@@ -113,15 +114,39 @@ public final class VillageFortressManager {
 			}
 			int x = (int) Math.round(cx / villagers.size());
 			int z = (int) Math.round(cz / villagers.size());
-			if (isAlreadyFortified(list, x, z, 88)) {
+			if (isAlreadyFortified(list, x, z, 160)) {
+				continue;
+			}
+			// Never build fortresses underwater in oceans, rivers, or lakes!
+			if (isMostlyWater(level, x, z, 20)) {
 				continue;
 			}
 			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			// Double check center itself is dry solid land
+			if (!isRealGround(level.getBlockState(new BlockPos(x, y - 1, z)))) {
+				continue;
+			}
 			fortifyAt(level, new BlockPos(x, y, z), 24, true);
 			list.add(new int[]{x, y, z});
 			save(level, list);
 			break; // max 1 village fortified per tick to keep TPS buttery smooth!
 		}
+	}
+
+	private static boolean isMostlyWater(ServerLevel level, int cx, int cz, int r) {
+		int wet = 0;
+		int samples = 0;
+		for (int dx = -r; dx <= r; dx += 10) {
+			for (int dz = -r; dz <= r; dz += 10) {
+				samples++;
+				int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx + dx, cz + dz);
+				BlockPos p = new BlockPos(cx + dx, sy - 1, cz + dz);
+				if (level.getFluidState(p).is(FluidTags.WATER) || level.getFluidState(p.above()).is(FluidTags.WATER)) {
+					wet++;
+				}
+			}
+		}
+		return wet * 4 > samples; // >25% water -> skip!
 	}
 
 	private static boolean isAlreadyFortified(List<int[]> list, int x, int z, int minDist) {
@@ -335,13 +360,18 @@ public final class VillageFortressManager {
 			vg.provoke(offender);
 		}
 
-		// 2. Spawn full 25-warrior reinforcement squad (90s cooldown per 64x64 cell)
-		String key = (site.getX() >> 6) + "," + (site.getZ() >> 6);
+		// 2. Only spawn the 25-warrior reinforcement squad inside a real village (never in ocean/wilderness!)
+		boolean nearVillage = isAlreadyFortified(getFortified(level), site.getX(), site.getZ(), 52)
+				|| level.getEntitiesOfClass(Villager.class, new AABB(site).inflate(40.0), Entity::isAlive).size() >= 2;
+		if (!nearVillage) {
+			return;
+		}
+		String key = (site.getX() >> 7) + "," + (site.getZ() >> 7);
 		long now = level.getGameTime();
 		if (now < ALARM_COOLDOWNS.getOrDefault(key, 0L)) {
 			return;
 		}
-		ALARM_COOLDOWNS.put(key, now + 1800L);
+		ALARM_COOLDOWNS.put(key, now + 2400L); // 120s cooldown per village
 		spawn25WarriorSquad(level, offender, site);
 	}
 

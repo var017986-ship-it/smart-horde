@@ -329,7 +329,7 @@ public final class ShowcaseBuilder {
 						if (m != null) {
 							m.setPos(player.getX() + player.getLookAngle().x * 6.0, player.getY(), player.getZ() + player.getLookAngle().z * 6.0);
 							player.level().addFreshEntity(m);
-							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: §bM — Небесный залп ракет (взлёт + подсветка + самонаводка, 60с)§e, ЛКМ/R — захват и сжатие, ПКМ — пушка / бросок схваченного моба, G — бур 3×3, Пробел — прыжок (до 50 бл.), на воде — авто-катер!"));
+							player.sendSystemMessage(Component.literal("§e[Smart Horde] Робот готов! ПКМ — сесть; внутри: §bM — Гигантский энергетический меч (20с, радиус 10.5 бл., 34 урона на ЛКМ!)§e, ЛКМ/R — захват и сжатие, ПКМ — пушка / бросок моба, G — бур 3×3, Пробел — прыжок (до 50 бл.), на воде — авто-катер!"));
 						}
 						return 1;
 					}))

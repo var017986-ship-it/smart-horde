@@ -32,6 +32,8 @@ public class LimbMechRenderer extends MobRenderer<LimbMechEntity, LimbMechModel.
 		super.extractRenderState(entity, state, partialTick);
 		state.boatMode = entity.isBoatMode();
 		state.crushing = entity.isCrushing();
+		state.swordActive = entity.isSwordActive();
+		state.swingTicks = entity.getSwingTicks();
 		state.age = entity.tickCount + partialTick;
 		Minecraft mc = Minecraft.getInstance();
 		state.firstPersonPilot = mc.player != null
@@ -52,13 +54,36 @@ public class LimbMechRenderer extends MobRenderer<LimbMechEntity, LimbMechModel.
 	@Override
 	public void submit(LimbMechModel.State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 		super.submit(state, poseStack, collector, camera);
-		if (state.firstPersonPilot) {
+		if (state.firstPersonPilot && !state.swordActive) {
 			return;
 		}
 		poseStack.pushPose();
 		poseStack.mulPose(new Matrix4f().rotateY((float) Math.toRadians(180.0f - state.bodyRot)));
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
 			Matrix4f mat = pose.pose();
+			if (state.swordActive) {
+				// Colossal glowing ~6-block 3D Energy Greatsword held in the Mech's right hand!
+				float swingPhase = state.swingTicks > 0 ? (1.0f - state.swingTicks / 12.0f) : 0.0f;
+				float yawOffset = state.swingTicks > 0 ? (-1.25f + swingPhase * 2.5f) : -0.18f;
+				float pitchOffset = state.swingTicks > 0 ? (-0.25f + Mth.sin(swingPhase * (float) Math.PI) * 0.2f) : -0.42f;
+				Matrix4f sm = new Matrix4f(mat)
+						.translate(-1.65f, 2.35f, -0.8f)
+						.rotateY(yawOffset)
+						.rotateX(pitchOffset);
+				// Dark-steel hilt & wide glowing crossguard
+				emitBladeBox(vc, sm, -0.14f, -0.14f, -0.7f, 0.14f, 0.14f, 0.55f, 0.25f, 0.30f, 0.38f, 0.95f);
+				emitBladeBox(vc, sm, -0.78f, -0.16f, -0.95f, 0.78f, 0.16f, -0.65f, 0.22f, 0.88f, 1.0f, 0.95f);
+				// Outer pulsing electric cyan aura blade (6.2 blocks long!)
+				float pulse = 0.62f + Mth.sin(state.age * 0.45f) * 0.16f;
+				emitBladeBox(vc, sm, -0.42f, -0.09f, -6.95f, 0.42f, 0.09f, -0.95f, 0.12f, 0.82f, 1.0f, pulse);
+				// Inner blinding white-cyan razor energy core!
+				emitBladeBox(vc, sm, -0.18f, -0.12f, -6.65f, 0.18f, 0.12f, -0.95f, 0.88f, 0.98f, 1.0f, 0.95f);
+				// Pointed glowing tip!
+				emitBladeBox(vc, sm, -0.22f, -0.07f, -7.55f, 0.22f, 0.07f, -6.95f, 0.65f, 0.96f, 1.0f, 0.92f);
+			}
+			if (state.firstPersonPilot) {
+				return;
+			}
 			if (state.boatMode) {
 				// Twin blazing cyan-orange rear hydrojet thruster cones!
 				float len = 1.85f + Mth.sin(state.age * 1.9f) * 0.4f;
@@ -75,6 +100,27 @@ public class LimbMechRenderer extends MobRenderer<LimbMechEntity, LimbMechModel.
 			}
 		});
 		poseStack.popPose();
+	}
+
+	private static void emitBladeBox(VertexConsumer vc, Matrix4f mat, float x0, float y0, float z0, float x1, float y1, float z1, float r, float g, float b, float a) {
+		// Top, Bottom, Left, Right, Front, Back
+		vc.addVertex(mat, x0, y1, z0).setColor(r, g, b, a); vc.addVertex(mat, x1, y1, z0).setColor(r, g, b, a);
+		vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, a); vc.addVertex(mat, x0, y1, z1).setColor(r, g, b, a);
+
+		vc.addVertex(mat, x0, y0, z1).setColor(r, g, b, a); vc.addVertex(mat, x1, y0, z1).setColor(r, g, b, a);
+		vc.addVertex(mat, x1, y0, z0).setColor(r, g, b, a); vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, a);
+
+		vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, a); vc.addVertex(mat, x0, y1, z0).setColor(r, g, b, a);
+		vc.addVertex(mat, x0, y1, z1).setColor(r, g, b, a); vc.addVertex(mat, x0, y0, z1).setColor(r, g, b, a);
+
+		vc.addVertex(mat, x1, y0, z1).setColor(r, g, b, a); vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, a);
+		vc.addVertex(mat, x1, y1, z0).setColor(r, g, b, a); vc.addVertex(mat, x1, y0, z0).setColor(r, g, b, a);
+
+		vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, a); vc.addVertex(mat, x1, y0, z0).setColor(r, g, b, a);
+		vc.addVertex(mat, x1, y1, z0).setColor(r, g, b, a); vc.addVertex(mat, x0, y1, z0).setColor(r, g, b, a);
+
+		vc.addVertex(mat, x1, y0, z1).setColor(r, g, b, a); vc.addVertex(mat, x0, y0, z1).setColor(r, g, b, a);
+		vc.addVertex(mat, x0, y1, z1).setColor(r, g, b, a); vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, a);
 	}
 
 	private static void emitGlowDisc(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz, float r, float cr, float cg, float cb, float ca) {

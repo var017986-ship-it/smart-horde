@@ -47,6 +47,10 @@ public class LimbMechEntity extends PathfinderMob {
 			SynchedEntityData.defineId(LimbMechEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> DATA_CRUSHING =
 			SynchedEntityData.defineId(LimbMechEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_SWORD_ACTIVE =
+			SynchedEntityData.defineId(LimbMechEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Integer> DATA_SWING_TICKS =
+			SynchedEntityData.defineId(LimbMechEntity.class, EntityDataSerializers.INT);
 
 	private int drillCd = 0;
 	private boolean wasAirborneMega = false;
@@ -55,21 +59,9 @@ public class LimbMechEntity extends PathfinderMob {
 	private int crushCd = 0;
 	private UUID crushedTargetId = null;
 	private int crushTicks = 0;
-	private int skyBarrageTicks = 0;
-	private int skyBarrageCd = 0;
-	private double skyHoverY = 0.0;
-	private int skyTargetCursor = 0;
-	private final List<SkyRocket> skyRockets = new ArrayList<>();
-
-	private static class SkyRocket {
-		Vec3 pos;
-		Vec3 vel;
-		final UUID targetId;
-		int age;
-		SkyRocket(Vec3 pos, Vec3 vel, UUID targetId) {
-			this.pos = pos; this.vel = vel; this.targetId = targetId; this.age = 0;
-		}
-	}
+	private int swordActiveTicks = 0;
+	private int swordCd = 0;
+	private int swordSlashCd = 0;
 
 	private record ThrownVictim(UUID entityId, UUID pilotId, int age) {}
 	private static final List<ThrownVictim> THROWN_VICTIMS = new ArrayList<>();
@@ -96,6 +88,16 @@ public class LimbMechEntity extends PathfinderMob {
 		super.defineSynchedData(builder);
 		builder.define(DATA_BOAT_MODE, false);
 		builder.define(DATA_CRUSHING, false);
+		builder.define(DATA_SWORD_ACTIVE, false);
+		builder.define(DATA_SWING_TICKS, 0);
+	}
+
+	public boolean isSwordActive() {
+		return this.entityData.get(DATA_SWORD_ACTIVE);
+	}
+
+	public int getSwingTicks() {
+		return this.entityData.get(DATA_SWING_TICKS);
 	}
 
 	public boolean isBoatMode() {
@@ -173,12 +175,27 @@ public class LimbMechEntity extends PathfinderMob {
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.cannonCd > 0) this.cannonCd--;
 		if (this.crushCd > 0) this.crushCd--;
-		if (this.skyBarrageCd > 0) this.skyBarrageCd--;
-		if (this.level() instanceof ServerLevel sl && isCrushing()) {
-			tickCrush(sl);
-		}
-		if (this.level() instanceof ServerLevel sl && (this.skyBarrageTicks > 0 || !this.skyRockets.isEmpty())) {
-			tickSkyBarrage(sl);
+		if (this.swordCd > 0) this.swordCd--;
+		if (this.swordSlashCd > 0) this.swordSlashCd--;
+		if (this.level() instanceof ServerLevel sl) {
+			if (isCrushing()) {
+				tickCrush(sl);
+			}
+			int sw = this.entityData.get(DATA_SWING_TICKS);
+			if (sw > 0) {
+				this.entityData.set(DATA_SWING_TICKS, sw - 1);
+			}
+			if (this.swordActiveTicks > 0) {
+				this.swordActiveTicks--;
+				if (this.swordActiveTicks % 4 == 0) {
+					Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
+					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX() + right.x * 2.2, this.getY() + 2.5, this.getZ() + right.z * 2.2, 2, 0.2, 0.6, 0.2, 0.04);
+				}
+				if (this.swordActiveTicks == 0) {
+					this.entityData.set(DATA_SWORD_ACTIVE, false);
+					sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.5f, 1.3f);
+				}
+			}
 		}
 		this.fallDistance = 0.0f;
 		if (this.getFirstPassenger() instanceof Player p) {
@@ -374,6 +391,11 @@ public class LimbMechEntity extends PathfinderMob {
 	 * for 3 seconds (6 dmg every 0.4s + metallic crunch + sparks), then flings it away!
 	 */
 	public void triggerCrush(ServerLevel level, ServerPlayer pilot) {
+		// If the GIANT ENERGY SWORD is summoned, LMB unleashes a colossal wide cleave!
+		if (isSwordActive()) {
+			triggerSwordSlash(level, pilot);
+			return;
+		}
 		if (isCrushing()) {
 			if (this.crushTicks >= 12) {
 				releaseCrush(level, pilot);
@@ -523,140 +545,85 @@ public class LimbMechEntity extends PathfinderMob {
 	}
 
 	/**
-	 * FLIGHT CORE / SKY BARRAGE (Press M while piloting, 60s cooldown):
-	 * - Launches the Mech ~14 blocks straight up & hovers cleanly in mid-air!
-	 * - Illuminates ALL enemies within 52 blocks with GLOWING (visible through walls!).
-	 * - Launches 16 real curved homing rockets with luminous golden-cyan trails that
-	 *   lock onto every visible enemy and blow them up (28 dmg each!).
+	 * GIANT ENERGY GREATSWORD (Press M while piloting):
+	 * Summons a colossal ~6-block glowing cyan energy sword for 20 seconds (40s cooldown)!
+	 * While active, LMB unleashes massive 10.5-block reach sweeping slashes (34 DMG each!).
 	 */
-	public void triggerSkyBarrage(ServerLevel level, ServerPlayer pilot) {
-		if (this.skyBarrageTicks > 0) {
+	public void triggerGiantSword(ServerLevel level, ServerPlayer pilot) {
+		if (isSwordActive()) {
+			int left = Math.max(1, this.swordActiveTicks / 20);
+			pilot.sendOverlayMessage(Component.literal("§b§l[ГИГАНТСКИЙ МЕЧ] §fАктивен ещё §e" + left + "с §7— бей на ЛКМ!"));
 			return;
 		}
-		if (this.skyBarrageCd > 0) {
-			int secs = Math.max(1, this.skyBarrageCd / 20);
-			pilot.sendOverlayMessage(Component.literal("§c§lНЕБЕСНЫЙ ЗАЛП: §fперезарядка " + secs + " сек."));
+		if (this.swordCd > 0) {
+			int secs = Math.max(1, this.swordCd / 20);
+			pilot.sendOverlayMessage(Component.literal("§c§lГИГАНТСКИЙ МЕЧ: §fперезарядка " + secs + " сек."));
 			return;
 		}
-		this.skyBarrageCd = 1200; // 60 seconds cooldown!
-		this.skyBarrageTicks = 65; // ~3.25s airborne hover firing barrage!
-		this.skyHoverY = this.getY() + 14.0;
-		this.skyTargetCursor = 0;
-		this.setNoGravity(true);
-
-		Vec3 launch = new Vec3(0.0, 1.35, 0.0);
-		this.setDeltaMovement(launch);
-		pilot.connection.send(new ClientboundSetEntityMotionPacket(this.getId(), launch));
-
-		// Reveal ALL targets inside 52 blocks through walls & darkness!
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(52.0),
-				cand -> cand != this && cand != pilot && cand.isAlive() && !(cand instanceof net.minecraft.world.entity.npc.villager.Villager))) {
-			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 160, 0, false, false, false));
+		if (isCrushing()) {
+			releaseCrush(level, pilot);
 		}
-
-		level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 2.4f, 0.55f);
-		level.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2.0f, 1.35f);
-		level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, this.getX(), this.getY() + 0.3, this.getZ(), 3, 1.4, 0.3, 1.4, 0.0);
-		pilot.sendOverlayMessage(Component.literal("§b§l[НЕБЕСНЫЙ ЗАЛП] §fЦели захвачены! Пуск ракет!"));
+		this.swordActiveTicks = 400; // 20 seconds active!
+		this.swordCd = 900;          // 45s total cooldown (25s after blade fades)
+		this.entityData.set(DATA_SWORD_ACTIVE, true);
+		level.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2.4f, 1.4f);
+		level.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 2.0f, 1.25f);
+		level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.8, this.getZ(), 28, 1.8, 1.4, 1.8, 0.14);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 2.8, this.getZ(), 24, 1.6, 1.2, 1.6, 0.18);
+		pilot.sendOverlayMessage(Component.literal("§b§l[ГИГАНТСКИЙ МЕЧ АКТИВИРОВАН!] §fБей на §eЛКМ §7(огромный радиус 10.5 бл., 34 урона!)"));
 	}
 
-	private void tickSkyBarrage(ServerLevel level) {
-		this.fallDistance = 0.0f;
-		ServerPlayer pilot = this.getFirstPassenger() instanceof ServerPlayer sp ? sp : null;
-		if (pilot != null) pilot.fallDistance = 0.0f;
+	private void triggerSwordSlash(ServerLevel level, ServerPlayer pilot) {
+		if (this.swordSlashCd > 0) {
+			return;
+		}
+		this.swordSlashCd = 14; // fast heavy cleave (~0.7s)
+		this.entityData.set(DATA_SWING_TICKS, 12);
 
-		if (this.skyBarrageTicks > 0) {
-			this.skyBarrageTicks--;
-			this.setNoGravity(true);
-			// Smooth lift & hover at skyHoverY!
-			double vy = Mth.clamp((this.skyHoverY - this.getY()) * 0.25, -0.25, 0.85);
-			Vec3 cur = this.getDeltaMovement();
-			Vec3 hoverVel = new Vec3(cur.x * 0.78, vy, cur.z * 0.78);
-			this.setDeltaMovement(hoverVel);
-			if (pilot != null) {
-				pilot.connection.send(new ClientboundSetEntityMotionPacket(this.getId(), hoverVel));
+		Vec3 look = pilot.getLookAngle();
+		Vec3 fwd = new Vec3(look.x, 0.0, look.z);
+		fwd = fwd.lengthSqr() > 0.001 ? fwd.normalize() : Vec3.directionFromRotation(0.0f, this.getYRot());
+		Vec3 origin = this.position().add(0.0, isBoatMode() ? 1.5 : 2.5, 0.0);
+
+		// Blazing colossal cyan crescent energy wave spanning 10.5 blocks!
+		double baseYaw = Math.atan2(fwd.z, fwd.x);
+		for (int i = -10; i <= 10; i++) {
+			double ang = baseYaw + i * 0.14;
+			for (double r = 3.5; r <= 10.5; r += 2.0) {
+				double px = origin.x + Math.cos(ang) * r;
+				double pz = origin.z + Math.sin(ang) * r;
+				level.sendParticles(ParticleTypes.SWEEP_ATTACK, px, origin.y, pz, 1, 0.15, 0.1, 0.15, 0.0);
+				level.sendParticles(ParticleTypes.END_ROD, px, origin.y + 0.1, pz, 1, 0.1, 0.15, 0.1, 0.02);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, px, origin.y - 0.1, pz, 1, 0.12, 0.15, 0.12, 0.04);
 			}
-			// Hover jet exhaust
-			level.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.2, this.getZ(), 6, 0.7, 0.2, 0.7, 0.04);
-			level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.1, this.getZ(), 3, 0.6, 0.1, 0.6, 0.02);
+		}
 
-			// Fire 16 auto-locking homing rockets (1 every 4 ticks)!
-			if (this.skyBarrageTicks % 4 == 0) {
-				List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(52.0),
-						cand -> cand != this && cand != pilot && cand.isAlive()
-								&& !(cand instanceof net.minecraft.world.entity.npc.villager.Villager)
-								&& !(cand instanceof TurretDroneEntity)
-								&& !(cand instanceof Player));
-				// Prioritize hostile enemies first!
-				targets.sort((a, b) -> {
-					boolean ae = a instanceof net.minecraft.world.entity.monster.Enemy;
-					boolean be = b instanceof net.minecraft.world.entity.monster.Enemy;
-					if (ae != be) return ae ? -1 : 1;
-					return Double.compare(this.distanceToSqr(a), this.distanceToSqr(b));
-				});
-				if (!targets.isEmpty()) {
-					LivingEntity target = targets.get(this.skyTargetCursor % targets.size());
-					this.skyTargetCursor++;
-					target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 120, 0, false, false, false));
+		level.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 2.6f, 0.55f);
+		level.playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 2.0f, 0.95f);
+		level.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 1.4f, 1.35f);
 
-					Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
-					double side = (this.skyTargetCursor % 2 == 0) ? 1.55 : -1.55;
-					Vec3 spawn = this.position().add(right.scale(side)).add(0.0, 4.3, 0.0);
-					Vec3 initVel = new Vec3(right.x * side * 0.28, 0.92, right.z * side * 0.28);
-					this.skyRockets.add(new SkyRocket(spawn, initVel, target.getUUID()));
-					level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.8f, 1.1f + (this.skyTargetCursor % 4) * 0.1f);
-					level.sendParticles(ParticleTypes.FIREWORK, spawn.x, spawn.y, spawn.z, 6, 0.15, 0.15, 0.15, 0.08);
+		int hits = 0;
+		for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(11.5),
+				e -> e != this && e != pilot && e.isAlive())) {
+			Vec3 diff = target.position().subtract(this.position());
+			double dist = diff.length();
+			if (dist > 10.8) continue;
+			Vec3 flat = new Vec3(diff.x, 0.0, diff.z);
+			double dot = flat.lengthSqr() > 0.001 ? fwd.dot(flat.normalize()) : 1.0;
+			// Massive 160-degree frontal cleave (or anything right beside the Mech!)
+			if (dot > -0.25 || dist < 4.0) {
+				target.hurtServer(level, level.damageSources().playerAttack(pilot), 34.0f);
+				Vec3 push = flat.lengthSqr() > 0.001 ? flat.normalize() : fwd;
+				target.push(push.x * 1.9, 0.58, push.z * 1.9);
+				if (target instanceof ServerPlayer sp) {
+					sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), target.getDeltaMovement()));
 				}
-			}
-
-			if (this.skyBarrageTicks == 0) {
-				this.setNoGravity(false);
+				level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1.1, target.getZ(), 10, 0.3, 0.3, 0.3, 0.16);
+				hits++;
 			}
 		}
-
-		// Update all active homing rockets with dazzling golden-cyan comet arcs!
-		ListIterator<SkyRocket> it = this.skyRockets.listIterator();
-		while (it.hasNext()) {
-			SkyRocket r = it.next();
-			r.age++;
-			Entity ent = level.getEntity(r.targetId);
-			if (ent instanceof LivingEntity t && t.isAlive()) {
-				Vec3 to = t.getBoundingBox().getCenter().subtract(r.pos);
-				double dist = to.length();
-				if (dist < 2.2) {
-					detonateSkyRocket(level, pilot, r.pos, t);
-					it.remove();
-					continue;
-				}
-				double speed = 1.45;
-				Vec3 desired = to.normalize().scale(speed);
-				r.vel = r.vel.scale(0.66).add(desired.scale(0.34));
-				if (r.vel.lengthSqr() > 0.01) r.vel = r.vel.normalize().scale(speed);
-			}
-			r.pos = r.pos.add(r.vel);
-			level.sendParticles(ParticleTypes.FLAME, r.pos.x, r.pos.y, r.pos.z, 2, 0.05, 0.05, 0.05, 0.01);
-			level.sendParticles(ParticleTypes.END_ROD, r.pos.x, r.pos.y, r.pos.z, 2, 0.06, 0.06, 0.06, 0.01);
-			level.sendParticles(ParticleTypes.CLOUD, r.pos.x, r.pos.y, r.pos.z, 1, 0.08, 0.08, 0.08, 0.01);
-
-			if (r.age >= 75) {
-				detonateSkyRocket(level, pilot, r.pos, null);
-				it.remove();
-			}
-		}
-	}
-
-	private void detonateSkyRocket(ServerLevel level, ServerPlayer pilot, Vec3 pos, LivingEntity direct) {
-		level.playSound(null, BlockPos.containing(pos), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.8f, 1.05f);
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, pos.x, pos.y, pos.z, 1, 0.25, 0.25, 0.25, 0.0);
-		level.sendParticles(ParticleTypes.FIREWORK, pos.x, pos.y, pos.z, 14, 0.5, 0.5, 0.5, 0.16);
-		level.explode(this, pos.x, pos.y, pos.z, 1.8f, Level.ExplosionInteraction.MOB);
-		DamageSource src = pilot != null ? level.damageSources().playerAttack(pilot) : level.damageSources().mobAttack(this);
-		if (direct != null && direct.isAlive()) {
-			direct.hurtServer(level, src, 28.0f);
-		}
-		for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(pos, pos).inflate(3.5),
-				e -> e != this && e != pilot && !(e instanceof Player) && e.isAlive())) {
-			near.hurtServer(level, src, 16.0f);
+		if (hits > 0) {
+			level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, origin.x + fwd.x * 5.0, origin.y, origin.z + fwd.z * 5.0, 2, 1.4, 0.4, 1.4, 0.0);
 		}
 	}
 

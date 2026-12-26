@@ -105,6 +105,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.SILVER_BOARD, SilverBoardRenderer::new);
 
 		SmartHordeUpdater.init();
+		InventoryDroneSlotOverlay.init();
 
 		// Staff portable Ender Chest (R) & Workbench (V) hotkeys
 		KeyMapping.Category category = KeyMapping.Category.register(SmartHordeMod.id("controls"));
@@ -166,7 +167,7 @@ public class SmartHordeClient implements ClientModInitializer {
 			mechAttackWasDown = lmbDown;
 			while (mechSkyBarrageKey.consumeClick()) {
 				if (ridingMech) {
-					ClientPlayNetworking.send(new MechDrillPayload(4)); // M = SKY BARRAGE (takeoff + homing kill missiles, 60s cd!)
+					ClientPlayNetworking.send(new MechDrillPayload(4)); // M = GIANT ENERGY SWORD (20s active, huge 10.5-blk reach, 34 DMG!)
 				}
 			}
 			qWasDown = false;

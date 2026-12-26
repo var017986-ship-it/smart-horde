@@ -15,6 +15,8 @@ import com.smarthorde.entity.meme.GigachadZombieEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.item.BuilderStaffItem;
+import com.smarthorde.network.DroneSlotPayload;
+import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
 import com.smarthorde.network.StaffActionPayload;
@@ -134,6 +136,19 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(StaffActionPayload.TYPE, StaffActionPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(MechDrillPayload.TYPE, MechDrillPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(MechJumpPayload.TYPE, MechJumpPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(DroneSlotPayload.TYPE, DroneSlotPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			context.server().execute(() -> {
+				if (!(player.level() instanceof ServerLevel sl)) return;
+				if (payload.action() == 1) {
+					com.smarthorde.system.DroneSlotManager.handleSlotClick(sl, player);
+				} else {
+					com.smarthorde.system.DroneSlotManager.syncTo(sl, player);
+				}
+			});
+		});
 		ServerPlayNetworking.registerGlobalReceiver(MechDrillPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
@@ -153,7 +168,7 @@ public class SmartHordeMod implements ModInitializer {
 					} else if (code == 3) {
 						mech.triggerCrush(sl, player);
 					} else if (code == 4) {
-						mech.triggerSkyBarrage(sl, player);
+						mech.triggerGiantSword(sl, player);
 					}
 				}
 			});
@@ -343,8 +358,9 @@ public class SmartHordeMod implements ModInitializer {
 			if (damageTaken <= 0.0f || !(entity.level() instanceof ServerLevel serverLevel)) {
 				return;
 			}
-			if ((entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM
-					|| entity instanceof VillageGuardEntity || entity instanceof SpartanVillagerEntity || entity instanceof BuffVillagerEntity)
+			// Only trigger the 25-warrior village alarm when a player attacks a REAL Villager or Iron Golem!
+			// (Never re-trigger alarms when fighting guards far away from any village!)
+			if ((entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM)
 					&& damageSource.getEntity() instanceof Player attacker
 					&& !attacker.isCreative() && !attacker.isSpectator()) {
 				com.smarthorde.system.VillageFortressManager.triggerAlarm(serverLevel, attacker, entity.blockPosition());

@@ -5,7 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.registry.ModEntities;
+import com.smarthorde.registry.ModItems;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -13,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -94,6 +98,63 @@ public final class DroneSlotManager {
 			d.discard();
 		}
 		spawnDrone(level, player, entry.mode);
+		syncTo(level, player);
+	}
+
+	public static void syncTo(ServerLevel level, ServerPlayer player) {
+		SlotEntry entry = getSlots(level).get(player.getUUID().toString());
+		boolean owned = entry != null && entry.owned;
+		int secs = 0;
+		if (owned && entry.respawnReadyAt > level.getGameTime()) {
+			secs = (int) Math.max(1L, (entry.respawnReadyAt - level.getGameTime()) / 20L);
+		}
+		ServerPlayNetworking.send(player, new DroneSyncPayload(owned, secs));
+	}
+
+	public static void handleSlotClick(ServerLevel level, ServerPlayer player) {
+		Map<String, SlotEntry> slots = getSlots(level);
+		SlotEntry entry = slots.get(player.getUUID().toString());
+		boolean owned = entry != null && entry.owned;
+		ItemStack carried = player.containerMenu.getCarried();
+
+		if (!owned) {
+			// Equip from cursor first, or pull 1 drone from inventory!
+			if (carried.is(ModItems.TURRET_DRONE_ITEM)) {
+				if (!player.isCreative()) carried.shrink(1);
+				bindAndDeploy(level, player);
+				player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aЭкипирован! §7При гибели сам вернётся за 10с."));
+				return;
+			}
+			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+				ItemStack st = player.getInventory().getItem(i);
+				if (st.is(ModItems.TURRET_DRONE_ITEM)) {
+					if (!player.isCreative()) st.shrink(1);
+					bindAndDeploy(level, player);
+					player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aЭкипирован! §7При гибели сам вернётся за 10с."));
+					return;
+				}
+			}
+			player.sendOverlayMessage(Component.literal("§7Возьми Дрон-Турель, чтобы положить его в слот!"));
+			syncTo(level, player);
+		} else {
+			// Unequip drone safely back to player's inventory/cursor!
+			entry.owned = false;
+			entry.respawnReadyAt = 0L;
+			save(level, slots);
+			for (ServerLevel sl : level.getServer().getAllLevels()) {
+				for (TurretDroneEntity d : sl.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId()))) {
+					d.discard();
+				}
+			}
+			ItemStack ret = new ItemStack(ModItems.TURRET_DRONE_ITEM);
+			if (carried.isEmpty()) {
+				player.containerMenu.setCarried(ret);
+			} else if (!player.getInventory().add(ret)) {
+				player.spawnAtLocation(level, ret);
+			}
+			level.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0f, 0.9f);
+			syncTo(level, player);
+		}
 	}
 
 	public static void updateMode(ServerLevel level, UUID ownerId, int mode) {
@@ -143,6 +204,7 @@ public final class DroneSlotManager {
 			if (now < entry.respawnReadyAt) {
 				long left = Math.max(1L, (entry.respawnReadyAt - now) / 20L);
 				player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §7Восстановление: §f" + left + " сек."));
+				syncTo(level, player);
 				continue;
 			}
 
@@ -150,6 +212,7 @@ public final class DroneSlotManager {
 			entry.respawnReadyAt = 0L;
 			save(level, slots);
 			spawnDrone(level, player, entry.mode);
+			syncTo(level, player);
 			player.sendOverlayMessage(Component.literal("§b[Слот Дрона] §aДрон восстановлен и вернулся в строй!"));
 		}
 	}
