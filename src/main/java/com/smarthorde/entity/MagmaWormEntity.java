@@ -214,12 +214,17 @@ public class MagmaWormEntity extends Monster {
 			return;
 		}
 		this.exploded = true;
+		double x = this.getX(), y = this.getY(), z = this.getZ();
 		int count = 10 + level.getRandom().nextInt(11); // 10-20 Magma Scales!
-		this.spawnAtLocation(level, new ItemStack(ModItems.MAGMA_SCALE, count));
 		level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.62f);
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 0.6, this.getZ(), 2, 0.6, 0.4, 0.6, 0.0);
-		level.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.8, this.getZ(), 45, 1.4, 1.2, 1.4, 0.2);
-		level.explode(this, this.getX(), this.getY() + 0.5, this.getZ(), 4.2f, Level.ExplosionInteraction.MOB);
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y + 0.6, z, 2, 0.6, 0.4, 0.6, 0.0);
+		level.sendParticles(ParticleTypes.LAVA, x, y + 0.8, z, 45, 1.4, 1.2, 1.4, 0.2);
+		// Explode FIRST, then drop scales so the blast NEVER destroys its own loot!
+		level.explode(this, x, y + 0.5, z, 4.2f, Level.ExplosionInteraction.MOB);
+		var drop = this.spawnAtLocation(level, new ItemStack(ModItems.MAGMA_SCALE, count));
+		if (drop != null) {
+			drop.setDeltaMovement((level.getRandom().nextDouble() - 0.5) * 0.25, 0.45, (level.getRandom().nextDouble() - 0.5) * 0.25);
+		}
 		this.discard();
 	}
 
