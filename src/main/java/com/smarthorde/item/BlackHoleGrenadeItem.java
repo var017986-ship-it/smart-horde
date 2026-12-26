@@ -46,7 +46,7 @@ public class BlackHoleGrenadeItem extends Item {
 				hole.setOwner(sp);
 				sl.addFreshEntity(hole);
 				sl.playSound(null, player.blockPosition(), SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 1.1f, 0.7f);
-				sp.sendOverlayMessage(Component.literal("§5§l[БОМБА «ЧЁРНАЯ ДЫРА»!] §dЗасасывает ВСЁ в радиусе §c100 бл. §dна 6 сек → взрыв 180 урона!"));
+				sp.sendOverlayMessage(Component.literal("§4§l[ПОЖИРАЮЩАЯ ЧЁРНАЯ ДЫРА!] §cРастёт 10 минут, жрёт ВСЕ блоки и игроков → взрыв 300 HP! (3 сек форы!)"));
 				if (!player.isCreative()) {
 					stack.shrink(1);
 					player.getCooldowns().addCooldown(stack, 80);

@@ -13,14 +13,13 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 /**
- * Renders the APOCALYPTIC 44-block-wide Black Hole Bomb Singularity:
- * - Sky-piercing vertical polar plasma jets (±90 blocks!)
- * - Giant pulsing pitch-black event horizon core (14 blocks diameter!)
- * - Triple spinning violet / crimson / blinding-white accretion disks (44 blocks diameter!)
+ * Dynamically scales the 3D Black Hole core, triple accretion disks, and polar plasma jets
+ * directly with the entity's REAL uncapped eaten mass (DATA_RADIUS)!
  */
 public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity, BlackHoleRenderer.State> {
 	public static class State extends EntityRenderState {
 		public float age;
+		public float radius;
 	}
 
 	public BlackHoleRenderer(EntityRendererProvider.Context context) {
@@ -41,32 +40,33 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity, BlackHole
 	public void extractRenderState(BlackHoleEntity entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
 		state.age = entity.getHoleAge() + partialTick;
+		state.radius = Math.max(3.5f, entity.getCoreRadius());
 	}
 
 	@Override
 	public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 		float age = state.age;
-		float grow = Mth.clamp(age / 14.0f, 0.25f, 1.0f);
-		float collapse = age > BlackHoleEntity.TOTAL_TICKS - 12
-				? Math.max(0.08f, (BlackHoleEntity.TOTAL_TICKS - age) / 12.0f)
+		float baseR = state.radius;
+		float collapse = age > BlackHoleEntity.TOTAL_TICKS - 20
+				? Math.max(0.08f, (BlackHoleEntity.TOTAL_TICKS - age) / 20.0f)
 				: 1.0f;
-		float pulse = grow * collapse * (1.0f + Mth.sin(age * 0.40f) * 0.10f);
+		float r = baseR * collapse * (1.0f + Mth.sin(age * 0.35f) * 0.06f);
+		float jetH = r * 7.5f;
 
 		poseStack.pushPose();
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
 			Matrix4f mat = pose.pose();
 
-			// 1. Sky-piercing vertical polar plasma jets (±90 blocks!)
-			drawCylinder(vc, mat, 3.6f * pulse, -90.0f, 90.0f, 12, age * 0.18f, 0.65f, 0.16f, 1.0f, 0.54f);
-			drawCylinder(vc, mat, 1.7f * pulse, -90.0f, 90.0f, 10, -age * 0.26f, 1.0f, 0.85f, 1.0f, 0.88f);
+			// 1. Towering vertical polar plasma jets scaled with mass!
+			drawCylinder(vc, mat, r * 0.42f, -jetH, jetH, 12, age * 0.18f, 0.65f, 0.16f, 1.0f, 0.54f);
+			drawCylinder(vc, mat, r * 0.20f, -jetH, jetH, 10, -age * 0.26f, 1.0f, 0.85f, 1.0f, 0.88f);
 
-			// 2. Giant swirling accretion disks (44-block diameter!)
-			drawDisk(vc, mat, 7.2f * pulse, 22.0f * pulse, 0.0f, 32, age * 0.20f, 0.58f, 0.10f, 1.0f, 0.88f);
-			drawDisk(vc, mat, 6.4f * pulse, 16.5f * pulse, 0.45f, 28, -age * 0.32f, 1.0f, 0.16f, 0.55f, 0.74f);
-			drawDisk(vc, mat, 5.8f * pulse, 10.2f * pulse, 0.0f, 24, age * 0.44f, 1.0f, 0.94f, 1.0f, 0.94f);
+			// 2. Triple swirling accretion disks scaled dynamically to 6.2× core radius!
+			drawDisk(vc, mat, r * 1.02f, r * 3.15f, 0.0f, 32, age * 0.20f, 0.58f, 0.10f, 1.0f, 0.88f);
+			drawDisk(vc, mat, r * 0.92f, r * 2.35f, r * 0.06f, 28, -age * 0.32f, 1.0f, 0.16f, 0.55f, 0.74f);
+			drawDisk(vc, mat, r * 0.85f, r * 1.48f, 0.0f, 24, age * 0.44f, 1.0f, 0.94f, 1.0f, 0.94f);
 
-			// 3. Giant pitch-black event horizon core (14 blocks diameter!)
-			float r = 7.0f * pulse;
+			// 3. Giant pitch-black event horizon core!
 			for (int i = 0; i < 6; i++) {
 				float a0 = age * 0.12f + i * 0.52f;
 				float c = Mth.cos(a0) * r, s = Mth.sin(a0) * r;
