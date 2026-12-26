@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "H": "minecraft:iron_chain",
+    "I": "minecraft:iron_ingot",
+    "M": "minecraft:minecart"
+  },
+  "pattern": [
+    " H ",
+    "IHI",
+    " M "
+  ],
+  "result": {
+    "id": "smarthorde:chain_trolley"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_block",
+    "C": "minecraft:crossbow",
+    "H": "minecraft:iron_chain",
+    "R": "minecraft:redstone",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "HCH",
+    "IRI",
+    " S "
+  ],
+  "result": {
+    "id": "smarthorde:chain_launcher"
+  }
+}

@@ -54,6 +54,8 @@ public final class SiegeManager {
 		TemporaryBlockManager.tick(level);
 		CombatStateTracker.tick(level);
 		GrappleManager.tick(level);
+		MinerHelmetManager.tick(level);
+		ChainZiplineManager.tick(level);
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
 		BuffVillageBuilder.tickNaturalGeneration(level);

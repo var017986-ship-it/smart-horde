@@ -6,6 +6,8 @@ import com.smarthorde.item.BoneDaggerItem;
 import com.smarthorde.item.BoneShotgunItem;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.item.ChampionHammerItem;
+import com.smarthorde.item.ChainLauncherItem;
+import com.smarthorde.item.ChainTrolleyItem;
 import com.smarthorde.item.GunpowderGrenadeItem;
 import com.smarthorde.item.InfectionScytheItem;
 import com.smarthorde.item.MinerBoomerangItem;
@@ -207,6 +209,23 @@ public final class ModItems {
 			new Item(baseProps("mob_limb").stacksTo(64).rarity(Rarity.UNCOMMON))
 	);
 
+	// Miner's Helmet with real dynamic level-15 headlight (works in air & water!)
+	public static final Item MINER_HELMET = register(
+			"miner_helmet",
+			new Item(baseProps("miner_helmet").humanoidArmor(ModArmorMaterials.MINER, ArmorType.HELMET).rarity(Rarity.UNCOMMON))
+	);
+
+	// Chain Launcher (shoots IRON_CHAIN ziplines up to 64 blocks) & rideable Chain Trolley!
+	public static final Item CHAIN_LAUNCHER = register(
+			"chain_launcher",
+			new ChainLauncherItem(baseProps("chain_launcher").stacksTo(1).durability(480).rarity(Rarity.RARE))
+	);
+
+	public static final Item CHAIN_TROLLEY = register(
+			"chain_trolley",
+			new ChainTrolleyItem(baseProps("chain_trolley").stacksTo(1).durability(600).rarity(Rarity.UNCOMMON))
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -245,6 +264,10 @@ public final class ModItems {
 							output.accept(MOB_LIMB);
 							output.accept(ModBlocks.LIMB_BENCH_ITEM);
 							output.accept(ModBlocks.LIMB_BLOCK_ITEM);
+							// Miner Gear & Ziplines
+							output.accept(MINER_HELMET);
+							output.accept(CHAIN_LAUNCHER);
+							output.accept(CHAIN_TROLLEY);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

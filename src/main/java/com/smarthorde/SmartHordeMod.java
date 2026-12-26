@@ -109,6 +109,8 @@ public class SmartHordeMod implements ModInitializer {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			com.smarthorde.system.AbyssalTentacleManager.clear();
 			WorldEventsDirector.clear();
+			com.smarthorde.system.MinerHelmetManager.clear();
+			com.smarthorde.system.ChainZiplineManager.clear();
 		});
 
 		LOGGER.info("Smart Horde initialized for Minecraft 26.3!");

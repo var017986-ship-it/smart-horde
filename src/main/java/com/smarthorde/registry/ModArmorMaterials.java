@@ -14,6 +14,26 @@ import java.util.Map;
 public final class ModArmorMaterials {
 	public static final ResourceKey<EquipmentAsset> OBSIDIAN_ASSET =
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("obsidian"));
+	public static final ResourceKey<EquipmentAsset> MINER_ASSET =
+			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("miner"));
+
+	// Miner's Helmet with built-in dynamic headlamp!
+	public static final ArmorMaterial MINER = new ArmorMaterial(
+			24,
+			Map.of(
+					ArmorType.HELMET, 3,
+					ArmorType.CHESTPLATE, 6,
+					ArmorType.LEGGINGS, 5,
+					ArmorType.BOOTS, 2,
+					ArmorType.BODY, 6
+			),
+			10,
+			SoundEvents.ARMOR_EQUIP_IRON,
+			0.5f,
+			0.0f,
+			ItemTags.REPAIRS_IRON_ARMOR,
+			MINER_ASSET
+	);
 
 	// MASSIVE Juggernaut protection (29 total armor vs Netherite 20, toughness 4.5, 1.0 full knockback resist!)
 	public static final ArmorMaterial OBSIDIAN = new ArmorMaterial(

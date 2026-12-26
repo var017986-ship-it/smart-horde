@@ -47,10 +47,12 @@ public class VoidHarpoonItem extends Item {
 
 		LivingEntity hitMob = findEntityAlongRay(serverLevel, player, eye, dir, maxDist);
 		if (hitMob != null) {
-			hitMob.hurtServer(serverLevel, serverLevel.damageSources().playerAttack(player), 6.0f);
+			if (!(hitMob instanceof Player)) {
+				hitMob.hurtServer(serverLevel, serverLevel.damageSources().playerAttack(player), 6.0f);
+			}
 			// Lock Enderman / Boss teleport for 3 seconds!
 			CombatStateTracker.lockTeleport(hitMob.getUUID(), serverLevel.getGameTime(), 60);
-			// Smoothly reel the mob straight through the air toward the player!
+			// Smoothly reel the mob OR player straight through the air toward the shooter!
 			GrappleManager.startMobPull(serverLevel, serverPlayer, hitMob);
 			serverLevel.playSound(null, hitMob.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 1.1f, 0.8f);
 			player.getCooldowns().addCooldown(stack, 44); // 2.2s

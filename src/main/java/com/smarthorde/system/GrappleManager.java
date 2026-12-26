@@ -55,12 +55,19 @@ public final class GrappleManager {
 		level.playSound(null, player.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.0f, 0.75f);
 	}
 
+	public static void grantNoFall(UUID playerId, int ticks) {
+		NO_FALL_TICKS.merge(playerId, ticks, Math::max);
+	}
+
 	public static void startMobPull(ServerLevel level, ServerPlayer player, LivingEntity mob) {
 		double dist = player.distanceTo(mob);
 		int duration = Math.min(50, Math.max(10, (int) Math.ceil(dist / 1.2) + 6));
 		MOB_GRAPPLES
 				.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>())
 				.put(mob.getUUID(), new MobGrapple(player.getUUID(), duration));
+		if (mob instanceof ServerPlayer victim) {
+			grantNoFall(victim.getUUID(), duration + 50);
+		}
 		level.playSound(null, player.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.0f, 1.25f);
 	}
 
@@ -136,6 +143,9 @@ public final class GrappleManager {
 			if (dist <= 2.4 || --grapple.ticksLeft <= 0) {
 				mob.setDeltaMovement(Vec3.ZERO);
 				mob.fallDistance = 0.0f;
+				if (mob instanceof ServerPlayer victim) {
+					victim.connection.send(new ClientboundSetEntityMotionPacket(victim.getId(), Vec3.ZERO));
+				}
 				level.playSound(null, mob.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 0.8f, 1.3f);
 				it.remove();
 				continue;
@@ -143,9 +153,13 @@ public final class GrappleManager {
 
 			double speed = Math.min(1.85, Math.max(0.95, dist * 0.25));
 			Vec3 pull = diff.normalize().scale(speed);
-			mob.setDeltaMovement(pull.x, pull.y + 0.12, pull.z);
+			Vec3 vel = new Vec3(pull.x, pull.y + 0.12, pull.z);
+			mob.setDeltaMovement(vel);
 			mob.fallDistance = 0.0f;
 			mob.needsSync = true;
+			if (mob instanceof ServerPlayer victim) {
+				victim.connection.send(new ClientboundSetEntityMotionPacket(victim.getId(), vel));
+			}
 		}
 	}
 

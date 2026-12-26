@@ -342,6 +342,14 @@ public final class ShowcaseBuilder {
 						player.sendSystemMessage(Component.literal("§c[Smart Horde] Выданы Нож Мясника (5 урона), Верстак Мясника, 60 конечностей и 6 Блоков Конечностей!"));
 						return 1;
 					}))
+					.then(Commands.literal("minergear").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.MINER_HELMET));
+						player.getInventory().add(new ItemStack(ModItems.CHAIN_LAUNCHER));
+						player.getInventory().add(new ItemStack(ModItems.CHAIN_TROLLEY));
+						player.sendSystemMessage(Component.literal("§e[Smart Horde] Выданы: Каска шахтёра (с фонариком), Цепемёт и Каретка для цепи!"));
+						return 1;
+					}))
 					.then(Commands.literal("tentacle").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						player.getInventory().add(new ItemStack(ModItems.ABYSSAL_TENTACLE));
