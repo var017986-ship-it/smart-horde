@@ -224,9 +224,21 @@ public final class SymbioteHostManager {
 					}
 				}
 
+				// Alert healthy village defenders & Iron Golems to gang up on any symbiote-possessed traitor!
+				if (gt % 20 == 0 && v != SymbioteSpecies.VAR_WHITE) {
+					for (Mob def : sl.getEntitiesOfClass(Mob.class, host.getBoundingBox().inflate(24.0),
+							m -> m.isAlive() && m != host && getHostVariant(m) < 0
+									&& (AllyHelper.isVillageDefender(m) || m instanceof net.minecraft.world.entity.animal.golem.IronGolem))) {
+						if (def.getTarget() == null || !def.getTarget().isAlive()) {
+							def.setTarget(host);
+						}
+					}
+				}
+
 				// Run universal aggressive combat AI (works EVEN on possessed Pigs, Sheep, Chickens, Villagers!)
 				LivingEntity target = findTarget(sl, host, v);
 				if (target != null) {
+					host.setTarget(target);
 					host.getLookControl().setLookAt(target, 30.0f, 30.0f);
 					double dist = host.distanceTo(target);
 					boolean handActive = VenomHandEntity.hasActiveHand(sl, host);

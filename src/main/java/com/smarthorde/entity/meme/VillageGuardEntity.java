@@ -128,16 +128,14 @@ public class VillageGuardEntity extends Monster {
 		this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
 				(living, lvl) -> !isAppeased()));
 		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.Mob.class, 4, false, false,
-				(living, lvl) -> isAppeased() && living instanceof Enemy
-						&& !(living instanceof VillageGuardEntity)
-						&& !(living instanceof SpartanVillagerEntity)
-						&& !(living instanceof BuffVillagerEntity)
-						&& !(living instanceof com.smarthorde.entity.TurretDroneEntity)));
+				(living, lvl) -> isAppeased() && living != this
+						&& !com.smarthorde.system.AllyHelper.isSymbioteThreat(this)
+						&& com.smarthorde.system.AllyHelper.isHostileToVillage(living)));
 	}
 
 	@Override
 	public void setTarget(LivingEntity target) {
-		if (isAppeased() && target instanceof Player) {
+		if (isAppeased() && !com.smarthorde.system.AllyHelper.isSymbioteThreat(this) && target instanceof Player) {
 			return;
 		}
 		super.setTarget(target);
@@ -240,13 +238,12 @@ public class VillageGuardEntity extends Monster {
 	}
 
 	private net.minecraft.world.entity.Mob findNearestMonster(ServerLevel level) {
+		if (com.smarthorde.system.AllyHelper.isSymbioteThreat(this)) return null;
 		net.minecraft.world.entity.Mob best = null;
 		double bestDist = Double.MAX_VALUE;
 		for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
 				this.getBoundingBox().inflate(32.0, 16.0, 32.0),
-				e -> e.isAlive() && e instanceof Enemy
-						&& !com.smarthorde.system.AllyHelper.isVillageDefender(e)
-						&& !(e instanceof com.smarthorde.entity.TurretDroneEntity))) {
+				e -> e != this && com.smarthorde.system.AllyHelper.isHostileToVillage(e))) {
 			double d = this.distanceToSqr(m);
 			if (d < bestDist) {
 				bestDist = d;

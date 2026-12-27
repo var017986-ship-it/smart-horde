@@ -175,11 +175,9 @@ public class BuffVillagerEntity extends Monster {
 		this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
 				(living, lvl) -> !isAppeased()));
 		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.Mob.class, 4, false, false,
-				(living, lvl) -> isAppeased() && living instanceof Enemy
-						&& !(living instanceof VillageGuardEntity)
-						&& !(living instanceof SpartanVillagerEntity)
-						&& !(living instanceof BuffVillagerEntity)
-						&& !(living instanceof com.smarthorde.entity.TurretDroneEntity)));
+				(living, lvl) -> isAppeased() && living != this
+						&& !com.smarthorde.system.AllyHelper.isSymbioteThreat(this)
+						&& com.smarthorde.system.AllyHelper.isHostileToVillage(living)));
 	}
 
 	/**
@@ -368,7 +366,7 @@ public class BuffVillagerEntity extends Monster {
 		tickMissileTrails(level);
 
 		// Appeased gentle giant mode: NEVER attacks players & actively hunts nearby monsters!
-		if (isAppeased()) {
+		if (isAppeased() && !com.smarthorde.system.AllyHelper.isSymbioteThreat(this)) {
 			if (this.getTarget() instanceof Player) {
 				this.setTarget(null);
 			}
@@ -377,9 +375,7 @@ public class BuffVillagerEntity extends Monster {
 				double bestD = Double.MAX_VALUE;
 				for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
 						this.getBoundingBox().inflate(32.0, 16.0, 32.0),
-						e -> e.isAlive() && e instanceof Enemy
-								&& !com.smarthorde.system.AllyHelper.isVillageDefender(e)
-								&& !(e instanceof com.smarthorde.entity.TurretDroneEntity))) {
+						e -> e != this && com.smarthorde.system.AllyHelper.isHostileToVillage(e))) {
 					double d = this.distanceToSqr(m);
 					if (d < bestD) { bestD = d; best = m; }
 				}
