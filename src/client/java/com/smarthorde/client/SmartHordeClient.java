@@ -24,6 +24,7 @@ import com.smarthorde.client.renderer.KrakenRenderer;
 import com.smarthorde.client.renderer.LavaCruiserRenderer;
 import com.smarthorde.client.renderer.LimbMechRenderer;
 import com.smarthorde.client.renderer.MagmaWormRenderer;
+import com.smarthorde.client.renderer.MimicRenderer;
 import com.smarthorde.client.renderer.MinerZombieRenderer;
 import com.smarthorde.client.renderer.MiniSkeletonRenderer;
 import com.smarthorde.client.renderer.MobileBaseRenderer;
@@ -123,6 +124,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.CUSTOM_VEHICLE, CustomVehicleRenderer::new);
 		EntityRendererRegistry.register(ModEntities.AUTO_TURRET, AutoTurretRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ZOMBIE_SCIENTIST, ZombieScientistRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MIMIC, MimicRenderer::new);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();

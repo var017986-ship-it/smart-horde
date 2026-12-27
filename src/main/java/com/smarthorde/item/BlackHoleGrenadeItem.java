@@ -45,8 +45,8 @@ public class BlackHoleGrenadeItem extends Item {
 				hole.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
 				hole.setOwner(sp);
 				sl.addFreshEntity(hole);
+				com.smarthorde.system.BlackHoleManager.register(sl, hole, sp.getUUID());
 				sl.playSound(null, player.blockPosition(), SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 1.1f, 0.7f);
-				sp.sendOverlayMessage(Component.literal("§4§l[ПОЖИРАЮЩАЯ ЧЁРНАЯ ДЫРА!] §cРастёт 10 минут, жрёт ВСЕ блоки и игроков → взрыв 300 HP! (3 сек форы!)"));
 				if (!player.isCreative()) {
 					stack.shrink(1);
 					player.getCooldowns().addCooldown(stack, 80);

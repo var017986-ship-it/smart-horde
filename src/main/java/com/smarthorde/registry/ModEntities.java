@@ -14,6 +14,7 @@ import com.smarthorde.entity.JohnCenaCreeperEntity;
 import com.smarthorde.entity.LavaCruiserEntity;
 import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
+import com.smarthorde.entity.MimicEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
 import com.smarthorde.entity.MobileBaseEntity;
@@ -396,6 +397,13 @@ public final class ModEntities {
 					.clientTrackingRange(16)
 	);
 
+	public static final EntityType<MimicEntity> MIMIC = register(
+			"mimic",
+			EntityType.Builder.of(MimicEntity::new, MobCategory.MONSTER)
+					.sized(0.9f, 0.9f)
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -441,5 +449,6 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(CUSTOM_VEHICLE, CustomVehicleEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(AUTO_TURRET, AutoTurretEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZOMBIE_SCIENTIST, ZombieScientistEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MIMIC, MimicEntity.createAttributes());
 	}
 }

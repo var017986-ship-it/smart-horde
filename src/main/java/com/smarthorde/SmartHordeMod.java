@@ -133,6 +133,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.StarkArmorManager.clear();
 			com.smarthorde.system.DroneSlotManager.clear();
 			com.smarthorde.system.OrbitalStrikeManager.clear();
+			com.smarthorde.system.BlackHoleManager.clear();
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
@@ -589,6 +590,23 @@ public class SmartHordeMod implements ModInitializer {
 				zv.addTag(TAG_PROCESSED);
 				if (serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.halfInfectedVillagerSpawnChance) {
 					swapEntity(serverLevel, zv, ModEntities.HALF_INFECTED_VILLAGER);
+				}
+			} else if ((entity instanceof Pig || entity instanceof Chicken)
+					&& (entity.getType() == EntityTypes.PIG || entity.getType() == EntityTypes.CHICKEN)) {
+				entity.addTag(TAG_PROCESSED);
+				if (serverLevel.dimension() == Level.OVERWORLD && serverLevel.getRandom().nextDouble() < 0.022) {
+					boolean isChicken = entity instanceof Chicken;
+					serverLevel.getServer().execute(() -> {
+						if (!entity.isAlive() || entity.isRemoved()) return;
+						var mimic = ModEntities.MIMIC.create(serverLevel, EntitySpawnReason.NATURAL);
+						if (mimic == null) return;
+						mimic.addTag(TAG_PROCESSED);
+						mimic.setDisguise(isChicken ? com.smarthorde.entity.MimicEntity.DISGUISE_CHICKEN : com.smarthorde.entity.MimicEntity.DISGUISE_PIG);
+						mimic.setPos(entity.getX(), entity.getY(), entity.getZ());
+						mimic.setYRot(entity.getYRot());
+						entity.discard();
+						serverLevel.addFreshEntity(mimic);
+					});
 				}
 			}
 		});

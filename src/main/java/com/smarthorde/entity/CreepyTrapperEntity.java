@@ -2,7 +2,6 @@ package com.smarthorde.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -44,14 +43,6 @@ public class CreepyTrapperEntity extends Monster {
 	private int scareCd = 0;
 	private int trapCd = 0;
 	private int scarePoseTicks = 0;
-
-	private static final String[] WHISPERS = {
-			"§4§lОБЕРНИСЬ...",
-			"§c§lЯ ТЕБЯ ВИЖУ!",
-			"§5§lХЕ-ХЕ-ХЕ... ПОПАЛСЯ!",
-			"§4§lНЕ СМОТРИ НАЗАД...",
-			"§c§lСМОТРИ ПОД НОГИ!"
-	};
 
 	public CreepyTrapperEntity(EntityType<? extends CreepyTrapperEntity> type, Level level) {
 		super(type, level);
@@ -155,20 +146,17 @@ public class CreepyTrapperEntity extends Monster {
 			player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 2));
 			level.playSound(null, feet, SoundEvents.SPIDER_AMBIENT, SoundSource.HOSTILE, 1.4f, 0.5f);
 			level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 0.3, player.getZ(), 12, 0.6, 0.2, 0.6, 0.04);
-			player.sendOverlayMessage(Component.literal("§5§l[ЛОВУШКА!] §7Ты влип в паутину..."));
 		} else if (roll == 1) {
 			// Fake hiss & knockback prank mine (zero block grief!)
 			level.playSound(null, feet, SoundEvents.CREEPER_PRIMED, SoundSource.HOSTILE, 1.6f, 0.8f);
 			level.playSound(null, feet, SoundEvents.WITCH_CELEBRATE, SoundSource.HOSTILE, 1.3f, 0.65f);
 			level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.6, player.getZ(), 3, 0.7, 0.4, 0.7, 0.0);
 			player.push((level.getRandom().nextDouble() - 0.5) * 1.1, 0.55, (level.getRandom().nextDouble() - 0.5) * 1.1);
-			player.sendOverlayMessage(Component.literal("§c§lБУМ! §eШут-Траппер тебя разыграл!"));
 		} else {
-			// Darkness & Sculk fog trap
+			// Darkness & Sculk fog trap — pure silence & surprise, NO chat/overlay spoilers!
 			player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0));
 			level.playSound(null, feet, SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1.5f, 0.45f);
 			level.sendParticles(ParticleTypes.SCULK_SOUL, player.getX(), player.getY() + 1.0, player.getZ(), 18, 1.2, 0.8, 1.2, 0.05);
-			player.sendOverlayMessage(Component.literal("§4§lСВЕТ ПОГАС... §7Он где-то рядом."));
 		}
 	}
 
@@ -187,8 +175,6 @@ public class CreepyTrapperEntity extends Monster {
 		player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 90, 0));
 		player.hurtServer(level, level.damageSources().mobAttack(this), 6.0f);
 
-		String whisper = WHISPERS[level.getRandom().nextInt(WHISPERS.length)];
-		player.sendOverlayMessage(Component.literal(whisper));
 		level.sendParticles(ParticleTypes.SCULK_SOUL, this.getX(), this.getY() + 1.4, this.getZ(), 22, 0.5, 0.8, 0.5, 0.08);
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 16, 0.6, 0.8, 0.6, 0.05);
 

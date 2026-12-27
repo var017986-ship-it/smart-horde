@@ -421,7 +421,22 @@ public final class ShowcaseBuilder {
 							t.setPos(player.getX() + player.getLookAngle().x * 8.0, player.getY(), player.getZ() + player.getLookAngle().z * 8.0);
 							t.setTarget(player);
 							player.level().addFreshEntity(t);
-							player.sendSystemMessage(Component.literal("§4§l[Smart Horde] Шут-Траппер заспавнен! §7Обернись... он ставит ловушки и делает скримеры!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("mimic").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 look = player.getLookAngle();
+						Vec3 flat = new Vec3(look.x, 0.0, look.z).normalize();
+						Vec3 right = new Vec3(-flat.z, 0.0, flat.x);
+						for (int i = 0; i < 2; i++) {
+							var m = ModEntities.MIMIC.create(player.level(), EntitySpawnReason.COMMAND);
+							if (m != null) {
+								m.setDisguise(i); // 0 = Pig, 1 = Chicken
+								double side = i == 0 ? -1.8 : 1.8;
+								m.setPos(player.getX() + flat.x * 5.0 + right.x * side, player.getY(), player.getZ() + flat.z * 5.0 + right.z * side);
+								player.level().addFreshEntity(m);
+							}
 						}
 						return 1;
 					}))
