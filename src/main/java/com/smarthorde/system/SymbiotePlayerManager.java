@@ -1014,23 +1014,24 @@ public final class SymbiotePlayerManager {
 		}
 	}
 
-	/** Real 3D Web-Swing (solid blocks ONLY — never sky!) OR Shift+RMB Hard Wall/Floor Web-Pin (6.0s)! */
-	public static void triggerWebShoot(ServerLevel sl, ServerPlayer sp, boolean organic) {
+	/** Real 3D Web-Swing (solid blocks ONLY — never sky!) OR Shift+RMB Hard Wall/Floor Web-Pin (6.0s)! Returns true if a web actually attached. */
+	public static boolean triggerWebShoot(ServerLevel sl, ServerPlayer sp, boolean organic) {
 		PowerData d = getData(sl, sp.getUUID());
 		boolean venomFreeWeb = d.symbiote == VAR_BLACK && d.suitActive;
-		if (organic && d.spider < 2 && !venomFreeWeb) return;
-		if (d.webCd > 0) return;
+		if (organic && d.spider < 2 && !venomFreeWeb) return false;
+		if (d.webCd > 0) return false;
 
 		int webColor = (organic && d.spider < 2 && venomFreeWeb) ? 0xFFE6EEF8 : (organic ? 0xFFFFF2BC : 0xFFFFFFFF);
 		if (sp.isCrouching()) {
 			if (com.smarthorde.entity.WebLineEntity.firePin(sl, sp, webColor)) {
 				d.webCd = 20; // 1.0s cooldown
-				return;
+				return true;
 			}
 			// Fallback if crouched looking at a wall with no enemy: shoot swing!
 		}
-		com.smarthorde.entity.WebLineEntity.fireSwing(sl, sp, webColor);
+		boolean fired = com.smarthorde.entity.WebLineEntity.fireSwing(sl, sp, webColor);
 		d.webCd = 20; // 1.0s cooldown
+		return fired;
 	}
 
 	private static void drawWebLine(ServerLevel sl, Vec3 a, Vec3 b, int color, boolean organic) {

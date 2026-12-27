@@ -397,10 +397,10 @@ public final class ModItems {
 			new Item(baseProps("meteor_boots").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
 	);
 
-	// Symbiotes, Radioactive & Organic Spiders, Web Shooters (v1.6.0)
+	// Symbiotes, Radioactive & Organic Spiders, Web Shooters (v1.6.0; 60 charges v2.1.3)
 	public static final Item WEB_SHOOTER = register(
 			"web_shooter",
-			new WebShooterItem(baseProps("web_shooter").stacksTo(1).durability(800).rarity(Rarity.EPIC))
+			new WebShooterItem(baseProps("web_shooter").stacksTo(1).durability(60).rarity(Rarity.EPIC))
 	);
 	public static final Item RADIOACTIVE_SILK = register(
 			"radioactive_silk",
