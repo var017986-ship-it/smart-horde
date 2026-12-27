@@ -60,6 +60,8 @@ public final class SiegeManager {
 		StarkArmorManager.tick(level);
 		DroneSlotManager.tick(level);
 		BlackHoleManager.tick(level);
+		DisasterManager.tick(level);
+		VillageWarManager.tick(level);
 		com.smarthorde.entity.LimbMechEntity.tickThrownVictims(level);
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
@@ -351,6 +353,16 @@ public final class SiegeManager {
 			if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.MAGMA_BOOTS)) magmaPieces++;
 			if (magmaPieces >= 3) {
 				player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 40, 0, false, false, true));
+			}
+
+			int meteorPieces = 0;
+			if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.METEOR_HELMET)) meteorPieces++;
+			if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.METEOR_CHESTPLATE)) meteorPieces++;
+			if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.METEOR_LEGGINGS)) meteorPieces++;
+			if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.METEOR_BOOTS)) meteorPieces++;
+			if (meteorPieces >= 4) {
+				player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 40, 0, false, false, true));
+				player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 40, 0, false, false, true));
 			}
 		}
 	}

@@ -15,6 +15,7 @@ import com.smarthorde.entity.meme.GigachadZombieEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.item.BuilderStaffItem;
+import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.DroneSlotPayload;
 import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.network.MechDrillPayload;
@@ -123,6 +124,26 @@ public class SmartHordeMod implements ModInitializer {
 				2, 1, 1
 		);
 
+		// Natural spawns for Winter Horde in snowy biomes!
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.FROZEN_PEAKS, Biomes.ICE_SPIKES, Biomes.GROVE),
+				MobCategory.MONSTER,
+				ModEntities.FROST_ZOMBIE,
+				18, 1, 2
+		);
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.FROZEN_PEAKS, Biomes.ICE_SPIKES, Biomes.GROVE),
+				MobCategory.MONSTER,
+				ModEntities.FROST_SPIDER,
+				14, 1, 2
+		);
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.FROZEN_PEAKS, Biomes.ICE_SPIKES, Biomes.GROVE),
+				MobCategory.MONSTER,
+				ModEntities.FROST_ARCHER,
+				12, 1, 2
+		);
+
 		ServerTickEvents.END_LEVEL_TICK.register(SiegeManager::tick);
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			com.smarthorde.system.AbyssalTentacleManager.clear();
@@ -134,6 +155,8 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.DroneSlotManager.clear();
 			com.smarthorde.system.OrbitalStrikeManager.clear();
 			com.smarthorde.system.BlackHoleManager.clear();
+			com.smarthorde.system.DisasterManager.clear();
+			com.smarthorde.system.VillageWarManager.clear();
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
@@ -148,6 +171,7 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(MechJumpPayload.TYPE, MechJumpPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DroneSlotPayload.TYPE, DroneSlotPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(BlizzardSyncPayload.TYPE, BlizzardSyncPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {

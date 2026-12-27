@@ -53,5 +53,41 @@
 				"attenuation_distance": 32
 			}
 		]
+	},
+	"weather.blizzard_wind": {
+		"sounds": [
+			{
+				"name": "smarthorde:blizzard_wind",
+				"stream": true,
+				"attenuation_distance": 40
+			}
+		]
+	},
+	"weather.tornado_wind": {
+		"sounds": [
+			{
+				"name": "smarthorde:tornado_wind",
+				"stream": true,
+				"attenuation_distance": 48
+			}
+		]
+	},
+	"weather.meteor_whistle": {
+		"sounds": [
+			{
+				"name": "smarthorde:meteor_whistle",
+				"stream": true,
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"event.war_horn": {
+		"sounds": [
+			{
+				"name": "smarthorde:war_horn",
+				"stream": true,
+				"attenuation_distance": 64
+			}
+		]
 	}
 }

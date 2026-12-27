@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "S": "smarthorde:meteor_shard",
+    "C": "smarthorde:meteor_core"
+  },
+  "result": {
+    "id": "smarthorde:meteor_chestplate",
+    "count": 1
+  }
+}

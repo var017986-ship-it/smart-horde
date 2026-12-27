@@ -14,6 +14,10 @@ public final class ModSounds {
 	public static final SoundEvent MIMIC_EMERGE = register("entity.mimic.emerge");
 	public static final SoundEvent MIMIC_CHASE = register("entity.mimic.chase");
 	public static final SoundEvent MIMIC_LUNGE = register("entity.mimic.lunge");
+	public static final SoundEvent BLIZZARD_WIND = register("weather.blizzard_wind");
+	public static final SoundEvent TORNADO_WIND = register("weather.tornado_wind");
+	public static final SoundEvent METEOR_WHISTLE = register("weather.meteor_whistle");
+	public static final SoundEvent WAR_HORN = register("event.war_horn");
 
 	private static SoundEvent register(String path) {
 		Identifier id = SmartHordeMod.id(path);

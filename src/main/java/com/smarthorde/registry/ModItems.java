@@ -14,6 +14,7 @@ import com.smarthorde.item.CyborgWolfItem;
 import com.smarthorde.item.GunpowderGrenadeItem;
 import com.smarthorde.item.InfectionScytheItem;
 import com.smarthorde.item.LavaCruiserItem;
+import com.smarthorde.item.MeteorSwordItem;
 import com.smarthorde.item.MinerBoomerangItem;
 import com.smarthorde.item.MobileBaseItem;
 import com.smarthorde.item.ObsidianCleaverItem;
@@ -360,6 +361,36 @@ public final class ModItems {
 			new SilverBoardItem(baseProps("silver_board_item").stacksTo(1).rarity(Rarity.EPIC).fireResistant())
 	);
 
+	// Exclusive 3D Meteorite Loot, Armor & Fiery Shockwave Sword!
+	public static final Item METEOR_SHARD = register(
+			"meteor_shard",
+			new Item(baseProps("meteor_shard").stacksTo(64).rarity(Rarity.RARE).fireResistant())
+	);
+	public static final Item METEOR_CORE = register(
+			"meteor_core",
+			new Item(baseProps("meteor_core").stacksTo(16).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item METEOR_SWORD = register(
+			"meteor_sword",
+			new MeteorSwordItem(baseProps("meteor_sword").sword(OBSIDIAN_TOOL, 7.0f, -2.2f).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item METEOR_HELMET = register(
+			"meteor_helmet",
+			new Item(baseProps("meteor_helmet").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.HELMET).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item METEOR_CHESTPLATE = register(
+			"meteor_chestplate",
+			new Item(baseProps("meteor_chestplate").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.CHESTPLATE).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item METEOR_LEGGINGS = register(
+			"meteor_leggings",
+			new Item(baseProps("meteor_leggings").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.LEGGINGS).rarity(Rarity.EPIC).fireResistant())
+	);
+	public static final Item METEOR_BOOTS = register(
+			"meteor_boots",
+			new Item(baseProps("meteor_boots").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -432,6 +463,13 @@ public final class ModItems {
 							output.accept(ModBlocks.PONTOON_BLOCK_ITEM);
 							output.accept(ModBlocks.ENGINE_BLOCK_ITEM);
 							output.accept(SILVER_BOARD_ITEM);
+							output.accept(METEOR_SHARD);
+							output.accept(METEOR_CORE);
+							output.accept(METEOR_SWORD);
+							output.accept(METEOR_HELMET);
+							output.accept(METEOR_CHESTPLATE);
+							output.accept(METEOR_LEGGINGS);
+							output.accept(METEOR_BOOTS);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

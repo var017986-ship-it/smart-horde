@@ -158,6 +158,10 @@ public final class VillageFortressManager {
 		return false;
 	}
 
+	public static boolean hasFortifiedNear(ServerLevel level, BlockPos pos, int radius) {
+		return isAlreadyFortified(getFortified(level), pos.getX(), pos.getZ(), radius);
+	}
+
 	public static void fortifyCommand(ServerLevel level, ServerPlayer player) {
 		BlockPos c = player.blockPosition();
 		fortifyAt(level, c, 22, true);

@@ -20,6 +20,26 @@ public final class ModArmorMaterials {
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("magma"));
 	public static final ResourceKey<EquipmentAsset> STARK_ASSET =
 			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("stark"));
+	public static final ResourceKey<EquipmentAsset> METEOR_ASSET =
+			ResourceKey.create(EquipmentAssets.ROOT_ID, SmartHordeMod.id("meteor"));
+
+	// Meteorite Armor: forged from fallen 3D Meteors! 30 armor, 4.2 toughness, fire-immune & Resistance I at full set!
+	public static final ArmorMaterial METEOR = new ArmorMaterial(
+			48,
+			Map.of(
+					ArmorType.HELMET, 5,
+					ArmorType.CHESTPLATE, 11,
+					ArmorType.LEGGINGS, 8,
+					ArmorType.BOOTS, 6,
+					ArmorType.BODY, 14
+			),
+			18,
+			SoundEvents.ARMOR_EQUIP_NETHERITE,
+			4.2f,
+			0.20f,
+			ItemTags.REPAIRS_NETHERITE_ARMOR,
+			METEOR_ASSET
+	);
 
 	// Stark Mark-85 Exo-Armor: 28 total armor, toughness 4.0, no slowness, full set grants 100 HP + flight + missiles + Nuke!
 	public static final ArmorMaterial STARK = new ArmorMaterial(

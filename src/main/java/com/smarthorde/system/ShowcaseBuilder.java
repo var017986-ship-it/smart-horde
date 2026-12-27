@@ -440,6 +440,66 @@ public final class ShowcaseBuilder {
 						}
 						return 1;
 					}))
+					.then(Commands.literal("winter").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						Vec3 right = new Vec3(-flat.z, 0.0, flat.x);
+						var z = ModEntities.FROST_ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+						var s = ModEntities.FROST_SPIDER.create(player.level(), EntitySpawnReason.COMMAND);
+						var a = ModEntities.FROST_ARCHER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (z != null) { z.setPos(player.getX() + flat.x * 7.0 - right.x * 2.5, player.getY(), player.getZ() + flat.z * 7.0 - right.z * 2.5); player.level().addFreshEntity(z); }
+						if (s != null) { s.setPos(player.getX() + flat.x * 7.0, player.getY(), player.getZ() + flat.z * 7.0); player.level().addFreshEntity(s); }
+						if (a != null) { a.setPos(player.getX() + flat.x * 9.0 + right.x * 2.5, player.getY(), player.getZ() + flat.z * 9.0 + right.z * 2.5); player.level().addFreshEntity(a); }
+						player.sendSystemMessage(Component.literal("§b[Smart Horde] Зимний отряд заспавнен: Обмороженный, Ледяной Паук и Ледяной Осколочник!"));
+						return 1;
+					}))
+					.then(Commands.literal("tornado").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						var t = ModEntities.TORNADO.create(player.level(), EntitySpawnReason.COMMAND);
+						if (t != null) {
+							t.setPos(player.getX() + flat.x * 18.0, player.getY(), player.getZ() + flat.z * 18.0);
+							player.level().addFreshEntity(t);
+							player.sendSystemMessage(Component.literal("§7§l[Стихия] §f3D-Торнадо сформирован впереди!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("meteor").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						Vec3 impact = player.position().add(flat.scale(18.0));
+						com.smarthorde.system.DisasterManager.spawnMeteorTargeting(player.level(), impact);
+						player.sendSystemMessage(Component.literal("§6§l[Стихия] §eСмотри в небо — летит 3D-Метеорит!"));
+						return 1;
+					}))
+					.then(Commands.literal("blizzard").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						if (com.smarthorde.system.DisasterManager.isBlizzardActive()) {
+							com.smarthorde.system.DisasterManager.stopBlizzard(player.level());
+							player.sendSystemMessage(Component.literal("§b[Стихия] Метель остановлена."));
+						} else {
+							com.smarthorde.system.DisasterManager.startBlizzard(player.level(), 1800);
+							player.sendSystemMessage(Component.literal("§b§l[Стихия] §fНачалась Снежная Буря на 90 сек! Берегись зимних мобов!"));
+						}
+						return 1;
+					}))
+					.then(Commands.literal("war").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						com.smarthorde.system.VillageWarManager.startWar(player.level(), player.blockPosition(), player);
+						return 1;
+					}))
+					.then(Commands.literal("meteorgear").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.METEOR_HELMET));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_CHESTPLATE));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_LEGGINGS));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_BOOTS));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_SWORD));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_SHARD, 8));
+						player.getInventory().add(new ItemStack(ModItems.METEOR_CORE, 2));
+						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выданы Метеоритная броня, Метеоритный клинок, 8 осколков и 2 ядра!"));
+						return 1;
+					}))
 					.then(Commands.literal("garrison").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						VillageFortressManager.spawn25WarriorSquad(player.level(), player, player.blockPosition());

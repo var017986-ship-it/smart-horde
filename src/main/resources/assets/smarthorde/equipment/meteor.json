@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "smarthorde:meteor"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "smarthorde:meteor"
+      }
+    ]
+  }
+}

@@ -11,6 +11,15 @@ import com.smarthorde.client.renderer.BomberZombieRenderer;
 import com.smarthorde.client.renderer.BonkDogeRenderer;
 import com.smarthorde.client.renderer.BuffVillagerRenderer;
 import com.smarthorde.client.renderer.DoppelgangerRenderer;
+import com.smarthorde.client.renderer.FrostArcherRenderer;
+import com.smarthorde.client.renderer.FrostSpiderRenderer;
+import com.smarthorde.client.renderer.FrostZombieRenderer;
+import com.smarthorde.client.renderer.MeteorRenderer;
+import com.smarthorde.client.renderer.SiegeSapperRenderer;
+import com.smarthorde.client.renderer.SkeletonShielderRenderer;
+import com.smarthorde.client.renderer.TornadoRenderer;
+import com.smarthorde.client.renderer.WarCommanderRenderer;
+import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.client.renderer.BuilderCloneRenderer;
 import com.smarthorde.client.renderer.BuilderShardRenderer;
 import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
@@ -125,6 +134,18 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.AUTO_TURRET, AutoTurretRenderer::new);
 		EntityRendererRegistry.register(ModEntities.ZOMBIE_SCIENTIST, ZombieScientistRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MIMIC, MimicRenderer::new);
+		EntityRendererRegistry.register(ModEntities.FROST_ZOMBIE, FrostZombieRenderer::new);
+		EntityRendererRegistry.register(ModEntities.FROST_SPIDER, FrostSpiderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.FROST_ARCHER, FrostArcherRenderer::new);
+		EntityRendererRegistry.register(ModEntities.TORNADO, TornadoRenderer::new);
+		EntityRendererRegistry.register(ModEntities.METEOR, MeteorRenderer::new);
+		EntityRendererRegistry.register(ModEntities.WAR_COMMANDER, WarCommanderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SIEGE_SAPPER, SiegeSapperRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SKELETON_SHIELDER, SkeletonShielderRenderer::new);
+
+		ClientPlayNetworking.registerGlobalReceiver(BlizzardSyncPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> DisasterClient.setBlizzardState(payload.active(), payload.windX(), payload.windZ(), payload.intensity()))
+		);
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
@@ -154,6 +175,7 @@ public class SmartHordeClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			MimicHorrorClient.tick(client);
+			DisasterClient.tick(client);
 			if (client.player == null) {
 				return;
 			}

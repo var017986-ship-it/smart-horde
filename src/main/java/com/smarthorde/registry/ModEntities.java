@@ -9,19 +9,27 @@ import com.smarthorde.entity.CarrierSkeletonEntity;
 import com.smarthorde.entity.CreepyTrapperEntity;
 import com.smarthorde.entity.CustomVehicleEntity;
 import com.smarthorde.entity.CyborgWolfEntity;
+import com.smarthorde.entity.FrostArcherEntity;
+import com.smarthorde.entity.FrostSpiderEntity;
+import com.smarthorde.entity.FrostZombieEntity;
 import com.smarthorde.entity.HalfInfectedVillagerEntity;
 import com.smarthorde.entity.JohnCenaCreeperEntity;
 import com.smarthorde.entity.LavaCruiserEntity;
 import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MagmaWormEntity;
+import com.smarthorde.entity.MeteorEntity;
 import com.smarthorde.entity.MimicEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
 import com.smarthorde.entity.MobileBaseEntity;
 import com.smarthorde.entity.OrbitalBeamEntity;
 import com.smarthorde.entity.OrbitalSatelliteEntity;
+import com.smarthorde.entity.SiegeSapperEntity;
 import com.smarthorde.entity.SilverBoardEntity;
+import com.smarthorde.entity.SkeletonShielderEntity;
+import com.smarthorde.entity.TornadoEntity;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.entity.WarCommanderEntity;
 import com.smarthorde.entity.ZombieScientistEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
@@ -404,6 +412,62 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	// Winter Horde (v1.5.0)
+	public static final EntityType<FrostZombieEntity> FROST_ZOMBIE = register(
+			"frost_zombie",
+			EntityType.Builder.of(FrostZombieEntity::new, MobCategory.MONSTER)
+					.sized(0.72f, 2.15f)
+					.clientTrackingRange(12)
+	);
+	public static final EntityType<FrostSpiderEntity> FROST_SPIDER = register(
+			"frost_spider",
+			EntityType.Builder.of(FrostSpiderEntity::new, MobCategory.MONSTER)
+					.sized(1.5f, 0.95f)
+					.clientTrackingRange(12)
+	);
+	public static final EntityType<FrostArcherEntity> FROST_ARCHER = register(
+			"frost_archer",
+			EntityType.Builder.of(FrostArcherEntity::new, MobCategory.MONSTER)
+					.sized(0.65f, 1.98f)
+					.clientTrackingRange(12)
+	);
+
+	// 3D Natural Disasters (v1.5.0)
+	public static final EntityType<TornadoEntity> TORNADO = register(
+			"tornado",
+			EntityType.Builder.of(TornadoEntity::new, MobCategory.MISC)
+					.sized(3.2f, 16.0f)
+					.fireImmune()
+					.clientTrackingRange(28)
+	);
+	public static final EntityType<MeteorEntity> METEOR = register(
+			"meteor",
+			EntityType.Builder.of(MeteorEntity::new, MobCategory.MISC)
+					.sized(3.0f, 3.0f)
+					.fireImmune()
+					.clientTrackingRange(32)
+	);
+
+	// Smart Village War Army (v1.5.0)
+	public static final EntityType<WarCommanderEntity> WAR_COMMANDER = register(
+			"war_commander",
+			EntityType.Builder.of(WarCommanderEntity::new, MobCategory.MONSTER)
+					.sized(0.85f, 2.45f)
+					.clientTrackingRange(16)
+	);
+	public static final EntityType<SiegeSapperEntity> SIEGE_SAPPER = register(
+			"siege_sapper",
+			EntityType.Builder.of(SiegeSapperEntity::new, MobCategory.MONSTER)
+					.sized(0.65f, 1.98f)
+					.clientTrackingRange(14)
+	);
+	public static final EntityType<SkeletonShielderEntity> SKELETON_SHIELDER = register(
+			"skeleton_shielder",
+			EntityType.Builder.of(SkeletonShielderEntity::new, MobCategory.MONSTER)
+					.sized(0.68f, 2.02f)
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -450,5 +514,11 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(AUTO_TURRET, AutoTurretEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZOMBIE_SCIENTIST, ZombieScientistEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MIMIC, MimicEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(FROST_ZOMBIE, FrostZombieEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(FROST_SPIDER, FrostSpiderEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(FROST_ARCHER, FrostArcherEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(WAR_COMMANDER, WarCommanderEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SIEGE_SAPPER, SiegeSapperEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SKELETON_SHIELDER, SkeletonShielderEntity.createAttributes());
 	}
 }
