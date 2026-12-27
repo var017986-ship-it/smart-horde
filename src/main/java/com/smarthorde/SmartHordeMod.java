@@ -200,7 +200,9 @@ public class SmartHordeMod implements ModInitializer {
 				if (code == 5) {
 					com.smarthorde.system.StarkArmorManager.fireMissiles(sl, player);
 				} else if (code == 14) {
-					com.smarthorde.system.SymbiotePlayerManager.triggerSymbioteWhip(sl, player);
+					com.smarthorde.system.SymbiotePlayerManager.triggerSymbioteAbility(sl, player, false);
+				} else if (code == 18) {
+					com.smarthorde.system.SymbiotePlayerManager.triggerSymbioteAbility(sl, player, true);
 				} else if (code == 15) {
 					com.smarthorde.system.SymbiotePlayerManager.triggerWebShoot(sl, player, true);
 				} else if (code == 16) {

@@ -18,10 +18,12 @@ import com.smarthorde.client.renderer.MeteorRenderer;
 import com.smarthorde.client.renderer.MutatedSpiderRenderer;
 import com.smarthorde.client.renderer.SiegeSapperRenderer;
 import com.smarthorde.client.renderer.SkeletonShielderRenderer;
+import com.smarthorde.client.renderer.SymbioteFxRenderer;
 import com.smarthorde.client.renderer.SymbioteMobLayer;
 import com.smarthorde.client.renderer.SymbiotePlayerLayer;
 import com.smarthorde.client.renderer.SymbioteRenderer;
 import com.smarthorde.client.renderer.TornadoRenderer;
+import com.smarthorde.client.renderer.VenomHandRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
@@ -156,6 +158,8 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.SKELETON_SHIELDER, SkeletonShielderRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE, SymbioteRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MUTATED_SPIDER, MutatedSpiderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.VENOM_HAND, VenomHandRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SYMBIOTE_FX, SymbioteFxRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk(), payload.suitActive()))
@@ -275,7 +279,7 @@ public class SmartHordeClient implements ClientModInitializer {
 				}
 			}
 			while (symbioteWhipKey.consumeClick()) {
-				ClientPlayNetworking.send(new MechDrillPayload(14)); // X = Symbiote Whip Strike!
+				ClientPlayNetworking.send(new MechDrillPayload(client.options.keyShift.isDown() ? 18 : 14)); // X = Ability/Crush | Shift+X = Spin & Hurl!
 			}
 			while (organicWebKey.consumeClick()) {
 				ClientPlayNetworking.send(new MechDrillPayload(15)); // Z = Organic Spider Web Shoot (0.1% Spider)!
@@ -295,7 +299,7 @@ public class SmartHordeClient implements ClientModInitializer {
 					&& ClientPowersState.getSymbiote(client.player.getId()) >= 0
 					&& ClientPowersState.isSuitActive(client.player.getId());
 			if (rmbEmpty && !emptyRmbWasDown) {
-				ClientPlayNetworking.send(new MechDrillPayload(14));
+				ClientPlayNetworking.send(new MechDrillPayload(client.options.keyShift.isDown() ? 18 : 14));
 			}
 			emptyRmbWasDown = rmbEmpty;
 			qWasDown = false;

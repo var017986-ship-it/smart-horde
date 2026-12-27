@@ -5,6 +5,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.entity.SymbioteEntity;
+import com.smarthorde.entity.SymbioteFxEntity;
+import com.smarthorde.entity.VenomHandEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.network.PlayerPowersSyncPayload;
@@ -99,6 +101,7 @@ public final class SymbiotePlayerManager {
 
 	public static void clear() {
 		WORLDS.clear();
+		VenomHandEntity.clearAll();
 		lastSave = 0L;
 	}
 
@@ -169,7 +172,7 @@ public final class SymbiotePlayerManager {
 		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.8f, 0.55f);
 		sl.playSound(null, sp.blockPosition(), ModSounds.MIMIC_LUNGE, SoundSource.PLAYERS, 1.0f, variant == VAR_WHITE ? 1.25f : 0.72f);
 		sl.sendParticles(new DustParticleOptions(variantColorHex(variant), 1.8f), sp.getX(), sp.getY() + 1.0, sp.getZ(), 32, 0.55, 0.8, 0.55, 0.14);
-		sp.sendOverlayMessage(Component.literal("§d§l[СИМБИОТ] §f" + variantName(variant) + " §7| §eПКМ/X§f — способность | §eK§f — снять | §eShift+K§f — выкинуть!"));
+		sp.sendOverlayMessage(Component.literal("§d§l[СИМБИОТ] §f" + variantName(variant) + " §7| §eПКМ/X§f — способность | §eShift+X/ПКМ§f — бросок | §eK§f — снять | §eShift+K§f — выкинуть!"));
 	}
 
 	public static void toggleSuit(ServerLevel sl, ServerPlayer sp) {
@@ -289,6 +292,7 @@ public final class SymbiotePlayerManager {
 
 	public static void tick(ServerLevel sl) {
 		long gt = sl.getGameTime();
+		VenomHandEntity.tickHurled(sl);
 		for (ServerPlayer sp : sl.players()) {
 			if (!sp.isAlive()) continue;
 			PowerData d = getData(sl, sp.getUUID());
@@ -432,13 +436,23 @@ public final class SymbiotePlayerManager {
 			buildTempWall(sl, sp, diff.normalize(), Blocks.OBSIDIAN.defaultBlockState(), 100);
 		}
 
-		// 3. Auto-cast the Symbiote's signature active ability (Acid Pool / Blade-Storm / Pull / Blink!)
-		if (d.whipCd <= 0 && dist <= 15.0) {
-			executeAbility(sl, sp, d, target);
+		// 3. Auto-cast the Symbiote's signature 3D active ability!
+		boolean shielded = target instanceof VillageGuardEntity || target instanceof SpartanVillagerEntity
+				|| (target instanceof Player tp && tp.isBlocking());
+		if (d.whipCd <= 0 && dist <= 14.5) {
+			if (d.symbiote == VAR_BLACK) {
+				if (!VenomHandEntity.hasActiveHand(sl, sp)) {
+					int threats = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(8.0),
+							le -> le != sp && VenomHandEntity.canGrab(sp, le, VAR_BLACK)).size();
+					boolean useThrow = threats >= 2 || shielded;
+					executeAbility(sl, sp, d, target, useThrow);
+				}
+			} else {
+				executeAbility(sl, sp, d, target, false);
+			}
 		}
 
 		// 4. Smart movement: obstacle leap / gap-close / shield-break jump-slam!
-		boolean shielded = target instanceof VillageGuardEntity || target instanceof SpartanVillagerEntity;
 		double desired = shielded ? 2.4 : 2.8;
 		if (dist > desired) {
 			double vy = sp.getDeltaMovement().y;
@@ -474,59 +488,48 @@ public final class SymbiotePlayerManager {
 		sl.playSound(null, base, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.5f, 0.65f);
 	}
 
-	/** Active Symbiote Ability (bound to X key OR empty-hand RMB!) */
+	/** Active Symbiote Ability (bound to X / empty-hand RMB; alt = Shift+X / Shift+RMB!) */
 	public static void triggerSymbioteWhip(ServerLevel sl, ServerPlayer sp) {
-		PowerData d = getData(sl, sp.getUUID());
-		if (d.symbiote < 0 || !d.suitActive || d.whipCd > 0) return;
-		executeAbility(sl, sp, d, null);
+		triggerSymbioteAbility(sl, sp, false);
 	}
 
-	private static void executeAbility(ServerLevel sl, ServerPlayer sp, PowerData d, LivingEntity forcedTarget) {
+	public static void triggerSymbioteAbility(ServerLevel sl, ServerPlayer sp, boolean alt) {
+		PowerData d = getData(sl, sp.getUUID());
+		if (d.symbiote < 0 || !d.suitActive || d.whipCd > 0) return;
+		executeAbility(sl, sp, d, null, alt);
+	}
+
+	private static void executeAbility(ServerLevel sl, ServerPlayer sp, PowerData d, LivingEntity forcedTarget, boolean alt) {
 		int v = d.symbiote;
-		d.whipCd = v == VAR_RED ? 28 : 42;
+		boolean aiCaster = forcedTarget != null;
 		Vec3 eye = sp.getEyePosition();
 		Vec3 look = (forcedTarget != null)
 				? forcedTarget.getEyePosition().subtract(eye).normalize()
 				: sp.getLookAngle().normalize();
 		DustParticleOptions dust = new DustParticleOptions(variantColorHex(v), 1.9f);
-		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.65f);
 
 		if (v == VAR_GREEN) {
-			// GREEN (TOXIN): 3 Exploding Acid Globs -> Lingering Poison III Acid Pool + crouch Slime Shield!
-			if (sp.isCrouching()) {
+			// GREEN (TOXIN): 3 real arcing 3D Acid Globs -> Poison III Acid Pool + 3D emerald spires!
+			d.whipCd = 42;
+			if (alt || sp.isCrouching()) {
 				buildTempWall(sl, sp, look, Blocks.SLIME_BLOCK.defaultBlockState(), 100);
 			}
+			sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.65f);
 			sl.playSound(null, sp.blockPosition(), SoundEvents.SPLASH_POTION_THROW, SoundSource.PLAYERS, 1.6f, 0.65f);
-			Vec3 right = new Vec3(-look.z, 0.0, look.x).normalize();
+			Vec3 right = new Vec3(-look.z, 0.0, look.x);
+			right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+			Vec3 origin = eye.add(look.scale(0.95)).add(0.0, -0.25, 0.0);
 			for (int g = -1; g <= 1; g++) {
-				Vec3 dir = look.add(right.scale(g * 0.14)).normalize();
-				Vec3 impact = eye.add(dir.scale(14.0));
-				BlockHitResult bh = sl.clip(new ClipContext(eye, impact, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, sp));
-				Vec3 hitPt = bh.getType() == HitResult.Type.BLOCK ? bh.getLocation() : eye.add(dir.scale(8.5));
-				for (int i = 1; i <= 12; i++) {
-					Vec3 pt = eye.lerp(hitPt, i / 12.0);
-					sl.sendParticles(dust, pt.x, pt.y - 0.15, pt.z, 3, 0.12, 0.12, 0.12, 0.03);
-				}
-				if (g == 0) {
-					AreaEffectCloud acid = new AreaEffectCloud(sl, hitPt.x, hitPt.y, hitPt.z);
-					acid.setRadius(3.5f);
-					acid.setDuration(100);
-					acid.setCustomParticle(dust);
-					acid.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 2));
-					acid.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
-					sl.addFreshEntity(acid);
-				}
-				for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(hitPt, 5.5, 4.0, 5.5), LivingEntity::isAlive)) {
-					if (hit == sp) continue;
-					hit.hurtServer(sl, sl.damageSources().playerAttack(sp), 14.0f);
-					hit.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 2));
-				}
+				Vec3 dir = look.add(right.scale(g * 0.16)).normalize();
+				Vec3 vel = dir.scale(1.18).add(0.0, 0.24, 0.0);
+				SymbioteFxEntity.spawnAcidGlob(sl, sp, origin, vel, g == 0 ? 1.08f : 0.85f, g == 0, 14.0f, 2);
 			}
 			return;
 		}
 
 		if (v == VAR_PURPLE) {
-			// PURPLE (PHANTOM): Shadow Blink-Strike behind target up to 16 blocks + Invisibility!
+			// PURPLE (PHANTOM): Origin 3D Void Rift -> Blink behind target -> Dest Rift + twin shadow-lances!
+			d.whipCd = 42;
 			LivingEntity tgt = forcedTarget;
 			if (tgt == null) {
 				double best = 16.0;
@@ -539,26 +542,37 @@ public final class SymbiotePlayerManager {
 					}
 				}
 			}
+			Vec3 originRiftPos = sp.position().add(0.0, 1.05, 0.0);
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, sp, originRiftPos, look, 30, 1.0f, 0);
 			if (tgt != null) {
-				Vec3 back = tgt.position().subtract(tgt.getLookAngle().normalize().scale(1.6));
+				Vec3 tgtLook = tgt.getLookAngle();
+				Vec3 flatBack = new Vec3(tgtLook.x, 0.0, tgtLook.z);
+				flatBack = flatBack.lengthSqr() < 1.0E-4 ? look : flatBack.normalize();
+				Vec3 back = tgt.position().subtract(flatBack.scale(1.65));
 				sp.teleportTo(back.x, tgt.getY(), back.z);
 				sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 80, 0, false, false, false));
 				tgt.hurtServer(sl, sl.damageSources().playerAttack(sp), 22.0f);
+				SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, sp,
+						back.add(0.0, 1.1, 0.0), flatBack, 30, 1.12f, 1);
 				sl.sendParticles(ParticleTypes.PORTAL, tgt.getX(), tgt.getY() + 1.0, tgt.getZ(), 28, 0.5, 0.6, 0.5, 0.25);
 				sl.playSound(null, tgt.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.5f, 1.15f);
 			} else {
 				sp.setDeltaMovement(look.scale(1.5).add(0.0, 0.28, 0.0));
 				sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), sp.getDeltaMovement()));
+				sl.playSound(null, sp.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 1.25f);
 			}
 			return;
 		}
 
 		if (v == VAR_WHITE) {
-			// WHITE (ANTI-VENOM): Purification Nova (+12 HP, purges Sculk & heals, 38 dmg to Symbiotes!)
+			// WHITE (ANTI-VENOM): Purification Nova 3D pearl-gold dome + sky pillar + Sculk purge!
+			d.whipCd = 42;
 			sp.heal(12.0f);
 			sp.removeEffect(MobEffects.POISON);
 			sp.removeEffect(MobEffects.WITHER);
 			sp.clearFire();
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_WHITE_PURIFY_NOVA, sp,
+					sp.position().add(0.0, 0.1, 0.0), new Vec3(0.0, 1.0, 0.0), 36, 1.08f, 0);
 			sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.6f, 1.45f);
 			sl.sendParticles(ParticleTypes.END_ROD, sp.getX(), sp.getY() + 1.0, sp.getZ(), 36, 3.0, 1.2, 3.0, 0.12);
 			BlockPos c = sp.blockPosition().below();
@@ -572,6 +586,8 @@ public final class SymbiotePlayerManager {
 				if (hit == sp) continue;
 				if (hit instanceof SymbioteEntity sym && sym.getVariant() != VAR_WHITE) {
 					hit.hurtServer(sl, sl.damageSources().magic(), 38.0f);
+				} else if (SymbioteHostManager.getHostVariant(hit) >= 0 && SymbioteHostManager.getHostVariant(hit) != VAR_WHITE) {
+					hit.hurtServer(sl, sl.damageSources().magic(), 38.0f);
 				} else if (hit instanceof Monster) {
 					hit.hurtServer(sl, sl.damageSources().playerAttack(sp), 14.0f);
 				}
@@ -580,11 +596,15 @@ public final class SymbiotePlayerManager {
 		}
 
 		if (v == VAR_RED) {
-			// RED (CARNAGE): Crimson Blade-Storm AoE cleave + Wither II bleed + forward lunge!
+			// RED (CARNAGE): 3D Crimson Blade-Storm (6 spinning scythes!) + Wither II bleed + forward lunge!
+			d.whipCd = 28;
 			sp.setDeltaMovement(look.scale(1.05).add(0.0, 0.22, 0.0));
 			sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), sp.getDeltaMovement()));
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, sp,
+					sp.position().add(0.0, sp.getBbHeight() * 0.55, 0.0), look, 26, 1.06f, 0);
+			sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.65f);
 			sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.8f, 0.65f);
-			sl.sendParticles(dust, sp.getX(), sp.getY() + 1.1, sp.getZ(), 38, 3.5, 0.9, 3.5, 0.15);
+			sl.sendParticles(dust, sp.getX(), sp.getY() + 1.1, sp.getZ(), 28, 3.2, 0.8, 3.2, 0.14);
 			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.0), LivingEntity::isAlive)) {
 				if (hit == sp) continue;
 				hit.hurtServer(sl, sl.damageSources().playerAttack(sp), 24.0f);
@@ -593,21 +613,23 @@ public final class SymbiotePlayerManager {
 			return;
 		}
 
-		// BLACK (VENOM): Grapple-Slam pull + crouch Obsidian shield wall!
-		if (sp.isCrouching()) {
+		// BLACK (VENOM):
+		// - Normal (X / RMB): crouch looking steep down -> Obsidian shield wall; otherwise GIANT 3D CRUSH HAND!
+		// - Alt (Shift+X / Shift+RMB): GIANT 3D SPIN & HURL HAND (~35-45 blk throw!)
+		if (!alt && !aiCaster && sp.isCrouching() && sp.getXRot() > 50.0f) {
+			d.whipCd = 42;
 			buildTempWall(sl, sp, look, Blocks.OBSIDIAN.defaultBlockState(), 100);
+			sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.55f);
+			sl.sendParticles(dust, sp.getX() + look.x * 2.0, sp.getY() + 0.6, sp.getZ() + look.z * 2.0, 20, 1.2, 0.6, 1.2, 0.12);
+			return;
 		}
-		for (int i = 1; i <= 16; i++) {
-			Vec3 pt = eye.add(look.scale(i * 0.72));
-			sl.sendParticles(dust, pt.x, pt.y - 0.1, pt.z, 3, 0.18, 0.18, 0.18, 0.02);
+		if (VenomHandEntity.hasActiveHand(sl, sp)) {
+			return;
 		}
-		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(eye.add(look.scale(5.5)), 7.0, 4.5, 7.0), LivingEntity::isAlive)) {
-			if (hit == sp) continue;
-			if (hit.position().add(0, 0.8, 0).subtract(eye).normalize().dot(look) < 0.42) continue;
-			hit.hurtServer(sl, sl.damageSources().playerAttack(sp), 18.0f);
-			Vec3 pull = sp.position().subtract(hit.position()).normalize().scale(1.15);
-			hit.push(pull.x, 0.42, pull.z);
-			sl.sendParticles(dust, hit.getX(), hit.getY() + 1.0, hit.getZ(), 14, 0.35, 0.35, 0.35, 0.12);
+		int mode = alt ? VenomHandEntity.MODE_SPIN_THROW : VenomHandEntity.MODE_CRUSH;
+		VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, forcedTarget, look, mode, VAR_BLACK, 1.15f, aiCaster);
+		if (hand != null) {
+			d.whipCd = hand.isDry() ? 26 : (alt ? 54 : 62);
 		}
 	}
 

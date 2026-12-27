@@ -29,8 +29,10 @@ import com.smarthorde.entity.SiegeSapperEntity;
 import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.SkeletonShielderEntity;
 import com.smarthorde.entity.SymbioteEntity;
+import com.smarthorde.entity.SymbioteFxEntity;
 import com.smarthorde.entity.TornadoEntity;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.entity.VenomHandEntity;
 import com.smarthorde.entity.WarCommanderEntity;
 import com.smarthorde.entity.ZombieScientistEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
@@ -482,6 +484,20 @@ public final class ModEntities {
 			EntityType.Builder.of(MutatedSpiderEntity::new, MobCategory.MONSTER)
 					.sized(1.4f, 0.9f)
 					.clientTrackingRange(14)
+	);
+	public static final EntityType<VenomHandEntity> VENOM_HAND = register(
+			"venom_hand",
+			EntityType.Builder.of(VenomHandEntity::new, MobCategory.MISC)
+					.sized(0.8f, 0.8f)
+					.fireImmune()
+					.clientTrackingRange(24)
+	);
+	public static final EntityType<SymbioteFxEntity> SYMBIOTE_FX = register(
+			"symbiote_fx",
+			EntityType.Builder.of(SymbioteFxEntity::new, MobCategory.MISC)
+					.sized(0.6f, 0.6f)
+					.fireImmune()
+					.clientTrackingRange(24)
 	);
 
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {

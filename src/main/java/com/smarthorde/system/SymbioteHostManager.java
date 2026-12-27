@@ -9,7 +9,9 @@ import com.smarthorde.entity.LimbMechEntity;
 import com.smarthorde.entity.MobileBaseEntity;
 import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.SymbioteEntity;
+import com.smarthorde.entity.SymbioteFxEntity;
 import com.smarthorde.entity.TurretDroneEntity;
+import com.smarthorde.entity.VenomHandEntity;
 import com.smarthorde.entity.WarCommanderEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.KrakenEntity;
@@ -25,6 +27,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -59,6 +62,7 @@ public final class SymbioteHostManager {
 
 	private static final Map<UUID, Integer> ATTACK_CDS = new HashMap<>();
 	private static final Map<UUID, Integer> LEAP_CDS = new HashMap<>();
+	private static final Map<UUID, Integer> ABILITY_CDS = new HashMap<>();
 
 	private SymbioteHostManager() {
 	}
@@ -66,6 +70,7 @@ public final class SymbioteHostManager {
 	public static void clear() {
 		ATTACK_CDS.clear();
 		LEAP_CDS.clear();
+		ABILITY_CDS.clear();
 	}
 
 	public static boolean canPossess(LivingEntity le) {
@@ -147,6 +152,7 @@ public final class SymbioteHostManager {
 		broadcast(sl, dead.getId(), -1);
 		ATTACK_CDS.remove(dead.getUUID());
 		LEAP_CDS.remove(dead.getUUID());
+		ABILITY_CDS.remove(dead.getUUID());
 		// 55% chance the living Symbiote crawls out of the slain host looking for a new victim!
 		if (sl.getRandom().nextFloat() < 0.55f) {
 			SymbioteEntity free = ModEntities.SYMBIOTE.create(sl, EntitySpawnReason.CONVERSION);
@@ -174,11 +180,19 @@ public final class SymbioteHostManager {
 				if (target != null) {
 					host.getLookControl().setLookAt(target, 30.0f, 30.0f);
 					double dist = host.distanceTo(target);
-					if (gt % 6 == 0 && dist > 2.2) {
+					boolean handActive = VenomHandEntity.hasActiveHand(sl, host);
+					if (gt % 6 == 0 && dist > 2.2 && !handActive) {
 						host.getNavigation().moveTo(target, 1.32);
 					}
+					int abCd = ABILITY_CDS.getOrDefault(host.getUUID(), 80) - 1;
+					if (abCd <= 0 && dist >= 3.5 && dist <= 13.0 && !handActive) {
+						castHostAbility(sl, host, target, v);
+						abCd = 130 + sl.getRandom().nextInt(51);
+					}
+					ABILITY_CDS.put(host.getUUID(), Math.max(0, abCd));
+
 					int lcd = LEAP_CDS.getOrDefault(host.getUUID(), 0) - 1;
-					if (lcd <= 0 && dist >= 4.0 && dist <= 11.5 && host.onGround()) {
+					if (lcd <= 0 && !handActive && dist >= 4.0 && dist <= 11.5 && host.onGround()) {
 						lcd = v == SymbiotePlayerManager.VAR_PURPLE ? 40 : 68;
 						Vec3 to = target.position().subtract(host.position()).normalize();
 						host.setDeltaMovement(to.x * 0.82, 0.46, to.z * 0.82);
@@ -236,6 +250,69 @@ public final class SymbioteHostManager {
 				}
 			}
 		}
+	}
+
+	private static void castHostAbility(ServerLevel sl, Mob host, LivingEntity target, int v) {
+		Vec3 eye = host.getEyePosition();
+		Vec3 dir = target.getEyePosition().subtract(eye);
+		dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : dir.normalize();
+		float fxScale = 0.72f;
+
+		if (v == SymbiotePlayerManager.VAR_BLACK) {
+			int mode = sl.getRandom().nextFloat() < 0.60f ? VenomHandEntity.MODE_CRUSH : VenomHandEntity.MODE_SPIN_THROW;
+			float handScale = Mth.clamp(host.getBbHeight() * 0.58f, 0.72f, 1.35f);
+			VenomHandEntity.spawn(sl, host, target, dir, mode, v, handScale, true);
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_RED) {
+			host.setDeltaMovement(dir.scale(0.85).add(0.0, 0.24, 0.0));
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, host,
+					host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 26, fxScale, 0);
+			sl.playSound(null, host.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, 0.72f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(4.2), LivingEntity::isAlive)) {
+				if (hit == host || !VenomHandEntity.canGrab(host, hit, v)) continue;
+				hit.hurtServer(sl, sl.damageSources().mobAttack(host), 11.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+			}
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_GREEN) {
+			Vec3 right = new Vec3(-dir.z, 0.0, dir.x);
+			right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+			Vec3 origin = eye.add(dir.scale(0.7));
+			sl.playSound(null, host.blockPosition(), SoundEvents.SPLASH_POTION_THROW, SoundSource.HOSTILE, 1.3f, 0.72f);
+			for (int g = 0; g < 2; g++) {
+				Vec3 d = dir.add(right.scale(g == 0 ? 0.0 : 0.18)).normalize();
+				SymbioteFxEntity.spawnAcidGlob(sl, host, origin, d.scale(0.95).add(0.0, 0.26, 0.0), fxScale, g == 0, 8.0f, 1);
+			}
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_WHITE) {
+			host.heal(8.0f);
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_WHITE_PURIFY_NOVA, host,
+					host.position().add(0.0, 0.1, 0.0), new Vec3(0.0, 1.0, 0.0), 36, fxScale, 0);
+			sl.playSound(null, host.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.2f, 1.4f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(5.5), LivingEntity::isAlive)) {
+				if (hit == host) continue;
+				if ((hit instanceof SymbioteEntity s && s.getVariant() != SymbiotePlayerManager.VAR_WHITE)
+						|| (getHostVariant(hit) >= 0 && getHostVariant(hit) != SymbiotePlayerManager.VAR_WHITE)) {
+					hit.hurtServer(sl, sl.damageSources().magic(), 24.0f);
+				}
+			}
+			return;
+		}
+		// PURPLE (PHANTOM)
+		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, host,
+				host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 30, fxScale, 0);
+		Vec3 tLook = target.getLookAngle();
+		Vec3 flatBack = new Vec3(tLook.x, 0.0, tLook.z);
+		flatBack = flatBack.lengthSqr() < 1.0E-4 ? dir : flatBack.normalize();
+		Vec3 back = target.position().subtract(flatBack.scale(1.5));
+		host.teleportTo(back.x, target.getY(), back.z);
+		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, host,
+				back.add(0.0, host.getBbHeight() * 0.55, 0.0), flatBack, 30, fxScale * 1.05f, 1);
+		target.hurtServer(sl, sl.damageSources().mobAttack(host), 12.0f);
+		sl.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.3f, 1.2f);
 	}
 
 	private static LivingEntity findTarget(ServerLevel sl, Mob host, int v) {

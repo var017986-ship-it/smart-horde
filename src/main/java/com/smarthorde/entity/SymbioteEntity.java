@@ -67,6 +67,7 @@ public class SymbioteEntity extends Monster {
 
 	private BlockPos origin = null;
 	private int leapCd = 50;
+	private int abilityCd = 90;
 
 	public SymbioteEntity(EntityType<? extends SymbioteEntity> type, Level level) {
 		super(type, level);
@@ -206,11 +207,17 @@ public class SymbioteEntity extends Monster {
 			if (best != null) this.setTarget(best);
 		}
 
-		// Predatory leaps
+		// Predatory leaps & signature 3D Symbiote abilities!
+		boolean handActive = isHosted() && VenomHandEntity.hasActiveHand(sl, this);
 		if (this.leapCd > 0) this.leapCd--;
-		if (target != null && target.isAlive() && this.onGround() && this.leapCd <= 0) {
+		if (this.abilityCd > 0) this.abilityCd--;
+		if (target != null && target.isAlive()) {
 			double d = this.distanceTo(target);
-			if (d >= 4.0 && d <= 11.0) {
+			if (isHosted() && !handActive && this.abilityCd <= 0 && d >= 3.5 && d <= 13.0) {
+				castHostedAbility(sl, target, v);
+				this.abilityCd = 130 + sl.getRandom().nextInt(51);
+			}
+			if (this.onGround() && !handActive && this.leapCd <= 0 && d >= 4.0 && d <= 11.0) {
 				this.leapCd = v == SymbiotePlayerManager.VAR_PURPLE ? 38 : 60;
 				Vec3 to = target.position().subtract(this.position()).normalize();
 				this.setDeltaMovement(to.x * 0.85, 0.45, to.z * 0.85);
@@ -250,6 +257,68 @@ public class SymbioteEntity extends Monster {
 				}
 			}
 		}
+	}
+
+	private void castHostedAbility(ServerLevel sl, LivingEntity target, int v) {
+		Vec3 eye = this.getEyePosition();
+		Vec3 dir = target.getEyePosition().subtract(eye);
+		dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : dir.normalize();
+		float fxScale = 0.92f;
+
+		if (v == SymbiotePlayerManager.VAR_BLACK) {
+			int mode = sl.getRandom().nextFloat() < 0.60f ? VenomHandEntity.MODE_CRUSH : VenomHandEntity.MODE_SPIN_THROW;
+			VenomHandEntity.spawn(sl, this, target, dir, mode, v, 1.18f, true);
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_RED) {
+			this.setDeltaMovement(dir.scale(0.95).add(0.0, 0.24, 0.0));
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, this,
+					this.position().add(0.0, 1.3, 0.0), dir, 26, fxScale, 0);
+			sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.6f, 0.68f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(5.0), LivingEntity::isAlive)) {
+				if (hit == this || !VenomHandEntity.canGrab(this, hit, v)) continue;
+				hit.hurtServer(sl, sl.damageSources().mobAttack(this), 14.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+			}
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_GREEN) {
+			Vec3 right = new Vec3(-dir.z, 0.0, dir.x);
+			right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+			Vec3 origin = eye.add(dir.scale(0.8));
+			sl.playSound(null, this.blockPosition(), SoundEvents.SPLASH_POTION_THROW, SoundSource.HOSTILE, 1.4f, 0.68f);
+			for (int g = -1; g <= 1; g++) {
+				Vec3 d = dir.add(right.scale(g * 0.16)).normalize();
+				SymbioteFxEntity.spawnAcidGlob(sl, this, origin, d.scale(1.02).add(0.0, 0.26, 0.0), fxScale, g == 0, 10.0f, 1);
+			}
+			return;
+		}
+		if (v == SymbiotePlayerManager.VAR_WHITE) {
+			this.heal(10.0f);
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_WHITE_PURIFY_NOVA, this,
+					this.position().add(0.0, 0.1, 0.0), new Vec3(0.0, 1.0, 0.0), 36, fxScale, 0);
+			sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.4f, 1.42f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(6.5), LivingEntity::isAlive)) {
+				if (hit == this) continue;
+				if ((hit instanceof SymbioteEntity s && s.getVariant() != SymbiotePlayerManager.VAR_WHITE)
+						|| (SymbioteHostManager.getHostVariant(hit) >= 0 && SymbioteHostManager.getHostVariant(hit) != SymbiotePlayerManager.VAR_WHITE)) {
+					hit.hurtServer(sl, sl.damageSources().magic(), 30.0f);
+				}
+			}
+			return;
+		}
+		// PURPLE (PHANTOM)
+		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, this,
+				this.position().add(0.0, 1.2, 0.0), dir, 30, fxScale, 0);
+		Vec3 tLook = target.getLookAngle();
+		Vec3 flatBack = new Vec3(tLook.x, 0.0, tLook.z);
+		flatBack = flatBack.lengthSqr() < 1.0E-4 ? dir : flatBack.normalize();
+		Vec3 back = target.position().subtract(flatBack.scale(1.6));
+		this.teleportTo(back.x, target.getY(), back.z);
+		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, this,
+				back.add(0.0, 1.2, 0.0), flatBack, 30, fxScale * 1.08f, 1);
+		target.hurtServer(sl, sl.damageSources().mobAttack(this), 15.0f);
+		sl.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.4f, 1.15f);
 	}
 
 	@Override
