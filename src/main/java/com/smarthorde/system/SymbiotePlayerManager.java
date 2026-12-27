@@ -262,10 +262,10 @@ public final class SymbiotePlayerManager {
 		syncToAll(sl, sp, d);
 		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, d.suitActive ? 0.65f : 1.35f);
 		sl.sendParticles(new DustParticleOptions(variantColorHex(d.symbiote), 1.5f), sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.45, 0.65, 0.45, 0.1);
-		int hpText = (int) Math.round(SymbioteSpecies.hpBonus(d.symbiote));
+		int hpText = (int) Math.round(SymbioteSpecies.hpBonus(d.symbiote) * 0.42);
 		sp.sendOverlayMessage(Component.literal(d.suitActive
-				? "§d[СИМБИОТ] §aТрансформация ВКЛ §7(+" + hpText + " HP, +урон, +броня | ПКМ/X — сила)"
-				: "§7[СИМБИОТ] Оболочка скрыта (нажми K чтобы вернуть)"));
+				? "§d[СИМБИОТ] §aКостюм ВКЛ §7(+" + hpText + " HP)"
+				: "§7[СИМБИОТ] Оболочка скрыта (K — вернуть)"));
 	}
 
 	public static void ejectSymbiote(ServerLevel sl, ServerPlayer sp) {
@@ -536,12 +536,6 @@ public final class SymbiotePlayerManager {
 						sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 160, 0, false, false, false));
 						sl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 2.5f, 0.85f);
 						sl.playSound(null, sp.blockPosition(), ModSounds.MIMIC_LUNGE, SoundSource.HOSTILE, 2.0f, 0.65f);
-						SymbioteEntity minion = ModEntities.SYMBIOTE.create(sl, EntitySpawnReason.EVENT);
-						if (minion != null) {
-							minion.setVariant(d.symbiote);
-							minion.setPos(sp.getX() + 1.5, sp.getY() + 0.3, sp.getZ());
-							sl.addFreshEntity(minion);
-						}
 						syncToAll(sl, sp, d);
 					}
 					if (d.berserkTicks > 0 && (d.berserkForced || !sp.isCreative())) {

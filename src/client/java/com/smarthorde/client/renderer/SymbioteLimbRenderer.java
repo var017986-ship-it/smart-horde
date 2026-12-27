@@ -321,6 +321,190 @@ public class SymbioteLimbRenderer extends EntityRenderer<SymbioteLimbEntity, Sym
 			case SymbioteLimbEntity.KIND_ARMOR_COCOON -> submitArmorCocoon(st, ps, collector, tex, swirl, pal, u, w);
 			case SymbioteLimbEntity.KIND_GRAPPLE_TENDRIL -> submitGrappleTendril(st, ps, collector, tex, swirl, pal, u, w);
 			case SymbioteLimbEntity.KIND_DEVOUR_MAW -> submitDevourMaw(st, ps, collector, tex, swirl, pal, u, w);
+			case SymbioteLimbEntity.KIND_SCORN_RAILGUN -> submitScornRailgun(st, ps, collector, tex, swirl, pal, u, w);
+		}
+	}
+
+	/** 8: Colossal 3D Cyber-Railgun (Twin Gauss Rails + Spinning Charge Rings + Multi-Layer Plasma Beam + Jagged Chain Lightning)! */
+	private void submitScornRailgun(State st, PoseStack ps, SubmitNodeCollector collector,
+									Identifier tex, Identifier swirl, float[] pal, float u, float w) {
+		float s = st.scale * 1.15f;
+		float age = st.age;
+		float life = st.life;
+		float fireT = st.actionTick >= 0 ? (float) st.actionTick : 10.0f;
+
+		float deploy = age < 6.0f
+				? easeOutCubic(age / 6.0f)
+				: (age > life - 8.0f ? 1.0f - easeInCubic(Mth.clamp((age - (life - 8.0f)) / 8.0f, 0.0f, 1.0f)) : 1.0f);
+		if (deploy <= 0.02f) return;
+
+		Vec3 aim = safeNorm(st.aimDir, st.flatFwd);
+		Vec3 upH = Math.abs(aim.y) > 0.92 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+		Vec3 right = safeNorm(aim.cross(upH), new Vec3(1.0, 0.0, 0.0));
+		Vec3 up = safeNorm(right.cross(aim), new Vec3(0.0, 1.0, 0.0));
+
+		// Mount slightly right of shoulder so first-person looks like an epic Gauss shoulder cannon!
+		Vec3 mount = st.localFp
+				? st.rightShoulderRel.add(right.scale(0.06)).add(up.scale(0.06)).subtract(aim.scale(0.08))
+				: st.rightShoulderRel.add(right.scale(0.28 * s)).add(up.scale(0.24 * s));
+
+		float recoil = 0.0f;
+		if (age >= fireT && age < fireT + 10.0f) {
+			float rt = (age - fireT) / 10.0f;
+			recoil = (1.0f - easeOutCubic(rt)) * 0.58f * s;
+		}
+		Vec3 gunBase = mount.subtract(aim.scale(recoil));
+		Vec3 muzzle = gunBase.add(aim.scale(2.45 * s * deploy));
+
+		// Sculpted cyber-organic shoulder spine tether
+		Vec3 mid = lerpVec(st.backRel, gunBase, 0.55f).add(right.scale(0.35 * s)).add(up.scale(0.3 * s));
+		submitCurvedLimb(st.backRel, mid, gunBase, 4, 0.16f * s * deploy, 0.24f * s * deploy, tex, swirl, pal, u, w, age, ps, collector, 2);
+
+		// Main Cannon Receiver + Twin Parallel Electromagnetic Rails
+		ps.pushPose();
+		ps.translate(gunBase.x, gunBase.y, gunBase.z);
+		ps.mulPose(buildBasis(aim, new Vec3(0.0, 1.0, 0.0)));
+		ps.scale(s * deploy, s * deploy, s * deploy);
+		submitPartDual(this.cannonBarrel, ps, collector, tex, swirl, u, w);
+
+		// Twin sleek upper & lower Gauss rail blades
+		for (int side : new int[]{-1, 1}) {
+			ps.pushPose();
+			ps.translate(0.0, side * 0.44, 1.15);
+			ps.scale(0.45f, 0.36f, 1.55f);
+			submitPartDual(this.segThick, ps, collector, tex, swirl, u, w);
+			ps.popPose();
+		}
+		// Side radiator wing fins
+		for (int side : new int[]{-1, 1}) {
+			ps.pushPose();
+			ps.translate(side * 0.56, 0.0, 0.55);
+			ps.scale(0.28f, 0.52f, 1.05f);
+			submitPartDual(this.segThick, ps, collector, tex, swirl, u, w);
+			ps.popPose();
+		}
+		ps.popPose();
+
+		final float cr = pal[0], cg = pal[1], cb = pal[2]; // neon cyan
+		final float kr = pal[3], kg = pal[4], kb = pal[5]; // electric violet-white
+
+		// Spinning glowing magnetic charge rings around muzzle
+		final float spin = age * 0.42f;
+		final float chargeFrac = age < fireT ? Mth.clamp(age / fireT, 0.0f, 1.0f) : 1.0f;
+		final float ringR = (age < fireT ? Mth.lerp(chargeFrac, 0.95f, 0.36f) : 0.42f) * s * deploy;
+		final Vec3 ringCenter = gunBase.add(aim.scale(1.68 * s * deploy));
+		final float ageSnap = age;
+		collector.order(2).submitCustomGeometry(ps, RenderTypes.lightning(), (pose, vc) -> {
+			Matrix4f mat = pose.pose();
+			// Glowing core sphere-cross inside the rails
+			float coreSz = (0.14f + 0.18f * chargeFrac) * s * deploy;
+			drawBeamQuad(vc, mat, ringCenter.subtract(aim.scale(0.65 * s)), muzzle, 0.09f * chargeFrac * s, cr, cg, cb, 0.95f);
+			drawRingAt(vc, mat, ringCenter, aim, right, up, ringR * 0.72f, ringR, 18, spin, cr, cg, cb, 0.92f);
+			drawRingAt(vc, mat, gunBase.add(aim.scale(1.05 * s * deploy)), aim, right, up, ringR * 0.62f, ringR * 0.88f, 14, -spin * 1.35f, kr, kg, kb, 0.82f);
+
+			// Jagged charge sparks converging onto the muzzle while charging
+			if (ageSnap < fireT) {
+				for (int i = 0; i < 4; i++) {
+					float a = spin * 1.6f + i * 1.57f;
+					Vec3 outer = ringCenter.add(right.scale(Mth.cos(a) * ringR * 1.15f)).add(up.scale(Mth.sin(a) * ringR * 1.15f));
+					drawLightningArc(vc, mat, outer, muzzle, 4, 0.12f * s, ageSnap + i * 3.1f, cr, cg, cb, 0.9f);
+				}
+			}
+
+			// Firing Phase: HUGE Multi-Layer Plasma Railgun Beam + Helical Ribbons + Jagged Chain Lightning + Impact Rings!
+			if (ageSnap >= fireT && ageSnap < life - 2.0f) {
+				float dt = ageSnap - fireT;
+				float beamLife = Math.max(1.0f, (life - 2.0f) - fireT);
+				float fade = 1.0f - Mth.clamp(dt / beamLife, 0.0f, 1.0f);
+				float pulse = 0.85f + 0.18f * Mth.sin(ageSnap * 3.8f);
+				Vec3 target = st.targetRel;
+				Vec3 bDir = target.subtract(muzzle);
+				double bLen = bDir.length();
+				if (bLen > 0.3) {
+					Vec3 bN = bDir.scale(1.0 / bLen);
+					Vec3 bUpH = Math.abs(bN.y) > 0.92 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+					Vec3 bR = safeNorm(bN.cross(bUpH), right);
+					Vec3 bU = safeNorm(bR.cross(bN), up);
+
+					// 3 concentric beam layers: pure white core, neon cyan plasma, deep violet outer sheath!
+					drawBeamQuad(vc, mat, muzzle, target, 0.11f * fade * pulse * s, 0.96f, 1.0f, 1.0f, 0.98f * fade);
+					drawBeamQuad(vc, mat, muzzle, target, 0.24f * fade * pulse * s, cr, cg, cb, 0.78f * fade);
+					drawBeamQuad(vc, mat, muzzle, target, 0.44f * fade * pulse * s, kr, kg, kb, 0.38f * fade);
+
+					// 2 swirling plasma helices spiraling from muzzle to impact point
+					int hSegs = Math.min(28, Math.max(10, (int) (bLen * 1.4)));
+					for (int h = 0; h < 2; h++) {
+						Vec3 prev = muzzle;
+						for (int k = 1; k <= hSegs; k++) {
+							float ft = k / (float) hSegs;
+							float theta = ft * 14.0f - ageSnap * 0.95f + h * 3.14159f;
+							float hr = (0.38f + 0.18f * Mth.sin(ft * 6.0f)) * s * fade;
+							Vec3 pt = lerpVec(muzzle, target, ft)
+									.add(bR.scale(Mth.cos(theta) * hr))
+									.add(bU.scale(Mth.sin(theta) * hr));
+							drawBeamQuad(vc, mat, prev, pt, 0.055f * fade * s,
+									h == 0 ? cr : kr, h == 0 ? cg : kg, h == 0 ? cb : kb, 0.88f * fade);
+							prev = pt;
+						}
+					}
+
+					// 3 jagged electric lightning arcs leaping around the main beam
+					for (int l = 0; l < 3; l++) {
+						drawLightningArc(vc, mat, muzzle, target, 10, 0.55f * s * fade, ageSnap * 1.7f + l * 4.3f,
+								l == 0 ? 1.0f : cr, l == 0 ? 1.0f : cg, l == 0 ? 1.0f : cb, 0.92f * fade);
+					}
+
+					// Expanding double shockwave rings at the impact point
+					float rOut = (0.6f + easeOutCubic(1.0f - fade) * 4.6f) * s;
+					float rIn = Math.max(0.1f, rOut - 0.85f);
+					drawRingAt(vc, mat, target, bN, bR, bU, rIn, rOut, 22, ageSnap * 0.25f, cr, cg, cb, fade * 0.95f);
+					drawRingAt(vc, mat, target, bN, bR, bU, rIn * 0.65f, rOut * 0.72f, 18, -ageSnap * 0.35f, kr, kg, kb, fade * 0.90f);
+				}
+			}
+			// Supress unused warning
+			if (coreSz < 0) drawBeamQuad(vc, mat, ringCenter, ringCenter, 0, 0, 0, 0, 0);
+		});
+	}
+
+	private static void drawRingAt(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 axis, Vec3 right, Vec3 up,
+								   float rIn, float rOut, int sides, float rot,
+								   float cr, float cg, float cb, float ca) {
+		for (int i = 0; i < sides; i++) {
+			float a0 = rot + (float) (Math.PI * 2.0 * i / sides);
+			float a1 = rot + (float) (Math.PI * 2.0 * (i + 1) / sides);
+			Vec3 d0 = right.scale(Mth.cos(a0)).add(up.scale(Mth.sin(a0)));
+			Vec3 d1 = right.scale(Mth.cos(a1)).add(up.scale(Mth.sin(a1)));
+			Vec3 p0 = center.add(d0.scale(rIn));
+			Vec3 p1 = center.add(d1.scale(rIn));
+			Vec3 p2 = center.add(d1.scale(rOut));
+			Vec3 p3 = center.add(d0.scale(rOut));
+			quad2(vc, mat,
+					(float) p0.x, (float) p0.y, (float) p0.z,
+					(float) p1.x, (float) p1.y, (float) p1.z,
+					(float) p2.x, (float) p2.y, (float) p2.z,
+					(float) p3.x, (float) p3.y, (float) p3.z,
+					cr, cg, cb, ca, cr, cg, cb, 0.0f);
+		}
+	}
+
+	private static void drawLightningArc(VertexConsumer vc, Matrix4f mat, Vec3 a, Vec3 b, int segs,
+										 float jitter, float seed, float cr, float cg, float cb, float ca) {
+		Vec3 d = b.subtract(a);
+		if (d.lengthSqr() < 1.0E-5) return;
+		Vec3 n = d.normalize();
+		Vec3 upH = Math.abs(n.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+		Vec3 r = n.cross(upH).normalize();
+		Vec3 u = r.cross(n).normalize();
+		Vec3 prev = a;
+		for (int i = 1; i <= segs; i++) {
+			Vec3 pt = lerpVec(a, b, i / (float) segs);
+			if (i < segs) {
+				float j1 = Mth.sin(seed * 7.3f + i * 11.9f) * jitter;
+				float j2 = Mth.cos(seed * 5.7f + i * 17.3f) * jitter;
+				pt = pt.add(r.scale(j1)).add(u.scale(j2));
+			}
+			drawBeamQuad(vc, mat, prev, pt, 0.048f, cr, cg, cb, ca);
+			prev = pt;
 		}
 	}
 

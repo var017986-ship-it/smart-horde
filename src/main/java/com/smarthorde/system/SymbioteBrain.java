@@ -994,44 +994,12 @@ public final class SymbioteBrain {
 		}
 	}
 
-	/** Scorn hijacks nearby AutoTurret/TurretDrone (24 blks) + fires cyber-lightning shock! */
+	/** Scorn spawns the colossal 3D Cyber-Railgun construct (spinning coils + layered plasma beam + chain lightning + tech hijack!). */
 	static void castScornCyberShock(ServerLevel sl, ServerPlayer sp, Vec3 look, boolean beamMode) {
-		int hijacked = SymbioteHiveManager.hijackNearbyTech(sl, sp, 24.0);
-		DustParticleOptions cyan = new DustParticleOptions(0xFF00E5FF, 1.7f);
-		DustParticleOptions violet = new DustParticleOptions(0xFF8A3CFF, 1.65f);
-		Vec3 center = sp.position().add(0.0, 1.2, 0.0);
-
-		if (beamMode) {
-			Vec3 eye = sp.getEyePosition();
-			Vec3 end = eye.add(look.scale(24.0));
-			drawColoredBeam(sl, eye.add(0.0, -0.15, 0.0), end, cyan, 26);
-			drawColoredBeam(sl, eye.add(0.0, 0.15, 0.0), end, violet, 20);
-			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(2.2), LivingEntity::isAlive)) {
-				if (!isValidTarget(sp, SymbioteSpecies.VAR_SCORN, hit)) continue;
-				float dmg = isTechOrMetal(hit) ? 36.0f : 20.0f;
-				hit.hurtServer(sl, sl.damageSources().lightningBolt(), dmg);
-				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
-			}
-		} else {
-			double radius = 9.0;
-			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(radius), LivingEntity::isAlive)) {
-				if (!isValidTarget(sp, SymbioteSpecies.VAR_SCORN, hit)) continue;
-				if (hit.distanceToSqr(sp) > radius * radius) continue;
-				float dmg = isTechOrMetal(hit) ? 36.0f : 20.0f;
-				hit.hurtServer(sl, sl.damageSources().lightningBolt(), dmg);
-				drawColoredBeam(sl, center, hit.position().add(0.0, hit.getBbHeight() * 0.55, 0.0), cyan, 12);
-				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.getX(), hit.getY() + hit.getBbHeight() * 0.5, hit.getZ(), 10, 0.35, 0.4, 0.35, 0.16);
-				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
-			}
-		}
-
-		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y, center.z, 28, 2.2, 0.9, 2.2, 0.22);
-		sl.sendParticles(violet, center.x, center.y, center.z, 18, 1.8, 0.8, 1.8, 0.14);
-		sl.playSound(null, sp.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.15f, 1.45f);
-		sl.playSound(null, sp.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.3f, 1.55f);
-		if (hijacked > 0) {
-			sp.sendOverlayMessage(Component.literal("§b[СКОРН] §dВзломано тех. единиц: §f" + hijacked));
-		}
+		Vec3 eye = sp.getEyePosition();
+		Vec3 aimPt = eye.add(look.scale(26.0));
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_SCORN, SymbioteLimbEntity.KIND_SCORN_RAILGUN,
+				aimPt, null, 32, beamMode ? 1.22f : 1.08f);
 	}
 
 	private static boolean isTechOrMetal(LivingEntity le) {
