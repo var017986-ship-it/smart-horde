@@ -44,5 +44,14 @@
 				"attenuation_distance": 32
 			}
 		]
+	},
+	"entity.mimic.lunge": {
+		"sounds": [
+			{
+				"name": "smarthorde:mimic_lunge",
+				"stream": true,
+				"attenuation_distance": 32
+			}
+		]
 	}
 }

@@ -13,6 +13,7 @@ public final class ModSounds {
 	public static final SoundEvent BONK = register("entity.bonk_doge.bonk");
 	public static final SoundEvent MIMIC_EMERGE = register("entity.mimic.emerge");
 	public static final SoundEvent MIMIC_CHASE = register("entity.mimic.chase");
+	public static final SoundEvent MIMIC_LUNGE = register("entity.mimic.lunge");
 
 	private static SoundEvent register(String path) {
 		Identifier id = SmartHordeMod.id(path);

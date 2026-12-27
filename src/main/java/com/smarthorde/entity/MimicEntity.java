@@ -329,7 +329,7 @@ public class MimicEntity extends Monster {
 				double h = Math.max(0.1, Math.hypot(to.x, to.z));
 				this.setDeltaMovement(to.x / h * 0.96, 0.50, to.z / h * 0.96);
 				level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_TENDRIL_CLICKS, SoundSource.HOSTILE, 1.8f, 0.58f);
-				level.playSound(null, this.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.HOSTILE, 1.2f, 0.42f);
+				level.playSound(null, this.blockPosition(), ModSounds.MIMIC_LUNGE, SoundSource.HOSTILE, 2.0f, 0.96f + level.getRandom().nextFloat() * 0.10f);
 			}
 		}
 		if (this.tickCount % 40 == 0 && level.getRandom().nextFloat() < 0.6f) {
