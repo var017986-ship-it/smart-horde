@@ -35,6 +35,7 @@ import com.smarthorde.entity.TornadoEntity;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.VenomHandEntity;
 import com.smarthorde.entity.WarCommanderEntity;
+import com.smarthorde.entity.WebLineEntity;
 import com.smarthorde.entity.ZombieScientistEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
@@ -510,6 +511,13 @@ public final class ModEntities {
 					.sized(0.9f, 0.9f)
 					.fireImmune()
 					.clientTrackingRange(24)
+	);
+	public static final EntityType<WebLineEntity> WEB_LINE = register(
+			"web_line",
+			EntityType.Builder.of(WebLineEntity::new, MobCategory.MISC)
+					.sized(0.4f, 0.4f)
+					.fireImmune()
+					.clientTrackingRange(28)
 	);
 
 	// Symbiote Universe Bosses (v2.0.0)

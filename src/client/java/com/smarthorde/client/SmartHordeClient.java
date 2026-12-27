@@ -25,6 +25,7 @@ import com.smarthorde.client.renderer.SymbiotePlayerLayer;
 import com.smarthorde.client.renderer.SymbioteRenderer;
 import com.smarthorde.client.renderer.TornadoRenderer;
 import com.smarthorde.client.renderer.VenomHandRenderer;
+import com.smarthorde.client.renderer.WebLineRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
@@ -164,6 +165,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE, SymbioteRenderer::new);
 		EntityRendererRegistry.register(ModEntities.MUTATED_SPIDER, MutatedSpiderRenderer::new);
 		EntityRendererRegistry.register(ModEntities.VENOM_HAND, VenomHandRenderer::new);
+		EntityRendererRegistry.register(ModEntities.WEB_LINE, WebLineRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE_FX, SymbioteFxRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE_LIMB, SymbioteLimbRenderer::new);
 		EntityRendererRegistry.register(ModEntities.HYBRID_BOSS, HybridBossRenderer::new);
@@ -301,15 +303,21 @@ public class SmartHordeClient implements ClientModInitializer {
 					ClientPlayNetworking.send(new MechDrillPayload(16)); // K = Toggle Symbiote Suit ON/OFF!
 				}
 			}
-			// Empty-hand RMB triggers Symbiote signature power seamlessly!
+			// Empty-hand RMB: active Symbiote suit -> signature ability; else Organic Spider (tier 2) -> 3D Web Swing / Shift+RMB Pin!
+			boolean hasSymSuit = ClientPowersState.getSymbiote(client.player.getId()) >= 0
+					&& ClientPowersState.isSuitActive(client.player.getId());
+			boolean hasOrgWeb = ClientPowersState.getSpider(client.player.getId()) >= 2;
 			boolean rmbEmpty = client.gui.screen() == null
 					&& client.options.keyUse.isDown()
 					&& client.player.getVehicle() == null
 					&& client.player.getMainHandItem().isEmpty()
-					&& ClientPowersState.getSymbiote(client.player.getId()) >= 0
-					&& ClientPowersState.isSuitActive(client.player.getId());
+					&& (hasSymSuit || hasOrgWeb);
 			if (rmbEmpty && !emptyRmbWasDown) {
-				ClientPlayNetworking.send(new MechDrillPayload(client.options.keyShift.isDown() ? 18 : 14));
+				if (hasSymSuit) {
+					ClientPlayNetworking.send(new MechDrillPayload(client.options.keyShift.isDown() ? 18 : 14));
+				} else {
+					ClientPlayNetworking.send(new MechDrillPayload(15)); // Empty-hand RMB = Organic Web (Shift+RMB = Hard Pin!)
+				}
 			}
 			emptyRmbWasDown = rmbEmpty;
 			qWasDown = false;

@@ -285,11 +285,8 @@ public final class SymbiotePlayerManager {
 		d.spider = tier;
 		save(sl);
 		syncToAll(sl, sp, d);
-		sl.playSound(null, sp.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.PLAYERS, 1.4f, 1.2f);
-		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, sp.getX(), sp.getY() + 1.0, sp.getZ(), 24, 0.5, 0.7, 0.5, 0.15);
-		sp.sendOverlayMessage(Component.literal(tier >= 2
-				? "§6§l[ОРГАНИЧЕСКИЙ ПАУК 0.1%] §fБесконечная органическая паутина на §eZ§f!"
-				: "§c§l[КРАСНЫЙ ПАУК] §fПаучье чутьё, бег по стенам и иммунитет к падению!"));
+		// Silent acquisition — NO spoiler chat/overlay announcement!
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.PLAYERS, 0.7f, 1.35f);
 	}
 
 	public static void clearAll(ServerLevel sl, ServerPlayer sp) {
@@ -413,6 +410,7 @@ public final class SymbiotePlayerManager {
 	public static void tick(ServerLevel sl) {
 		long gt = sl.getGameTime();
 		VenomHandEntity.tickHurled(sl);
+		com.smarthorde.entity.WebLineEntity.tickSafety(sl);
 		for (ServerPlayer sp : sl.players()) {
 			if (!sp.isAlive()) continue;
 			PowerData d = getData(sl, sp.getUUID());
@@ -1001,49 +999,26 @@ public final class SymbiotePlayerManager {
 		}
 	}
 
-	/** Elastic Web-Swing OR Web-Wad Snare/Pull (Web Shooters, 0.1% Organic Spider, AND free Venom organic web!) */
+	/** Real 3D Web-Swing (solid blocks ONLY — never sky!) OR Shift+RMB Hard Wall/Floor Web-Pin (6.0s)! */
 	public static void triggerWebShoot(ServerLevel sl, ServerPlayer sp, boolean organic) {
 		PowerData d = getData(sl, sp.getUUID());
 		boolean venomFreeWeb = d.symbiote == VAR_BLACK && d.suitActive;
 		if (organic && d.spider < 2 && !venomFreeWeb) return;
 		if (d.webCd > 0) return;
-		d.webCd = organic ? 8 : 12;
 
-		int webColor = (organic && d.spider < 2 && venomFreeWeb) ? 0xFFE6EEF8 : (organic ? 0xFFFFEFA8 : 0xFFFFFFFF);
-		Vec3 eye = sp.getEyePosition();
-		Vec3 look = sp.getLookAngle().normalize();
-		Vec3 end = eye.add(look.scale(52.0));
-
+		int webColor = (organic && d.spider < 2 && venomFreeWeb) ? 0xFFE6EEF8 : (organic ? 0xFFFFF2BC : 0xFFFFFFFF);
 		if (sp.isCrouching()) {
-			LivingEntity target = null;
-			double best = 24.0;
-			for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(eye.add(look.scale(10.0)), 14.0, 10.0, 14.0), LivingEntity::isAlive)) {
-				if (le == sp) continue;
-				Vec3 to = le.getEyePosition().subtract(eye);
-				double dist = to.length();
-				if (dist < best && to.normalize().dot(look) > 0.85) {
-					best = dist;
-					target = le;
-				}
-			}
-			if (target != null) {
-				drawWebLine(sl, eye.add(0, -0.2, 0), target.position().add(0, 1.0, 0), webColor, organic);
-				target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 90, 5));
-				Vec3 pull = sp.position().subtract(target.position()).normalize().scale(1.1);
-				target.push(pull.x, 0.38, pull.z);
-				sl.playSound(null, sp.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.2f, 1.7f);
+			if (com.smarthorde.entity.WebLineEntity.firePin(sl, sp, webColor)) {
+				d.webCd = 16;
 				return;
 			}
+			// Fallback if crouched looking at a wall with no enemy: shoot swing!
 		}
-
-		BlockHitResult hit = sl.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, sp));
-		Vec3 anchor = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : eye.add(look.scale(26.0));
-		drawWebLine(sl, eye.add(0, -0.2, 0), anchor, webColor, organic);
-		Vec3 zip = anchor.subtract(sp.position()).normalize().scale(1.65).add(0.0, 0.35, 0.0);
-		sp.setDeltaMovement(zip);
-		sp.fallDistance = 0.0f;
-		sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), sp.getDeltaMovement()));
-		sl.playSound(null, sp.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.1f, 1.55f);
+		if (com.smarthorde.entity.WebLineEntity.fireSwing(sl, sp, webColor)) {
+			d.webCd = organic ? 8 : 10;
+		} else {
+			d.webCd = 6;
+		}
 	}
 
 	private static void drawWebLine(ServerLevel sl, Vec3 a, Vec3 b, int color, boolean organic) {

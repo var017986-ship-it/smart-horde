@@ -163,6 +163,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.SymbioteHostManager.clear();
 			com.smarthorde.system.SymbioteLabsBuilder.clear();
 			com.smarthorde.system.EnderDragonPossessionManager.clear();
+			com.smarthorde.entity.WebLineEntity.clearAll();
 			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
