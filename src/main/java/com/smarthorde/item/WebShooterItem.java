@@ -18,7 +18,12 @@ public class WebShooterItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			var stack = player.getItemInHand(hand);
+			if (player.getCooldowns().isOnCooldown(stack)) {
+				return InteractionResult.FAIL;
+			}
 			SymbiotePlayerManager.triggerWebShoot(sl, sp, false);
+			player.getCooldowns().addCooldown(stack, 20); // 1.0s visual hotbar cooldown
 		}
 		return InteractionResult.SUCCESS;
 	}

@@ -1009,16 +1009,13 @@ public final class SymbiotePlayerManager {
 		int webColor = (organic && d.spider < 2 && venomFreeWeb) ? 0xFFE6EEF8 : (organic ? 0xFFFFF2BC : 0xFFFFFFFF);
 		if (sp.isCrouching()) {
 			if (com.smarthorde.entity.WebLineEntity.firePin(sl, sp, webColor)) {
-				d.webCd = 16;
+				d.webCd = 20; // 1.0s cooldown
 				return;
 			}
 			// Fallback if crouched looking at a wall with no enemy: shoot swing!
 		}
-		if (com.smarthorde.entity.WebLineEntity.fireSwing(sl, sp, webColor)) {
-			d.webCd = organic ? 8 : 10;
-		} else {
-			d.webCd = 6;
-		}
+		com.smarthorde.entity.WebLineEntity.fireSwing(sl, sp, webColor);
+		d.webCd = 20; // 1.0s cooldown
 	}
 
 	private static void drawWebLine(ServerLevel sl, Vec3 a, Vec3 b, int color, boolean organic) {
