@@ -80,6 +80,7 @@ public final class SymbiotePlayerManager {
 
 	private static final Identifier HP_MOD_ID = SmartHordeMod.id("symbiote_max_hp");
 	private static final Identifier DMG_MOD_ID = SmartHordeMod.id("symbiote_attack_dmg");
+	private static final Identifier SPIDER_DMG_MOD_ID = SmartHordeMod.id("spider_attack_dmg");
 	private static final Identifier ARMOR_MOD_ID = SmartHordeMod.id("symbiote_armor");
 	private static final Identifier TOUGH_MOD_ID = SmartHordeMod.id("symbiote_toughness");
 	private static final Identifier KB_MOD_ID = SmartHordeMod.id("symbiote_kb_resist");
@@ -283,10 +284,22 @@ public final class SymbiotePlayerManager {
 		PowerData d = getData(sl, sp.getUUID());
 		if (tier <= d.spider) return;
 		d.spider = tier;
+		applySpiderAttributes(sp, tier);
 		save(sl);
 		syncToAll(sl, sp, d);
 		// Silent acquisition — NO spoiler chat/overlay announcement!
 		sl.playSound(null, sp.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.PLAYERS, 0.7f, 1.35f);
+	}
+
+	private static void applySpiderAttributes(ServerPlayer sp, int spiderTier) {
+		var dmg = sp.getAttribute(Attributes.ATTACK_DAMAGE);
+		if (dmg != null) {
+			dmg.removeModifier(SPIDER_DMG_MOD_ID);
+			if (spiderTier >= 1) {
+				// 1.0 base bare-hand + 6.0 = 7.0 HP per punch (7x normal human strength!)
+				dmg.addPermanentModifier(new AttributeModifier(SPIDER_DMG_MOD_ID, 6.0, AttributeModifier.Operation.ADD_VALUE));
+			}
+		}
 	}
 
 	public static void clearAll(ServerLevel sl, ServerPlayer sp) {
@@ -300,6 +313,7 @@ public final class SymbiotePlayerManager {
 		d.berserkForced = false;
 		SymbioteBrain.reset(sp.getUUID());
 		applySuitAttributes(sp, -1, false);
+		applySpiderAttributes(sp, 0);
 		save(sl);
 		syncToAll(sl, sp, d);
 		sp.sendOverlayMessage(Component.literal("§7Все способности симбиота и паука сброшены."));
@@ -430,6 +444,7 @@ public final class SymbiotePlayerManager {
 			if (d.spider >= 1) {
 				sp.fallDistance = 0.0f;
 				if (gt % 20 == 0) {
+					applySpiderAttributes(sp, d.spider);
 					sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 45, 0, false, false, false));
 					sp.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 45, 1, false, false, false));
 				}

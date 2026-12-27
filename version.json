@@ -1,6 +1,6 @@
 {
-  "version": "2.1.1",
-  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v2.1.1/smarthorde-2.1.1.jar",
-  "sha256": "1c2e3fbf2d365127f092d2fc28a625fb46036c7e9560f7f902b3e537297036d7",
-  "changelog": "v2.1.1: Ровный откат 1 секунда (20 тиков) на всю паутину (раскачка и прилепливание Shift+ПКМ) + визуальный таймер перезарядки на Веб-шутере!"
+  "version": "2.1.2",
+  "downloadUrl": "https://github.com/var017986-ship-it/smart-horde/releases/download/v2.1.2/smarthorde-2.1.2.jar",
+  "sha256": "3b75bbf5a095b2bbd1fbe3ddeb4e3844c42e87cded14303b1627b53590796991",
+  "changelog": "v2.1.2: Сила Человека-паука ×7 — +6.0 к урону (7.0 HP рукой вместо 1.0) для обеих паучьих мутаций (красного и органического паука). Складывается с костюмом симбиота и сохраняется при его снятии."
 }
