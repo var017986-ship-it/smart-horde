@@ -411,11 +411,13 @@ public class SymbioteLimbRenderer extends EntityRenderer<SymbioteLimbEntity, Sym
 				}
 			}
 
-			// Firing Phase: HUGE Multi-Layer Plasma Railgun Beam + Helical Ribbons + Jagged Chain Lightning + Impact Rings!
-			if (ageSnap >= fireT && ageSnap < life - 2.0f) {
+			// Firing Phase: HUGE Sustained Multi-Layer Plasma Railgun Beam + Helical Ribbons + Jagged Chain Lightning + Impact Rings!
+			if (ageSnap >= fireT && ageSnap < life - 6.0f) {
 				float dt = ageSnap - fireT;
-				float beamLife = Math.max(1.0f, (life - 2.0f) - fireT);
-				float fade = 1.0f - Mth.clamp(dt / beamLife, 0.0f, 1.0f);
+				float beamLife = Math.max(1.0f, (life - 6.0f) - fireT);
+				float progress = Mth.clamp(dt / beamLife, 0.0f, 1.0f);
+				// Stay at FULL terrifying brightness for the first 80% of the continuous beam, fade cleanly on the tail!
+				float fade = progress < 0.80f ? 1.0f : 1.0f - (progress - 0.80f) / 0.20f;
 				float pulse = 0.85f + 0.18f * Mth.sin(ageSnap * 3.8f);
 				Vec3 target = st.targetRel;
 				Vec3 bDir = target.subtract(muzzle);

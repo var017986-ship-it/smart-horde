@@ -994,12 +994,12 @@ public final class SymbioteBrain {
 		}
 	}
 
-	/** Scorn spawns the colossal 3D Cyber-Railgun construct (spinning coils + layered plasma beam + chain lightning + tech hijack!). */
+	/** Scorn spawns the colossal 3D Cyber-Railgun construct (continuous 44-blk beam for ~2.5s + spinning coils + chain lightning + tech hijack!). */
 	static void castScornCyberShock(ServerLevel sl, ServerPlayer sp, Vec3 look, boolean beamMode) {
 		Vec3 eye = sp.getEyePosition();
-		Vec3 aimPt = eye.add(look.scale(26.0));
+		Vec3 aimPt = eye.add(look.scale(44.0));
 		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_SCORN, SymbioteLimbEntity.KIND_SCORN_RAILGUN,
-				aimPt, null, 32, beamMode ? 1.22f : 1.08f);
+				aimPt, null, 64, beamMode ? 1.25f : 1.12f);
 	}
 
 	private static boolean isTechOrMetal(LivingEntity le) {

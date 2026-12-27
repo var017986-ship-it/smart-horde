@@ -457,10 +457,13 @@ public class SymbioteLimbEntity extends Entity {
 
 	private void tickScornRailgun(ServerLevel sl, LivingEntity caster, int variant, int age, float scale) {
 		Vec3 eye = caster.getEyePosition();
-		if (age <= 10) {
+		double range = 44.0 * Math.max(1.0, scale * 0.92);
+		int beamEndAge = Math.max(18, getLife() - 8);
+
+		// Track live aim continuously while charging AND while firing the sustained beam!
+		if (age <= beamEndAge) {
 			Vec3 look = safeNorm(caster.getLookAngle(), getAimDir());
 			setAimDir(look);
-			double range = 28.0 * Math.max(1.0, scale * 0.9);
 			var hit = sl.clip(new net.minecraft.world.level.ClipContext(
 					eye, eye.add(look.scale(range)),
 					net.minecraft.world.level.ClipContext.Block.COLLIDER,
@@ -470,75 +473,90 @@ public class SymbioteLimbEntity extends Entity {
 					: eye.add(look.scale(range));
 			setTargetPos(endPt);
 
-			if (age % 2 == 0) {
+			if (age < 10 && age % 2 == 0) {
 				Vec3 right = safeNorm(look.cross(new Vec3(0.0, 1.0, 0.0)), new Vec3(1.0, 0.0, 0.0));
 				Vec3 muzzle = eye.add(right.scale(0.65)).add(look.scale(1.65)).add(0.0, -0.15, 0.0);
-				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzle.x, muzzle.y, muzzle.z, 5, 0.25, 0.25, 0.25, 0.14);
-				sl.sendParticles(new DustParticleOptions(0xFF00E5FF, 1.4f), muzzle.x, muzzle.y, muzzle.z, 4, 0.22, 0.22, 0.22, 0.04);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, muzzle.x, muzzle.y, muzzle.z, 6, 0.28, 0.28, 0.28, 0.16);
+				sl.sendParticles(new DustParticleOptions(0xFF00E5FF, 1.5f), muzzle.x, muzzle.y, muzzle.z, 4, 0.22, 0.22, 0.22, 0.04);
 			}
 		}
 
+		// Opening Heavy Blast at age == 10
 		if (age == 10 && !this.actionDone) {
 			this.actionDone = true;
 			this.entityData.set(DATA_ACTION_TICK, age);
 			Vec3 endPt = getTargetPos();
-			Vec3 startPt = eye.add(getAimDir().scale(1.2));
-
-			sl.playSound(null, caster.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.35f, 1.35f);
-			sl.playSound(null, caster.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.4f, 1.25f);
-			sl.playSound(null, caster.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.35f, 1.65f);
-			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, endPt.x, endPt.y, endPt.z, 32, 1.1, 1.1, 1.1, 0.35);
-			sl.sendParticles(new DustParticleOptions(0xFFB832FF, 2.0f), endPt.x, endPt.y, endPt.z, 22, 0.9, 0.9, 0.9, 0.14);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.45f, 1.25f);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.5f, 1.2f);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.4f, 1.6f);
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, endPt.x, endPt.y, endPt.z, 40, 1.3, 1.3, 1.3, 0.38);
+			sl.sendParticles(new DustParticleOptions(0xFFB832FF, 2.2f), endPt.x, endPt.y, endPt.z, 26, 1.0, 1.0, 1.0, 0.16);
 			sl.sendParticles(ParticleTypes.SONIC_BOOM, endPt.x, endPt.y, endPt.z, 1, 0.0, 0.0, 0.0, 0.0);
 
-			// Slight badass recoil kick
-			Vec3 recoil = getAimDir().scale(-0.34).add(0.0, 0.08, 0.0);
+			Vec3 recoil = getAimDir().scale(-0.32).add(0.0, 0.07, 0.0);
 			caster.push(recoil.x, recoil.y, recoil.z);
 			if (caster instanceof ServerPlayer sp) {
 				sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), sp.getDeltaMovement()));
-				int hijacked = com.smarthorde.system.SymbioteHiveManager.hijackNearbyTech(sl, sp, 24.0);
+				int hijacked = com.smarthorde.system.SymbioteHiveManager.hijackNearbyTech(sl, sp, 28.0);
 				if (hijacked > 0) {
 					sp.sendOverlayMessage(Component.literal("§b[СКОРН] §dВзломано тех. единиц: §f" + hijacked));
 				}
 			}
 
-			// Damage enemies along the 28-block railgun corridor
-			AABB box = new AABB(startPt, endPt).inflate(2.4);
-			Vec3 dir = endPt.subtract(startPt);
-			double len = Math.max(0.1, dir.length());
-			Vec3 dirN = dir.scale(1.0 / len);
-			DamageSource dmgSrc = sl.damageSources().lightningBolt();
-			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
-				if (hit == caster) continue;
-				if (hit instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
-				if (hit instanceof SymbioteEntity sym && sym.getVariant() == variant) continue;
-				if (SymbioteHostManager.getHostVariant(hit) == variant) continue;
-				Vec3 rel = hit.getBoundingBox().getCenter().subtract(startPt);
-				double proj = rel.dot(dirN);
-				if (proj < -0.5 || proj > len + 1.5) continue;
-				double perpDist = rel.subtract(dirN.scale(proj)).length();
-				if (perpDist > 2.6 + hit.getBbWidth() * 0.5) continue;
-				boolean metal = hit instanceof net.minecraft.world.entity.animal.golem.IronGolem
-						|| hit instanceof AutoTurretEntity
-						|| hit instanceof TurretDroneEntity
-						|| hit instanceof CyborgWolfEntity
-						|| hit instanceof LimbMechEntity;
-				hit.hurtServer(sl, dmgSrc, metal ? 44.0f : 28.0f);
-				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.getX(), hit.getY() + hit.getBbHeight() * 0.5, hit.getZ(), 14, 0.35, 0.4, 0.35, 0.22);
-				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
-			}
+			damageRailgunCorridor(sl, caster, variant, eye.add(getAimDir().scale(1.1)), endPt, 45.0f, 70.0f);
 
-			// Chain lightning burst around the impact point (up to 5 nearby enemies)
+			// Chain lightning explosion around opening impact point (up to 6 enemies, 28 dmg)
 			int chained = 0;
-			for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(endPt, 14.0, 10.0, 14.0), LivingEntity::isAlive)) {
-				if (near == caster || chained >= 5) continue;
+			DamageSource dmgSrc = sl.damageSources().lightningBolt();
+			for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(endPt, 16.0, 12.0, 16.0), LivingEntity::isAlive)) {
+				if (near == caster || chained >= 6) continue;
 				if (near instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
 				if (near instanceof SymbioteEntity sym && sym.getVariant() == variant) continue;
-				if (near.position().distanceToSqr(endPt) > 49.0) continue;
-				near.hurtServer(sl, dmgSrc, 18.0f);
-				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, near.getX(), near.getY() + near.getBbHeight() * 0.5, near.getZ(), 10, 0.35, 0.35, 0.35, 0.18);
+				if (near.position().distanceToSqr(endPt) > 64.0) continue;
+				near.setInvulnerableTime(0);
+				near.hurtServer(sl, dmgSrc, 28.0f);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, near.getX(), near.getY() + near.getBbHeight() * 0.5, near.getZ(), 12, 0.35, 0.35, 0.35, 0.2);
+				if (!near.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
 				chained++;
 			}
+		}
+
+		// Continuous Melting Plasma Pulses (every 6 ticks while beam is live!)
+		if (age > 10 && age <= beamEndAge && (age - 10) % 6 == 0) {
+			Vec3 endPt = getTargetPos();
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, endPt.x, endPt.y, endPt.z, 18, 0.75, 0.75, 0.75, 0.24);
+			sl.sendParticles(new DustParticleOptions(0xFF00E5FF, 1.8f), endPt.x, endPt.y, endPt.z, 10, 0.6, 0.6, 0.6, 0.08);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.CONDUIT_AMBIENT_SHORT, SoundSource.PLAYERS, 1.0f, 1.75f);
+			damageRailgunCorridor(sl, caster, variant, eye.add(getAimDir().scale(1.1)), endPt, 18.0f, 28.0f);
+		}
+	}
+
+	private static void damageRailgunCorridor(ServerLevel sl, LivingEntity caster, int variant, Vec3 startPt, Vec3 endPt,
+											  float normalDmg, float metalDmg) {
+		AABB box = new AABB(startPt, endPt).inflate(2.8);
+		Vec3 dir = endPt.subtract(startPt);
+		double len = Math.max(0.1, dir.length());
+		Vec3 dirN = dir.scale(1.0 / len);
+		DamageSource dmgSrc = sl.damageSources().lightningBolt();
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+			if (hit == caster) continue;
+			if (hit instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+			if (hit instanceof SymbioteEntity sym && sym.getVariant() == variant) continue;
+			if (SymbioteHostManager.getHostVariant(hit) == variant) continue;
+			Vec3 rel = hit.getBoundingBox().getCenter().subtract(startPt);
+			double proj = rel.dot(dirN);
+			if (proj < -0.5 || proj > len + 1.8) continue;
+			double perpDist = rel.subtract(dirN.scale(proj)).length();
+			if (perpDist > 2.8 + hit.getBbWidth() * 0.5) continue;
+			boolean metal = hit instanceof net.minecraft.world.entity.animal.golem.IronGolem
+					|| hit instanceof AutoTurretEntity
+					|| hit instanceof TurretDroneEntity
+					|| hit instanceof CyborgWolfEntity
+					|| hit instanceof LimbMechEntity;
+			hit.setInvulnerableTime(0);
+			hit.hurtServer(sl, dmgSrc, metal ? metalDmg : normalDmg);
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.getX(), hit.getY() + hit.getBbHeight() * 0.5, hit.getZ(), 10, 0.35, 0.4, 0.35, 0.2);
+			if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
 		}
 	}
 
