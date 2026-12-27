@@ -107,7 +107,7 @@ public class SymbioteModel extends EntityModel<SymbioteModel.State> {
 					PartPose.offset(0.0f, -13.5f, 0.0f)
 			);
 		}
-		return LayerDefinition.create(mesh, 128, 128);
+		return LayerDefinition.create(mesh, 256, 256);
 	}
 
 	@Override

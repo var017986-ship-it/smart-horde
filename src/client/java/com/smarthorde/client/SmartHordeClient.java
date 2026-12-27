@@ -87,6 +87,8 @@ public class SmartHordeClient implements ClientModInitializer {
 	private static KeyMapping mechSkyBarrageKey;
 	private static KeyMapping symbioteWhipKey;
 	private static KeyMapping organicWebKey;
+	private static KeyMapping toggleSuitKey;
+	private static boolean emptyRmbWasDown = false;
 	private static int mechJumpHeldTicks = 0;
 	private static boolean mechAttackWasDown = false;
 	private static boolean qWasDown = false;
@@ -154,7 +156,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.MUTATED_SPIDER, MutatedSpiderRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
-				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk()))
+				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk(), payload.suitActive()))
 		);
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
@@ -202,6 +204,11 @@ public class SmartHordeClient implements ClientModInitializer {
 		organicWebKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.smarthorde.organic_web",
 				InputConstants.KEY_Z,
+				category
+		));
+		toggleSuitKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.toggle_suit",
+				InputConstants.KEY_K,
 				category
 		));
 
@@ -263,6 +270,24 @@ public class SmartHordeClient implements ClientModInitializer {
 			while (organicWebKey.consumeClick()) {
 				ClientPlayNetworking.send(new MechDrillPayload(15)); // Z = Organic Spider Web Shoot (0.1% Spider)!
 			}
+			while (toggleSuitKey.consumeClick()) {
+				if (client.options.keyShift.isDown()) {
+					ClientPlayNetworking.send(new MechDrillPayload(17)); // Shift+K = Eject Symbiote entity!
+				} else {
+					ClientPlayNetworking.send(new MechDrillPayload(16)); // K = Toggle Symbiote Suit ON/OFF!
+				}
+			}
+			// Empty-hand RMB triggers Symbiote signature power seamlessly!
+			boolean rmbEmpty = client.gui.screen() == null
+					&& client.options.keyUse.isDown()
+					&& client.player.getVehicle() == null
+					&& client.player.getMainHandItem().isEmpty()
+					&& ClientPowersState.getSymbiote(client.player.getId()) >= 0
+					&& ClientPowersState.isSuitActive(client.player.getId());
+			if (rmbEmpty && !emptyRmbWasDown) {
+				ClientPlayNetworking.send(new MechDrillPayload(14));
+			}
+			emptyRmbWasDown = rmbEmpty;
 			qWasDown = false;
 			if ((ridingRv || ridingCustom) && mechDrillKey.consumeClick()) {
 				ClientPlayNetworking.send(new MechDrillPayload(8)); // G = toggle Drill!

@@ -200,6 +200,10 @@ public class SmartHordeMod implements ModInitializer {
 					com.smarthorde.system.SymbiotePlayerManager.triggerSymbioteWhip(sl, player);
 				} else if (code == 15) {
 					com.smarthorde.system.SymbiotePlayerManager.triggerWebShoot(sl, player, true);
+				} else if (code == 16) {
+					com.smarthorde.system.SymbiotePlayerManager.toggleSuit(sl, player);
+				} else if (code == 17) {
+					com.smarthorde.system.SymbiotePlayerManager.ejectSymbiote(sl, player);
 				} else if (code == 6) {
 					com.smarthorde.system.StarkArmorManager.launchNuke(sl, player);
 				} else if (code == 7 && player.getVehicle() instanceof com.smarthorde.entity.LavaCruiserEntity cruiser) {

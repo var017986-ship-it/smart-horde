@@ -148,6 +148,20 @@ public class SymbioteEntity extends Monster {
 		return super.hurtServer(level, source, amount);
 	}
 
+	private static boolean canPossess(LivingEntity le) {
+		if (!(le instanceof net.minecraft.world.entity.Mob)) return false;
+		if (le instanceof SymbioteEntity) return false;
+		// Never swallow mechanical vehicles/drones/turrets or major world bosses
+		if (le instanceof LimbMechEntity || le instanceof CustomVehicleEntity || le instanceof MobileBaseEntity
+				|| le instanceof LavaCruiserEntity || le instanceof AutoTurretEntity || le instanceof TurretDroneEntity
+				|| le instanceof CyborgWolfEntity || le instanceof SilverBoardEntity) return false;
+		if (le instanceof com.smarthorde.entity.boss.KrakenEntity
+				|| le instanceof com.smarthorde.entity.boss.AncientBuilderEntity
+				|| le instanceof com.smarthorde.entity.boss.SilverSurferEntity
+				|| le instanceof WarCommanderEntity) return false;
+		return true;
+	}
+
 	@Override
 	public void tick() {
 		super.tick();
@@ -178,12 +192,13 @@ public class SymbioteEntity extends Monster {
 				if (v == SymbiotePlayerManager.VAR_WHITE) {
 					valid = (le instanceof SymbioteEntity o && o.getVariant() != SymbiotePlayerManager.VAR_WHITE);
 				} else if (!isHosted()) {
-					valid = (le instanceof Pig || le instanceof Cow || le instanceof Sheep || le instanceof Zombie
-							|| le instanceof Skeleton || le instanceof Villager
-							|| (le instanceof Player p && !p.isCreative() && !p.isSpectator()));
+					valid = canPossess(le) || (le instanceof Player p && !p.isCreative() && !p.isSpectator());
 				} else {
 					valid = (le instanceof Player p && !p.isCreative() && !p.isSpectator())
 							|| le instanceof Villager
+							|| le instanceof com.smarthorde.entity.meme.VillageGuardEntity
+							|| le instanceof com.smarthorde.entity.meme.SpartanVillagerEntity
+							|| le instanceof com.smarthorde.entity.meme.BuffVillagerEntity
 							|| (le instanceof SymbioteEntity o && o.getVariant() == SymbiotePlayerManager.VAR_WHITE);
 				}
 				if (!valid) continue;
@@ -242,8 +257,8 @@ public class SymbioteEntity extends Monster {
 	@Override
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
 		// If FREE Symbiote touches a mob -> POSSESS IT into a hulking 120-145 HP host!
-		if (!isHosted() && (target instanceof Pig || target instanceof Cow || target instanceof Sheep
-				|| target instanceof Zombie || target instanceof Skeleton || target instanceof Villager)) {
+		// If FREE Symbiote touches ANY possessable mob (including Guards, Spartans, Buff Villagers, etc.) -> POSSESS!
+		if (!isHosted() && target instanceof LivingEntity le && canPossess(le)) {
 			target.discard();
 			becomeHost(level);
 			GLOBAL_INFECTION_KILLS++;

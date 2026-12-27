@@ -20,15 +20,22 @@ public class SymbioteRenderer extends MobRenderer<SymbioteEntity, SymbioteModel.
 			SmartHordeMod.id("textures/entity/symbiote_green.png"),
 			SmartHordeMod.id("textures/entity/symbiote_purple.png")
 	};
-	private static final Identifier EYES = SmartHordeMod.id("textures/entity/symbiote_eyes.png");
+	private static final Identifier[] EYES = {
+			SmartHordeMod.id("textures/entity/symbiote_black_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_red_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_white_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_green_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_purple_eyes.png")
+	};
 
 	public SymbioteRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new SymbioteModel(SymbioteModel.createBodyLayer().bakeRoot()), 0.7f);
 		this.addLayer(new RenderLayer<>(this) {
 			@Override
 			public void submit(PoseStack ps, SubmitNodeCollector col, int light, SymbioteModel.State st, float yRot, float xRot) {
-				if (!st.hosted || st.variant == 2) return;
-				col.order(1).submitModel(getParentModel(), st, ps, RenderTypes.eyes(EYES), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
+				if (!st.hosted) return;
+				int idx = Math.max(0, Math.min(EYES.length - 1, st.variant));
+				col.order(1).submitModel(getParentModel(), st, ps, RenderTypes.eyes(EYES[idx]), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
 			}
 		});
 	}
