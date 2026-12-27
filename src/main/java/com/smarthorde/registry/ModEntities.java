@@ -30,6 +30,7 @@ import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.SkeletonShielderEntity;
 import com.smarthorde.entity.SymbioteEntity;
 import com.smarthorde.entity.SymbioteFxEntity;
+import com.smarthorde.entity.SymbioteLimbEntity;
 import com.smarthorde.entity.TornadoEntity;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.VenomHandEntity;
@@ -496,6 +497,13 @@ public final class ModEntities {
 			"symbiote_fx",
 			EntityType.Builder.of(SymbioteFxEntity::new, MobCategory.MISC)
 					.sized(0.6f, 0.6f)
+					.fireImmune()
+					.clientTrackingRange(24)
+	);
+	public static final EntityType<SymbioteLimbEntity> SYMBIOTE_LIMB = register(
+			"symbiote_limb",
+			EntityType.Builder.of(SymbioteLimbEntity::new, MobCategory.MISC)
+					.sized(0.9f, 0.9f)
 					.fireImmune()
 					.clientTrackingRange(24)
 	);

@@ -277,6 +277,26 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerFriendlyFireBlock() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			// Symbiote 3D Armor Cocoon: blocks arrows/fire completely and cuts all other incoming damage by 75%!
+			if (entity.level() instanceof ServerLevel sl && !entity.entityTags().contains("smarthorde_cocoon_pass")
+					&& com.smarthorde.entity.SymbioteLimbEntity.isCocoonProtected(entity.getUUID())) {
+				entity.clearFire();
+				if (source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE) || source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+					sl.playSound(null, entity.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0f, 0.7f);
+					sl.sendParticles(ParticleTypes.CRIT, entity.getX(), entity.getY() + 1.1, entity.getZ(), 6, 0.4, 0.5, 0.4, 0.08);
+					return false;
+				}
+				if (amount > 0.5f) {
+					entity.addTag("smarthorde_cocoon_pass");
+					try {
+						entity.hurtServer(sl, source, amount * 0.25f);
+					} finally {
+						entity.removeTag("smarthorde_cocoon_pass");
+					}
+					sl.playSound(null, entity.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 0.9f, 0.55f);
+					return false;
+				}
+			}
 			// Seismic Shield Perfect Parry (within ~0.4s of raising shield!)
 			if (entity instanceof Player player && player.level() instanceof ServerLevel serverLevel
 					&& player.isUsingItem() && player.getUseItem().is(ModItems.SEISMIC_SHIELD)) {

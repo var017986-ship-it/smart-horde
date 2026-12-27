@@ -19,6 +19,7 @@ import com.smarthorde.client.renderer.MutatedSpiderRenderer;
 import com.smarthorde.client.renderer.SiegeSapperRenderer;
 import com.smarthorde.client.renderer.SkeletonShielderRenderer;
 import com.smarthorde.client.renderer.SymbioteFxRenderer;
+import com.smarthorde.client.renderer.SymbioteLimbRenderer;
 import com.smarthorde.client.renderer.SymbioteMobLayer;
 import com.smarthorde.client.renderer.SymbiotePlayerLayer;
 import com.smarthorde.client.renderer.SymbioteRenderer;
@@ -160,6 +161,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.MUTATED_SPIDER, MutatedSpiderRenderer::new);
 		EntityRendererRegistry.register(ModEntities.VENOM_HAND, VenomHandRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE_FX, SymbioteFxRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SYMBIOTE_LIMB, SymbioteLimbRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk(), payload.suitActive()))

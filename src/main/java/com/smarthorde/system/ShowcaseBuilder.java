@@ -513,7 +513,26 @@ public final class ShowcaseBuilder {
 								player.level().addFreshEntity(s);
 							}
 						}
-						player.sendSystemMessage(Component.literal("§d§l[Симбиоты] §fЗаспавнены все 5 видов: Чёрный, Красный, Белый (Анти-Веном), Зелёный, Фиолетовый! §7(ПКМ или подойди к свободному для слияния!)"));
+						player.sendSystemMessage(Component.literal("§d§l[Симбиоты] §fЗаспавнены все 5 видов! §7(По одному: /smarthorde symbiote <black|red|white|green|purple> или /smarthorde bond <цвет>)"));
+						return 1;
+					}))
+					.then(Commands.literal("symbiote")
+							.then(Commands.literal("black").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 0)))
+							.then(Commands.literal("red").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 1)))
+							.then(Commands.literal("white").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 2)))
+							.then(Commands.literal("green").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 3)))
+							.then(Commands.literal("purple").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 4))))
+					.then(Commands.literal("bond")
+							.then(Commands.literal("black").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 0)))
+							.then(Commands.literal("red").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 1)))
+							.then(Commands.literal("white").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 2)))
+							.then(Commands.literal("green").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 3)))
+							.then(Commands.literal("purple").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 4))))
+					.then(Commands.literal("berserk").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						if (player.level() instanceof ServerLevel sl) {
+							com.smarthorde.system.SymbiotePlayerManager.forceBerserk(sl, player, 200);
+						}
 						return 1;
 					}))
 					.then(Commands.literal("redspider").executes(ctx -> {
@@ -965,6 +984,28 @@ public final class ShowcaseBuilder {
 			level.addFreshEntity(zombie);
 			player.sendSystemMessage(Component.literal("§e[Smart Horde] Про-зомби со щитом заспавнен! Бей спереди или топором, чтобы сбить блок."));
 		}
+	}
+
+	private static int spawnOneSymbiote(ServerPlayer player, int variant) {
+		Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z);
+		if (flat.lengthSqr() < 1.0E-4) flat = new Vec3(0.0, 0.0, 1.0);
+		flat = flat.normalize();
+		var s = ModEntities.SYMBIOTE.create(player.level(), EntitySpawnReason.COMMAND);
+		if (s != null) {
+			s.setVariant(variant);
+			s.setPos(player.getX() + flat.x * 5.0, player.getY(), player.getZ() + flat.z * 5.0);
+			player.level().addFreshEntity(s);
+		}
+		String name = com.smarthorde.system.SymbiotePlayerManager.variantName(variant);
+		player.sendSystemMessage(Component.literal("§d§l[Симбиот] §fЗаспавнен: §e" + name + " §7(подойди или ПКМ для слияния)"));
+		return 1;
+	}
+
+	private static int bondOneSymbiote(ServerPlayer player, int variant) {
+		if (player.level() instanceof ServerLevel sl) {
+			com.smarthorde.system.SymbiotePlayerManager.bondSymbiote(sl, player, variant);
+		}
+		return 1;
 	}
 
 	private record Entry(String label, EntityType<? extends Mob> type, Consumer<Mob> customizer) {

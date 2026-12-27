@@ -168,6 +168,10 @@ public class VenomHandEntity extends Entity {
 		HURLED_VICTIMS.clear();
 	}
 
+	public static boolean hasActiveHand(UUID casterId) {
+		return casterId != null && ACTIVE_BY_CASTER.containsKey(casterId);
+	}
+
 	public static boolean hasActiveHand(ServerLevel sl, LivingEntity caster) {
 		HeldEntry entry = ACTIVE_BY_CASTER.get(caster.getUUID());
 		if (entry == null) return false;
@@ -178,6 +182,37 @@ public class VenomHandEntity extends Entity {
 			ACTIVE_BY_CASTER.remove(caster.getUUID());
 			return false;
 		}
+		return true;
+	}
+
+	/**
+	 * Combo finisher: if caster's active VenomHand is holding a non-boss target in PHASE_HOLD (MODE_CRUSH),
+	 * release & discard the hand cleanly (restoring noGravity) and spawn the 3D Devour Maw on the victim!
+	 */
+	public static boolean tryDevourHeld(ServerLevel sl, LivingEntity caster) {
+		if (sl == null || caster == null || !caster.isAlive()) return false;
+		HeldEntry entry = ACTIVE_BY_CASTER.get(caster.getUUID());
+		if (entry == null || !entry.dimension().equals(sl.dimension())) return false;
+		Entity handEnt = sl.getEntity(entry.handUuid());
+		if (!(handEnt instanceof VenomHandEntity hand) || hand.isRemoved() || !hand.isAlive()) {
+			restoreOrphanGravity(sl, entry);
+			ACTIVE_BY_CASTER.remove(caster.getUUID());
+			return false;
+		}
+		if (hand.isDry() || hand.getMode() != MODE_CRUSH || hand.getPhase() != PHASE_HOLD) {
+			return false;
+		}
+		LivingEntity target = hand.resolveTarget(sl);
+		if (target == null || !target.isAlive() || target.isRemoved() || target.level() != sl) {
+			return false;
+		}
+		if (SymbioteLimbEntity.isBossExcluded(target)) {
+			return false;
+		}
+		Vec3 mawPos = target.getEyePosition();
+		int var = hand.casterVariant >= 0 ? hand.casterVariant : SymbiotePlayerManager.VAR_BLACK;
+		hand.releaseAndDiscard(sl);
+		SymbioteLimbEntity.spawn(sl, caster, var, SymbioteLimbEntity.KIND_DEVOUR_MAW, mawPos, target, 22, 1.25f);
 		return true;
 	}
 
