@@ -48,6 +48,7 @@ public class OrbitalDesignatorItem extends Item {
 
 	@Override
 	public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(level)) return;
 		if (!(entity instanceof ServerPlayer sp)) return;
 		if (slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND) return;
 		if (level.getGameTime() % 4 != 0) return;
@@ -75,6 +76,10 @@ public class OrbitalDesignatorItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§c[Орбиталка] Доступна только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			OrbitalStrikeManager.requestStrike(sl, sp, raycastTarget(sl, sp));
 		}
 		return InteractionResult.SUCCESS;

@@ -10,7 +10,9 @@
 		"EndermanSmartMixin",
 		"MobFriendlyFireMixin",
 		"ProjectileAllyMixin",
-		"NoiseHooksMixin"
+		"NoiseHooksMixin",
+		"NetherPortalModeMixin",
+		"EndPortalModeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

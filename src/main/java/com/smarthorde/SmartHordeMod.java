@@ -22,7 +22,10 @@ import com.smarthorde.network.SymbioteHostSyncPayload;
 import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
+import com.smarthorde.network.OpenModeMenuPayload;
+import com.smarthorde.network.SelectModePayload;
 import com.smarthorde.network.StaffActionPayload;
+import com.smarthorde.system.GameModeManager;
 import com.smarthorde.registry.ModBlocks;
 import com.smarthorde.registry.ModEntities;
 import com.smarthorde.registry.ModItems;
@@ -103,6 +106,7 @@ public class SmartHordeMod implements ModInitializer {
 		registerNoiseEvents();
 		registerMobEnhancementsAndVariants();
 		ShowcaseBuilder.init();
+		GameModeManager.init();
 
 		// Rare natural spawn of the colossal Kraken in deep oceans
 		BiomeModifications.addSpawn(
@@ -167,6 +171,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
+			GameModeManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
 
@@ -178,10 +183,12 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(MechDrillPayload.TYPE, MechDrillPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(MechJumpPayload.TYPE, MechJumpPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DroneSlotPayload.TYPE, DroneSlotPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(SelectModePayload.TYPE, SelectModePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BlizzardSyncPayload.TYPE, BlizzardSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlayerPowersSyncPayload.TYPE, PlayerPowersSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SymbioteHostSyncPayload.TYPE, SymbioteHostSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OpenModeMenuPayload.TYPE, OpenModeMenuPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
@@ -276,7 +283,8 @@ public class SmartHordeMod implements ModInitializer {
 		});
 
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
-			if (entity instanceof EnderDragon && entity.level() instanceof ServerLevel serverLevel) {
+			if (entity instanceof EnderDragon && entity.level() instanceof ServerLevel serverLevel
+					&& GameModeManager.isFullMode(serverLevel)) {
 				if (!ModConfig.INSTANCE.ancientBuilderUnlocked) {
 					ModConfig.INSTANCE.ancientBuilderUnlocked = true;
 					ModConfig.save();
@@ -290,6 +298,10 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerFriendlyFireBlock() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			// Hub lobby is completely invulnerable (no PvP, fall, or void damage)
+			if (GameModeManager.isHub(entity.level())) {
+				return false;
+			}
 			// Symbiote 11-Variant Immunities: Arrows (Red/Toxin/Riot/Hybrid) & Full Fire (White/Scorn)
 			if (entity instanceof ServerPlayer symP && symP.level() instanceof ServerLevel slSym) {
 				if (source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)
@@ -382,6 +394,9 @@ public class SmartHordeMod implements ModInitializer {
 	private void registerInfectionHandler() {
 		// 1% Second Life: defeated regular Zombie awakens into a giant Super Saiyan Gigachad!
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, damageSource, damageAmount) -> {
+			if (!GameModeManager.isFullMode(entity.level())) {
+				return true;
+			}
 			if (entity.level() instanceof ServerLevel serverLevel
 					&& entity.getType() == EntityTypes.ZOMBIE
 					&& entity instanceof Zombie deadZombie
@@ -485,7 +500,8 @@ public class SmartHordeMod implements ModInitializer {
 			}
 			// Only trigger the 25-warrior village alarm when a player attacks a REAL Villager or Iron Golem!
 			// (Never re-trigger alarms when fighting guards far away from any village!)
-			if ((entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM)
+			if (GameModeManager.isFullMode(serverLevel)
+					&& (entity.getType() == EntityTypes.VILLAGER || entity.getType() == EntityTypes.IRON_GOLEM)
 					&& damageSource.getEntity() instanceof Player attacker
 					&& !attacker.isCreative() && !attacker.isSpectator()) {
 				com.smarthorde.system.VillageFortressManager.triggerAlarm(serverLevel, attacker, entity.blockPosition());
@@ -515,6 +531,18 @@ public class SmartHordeMod implements ModInitializer {
 
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
 			if (!(entity.level() instanceof ServerLevel serverLevel)) {
+				return;
+			}
+			// BUTCHER KNIFE harvests 1-3 stackable Mob Limbs from killed monsters in BOTH playable modes!
+			if (!GameModeManager.isHub(serverLevel)
+					&& damageSource.getEntity() instanceof Player killer
+					&& killer.getMainHandItem().is(ModItems.BUTCHER_KNIFE)
+					&& (entity instanceof Zombie || entity instanceof Skeleton || entity instanceof Creeper || entity instanceof Mob)
+					&& !(entity instanceof Player)) {
+				int dropCount = 1 + serverLevel.getRandom().nextInt(3);
+				entity.spawnAtLocation(serverLevel, new ItemStack(ModItems.MOB_LIMB, dropCount));
+			}
+			if (!GameModeManager.isFullMode(serverLevel)) {
 				return;
 			}
 			// After a hunted player dies, the Buff Villager & Spartan Villager stop hunting them until provoked again!
@@ -559,14 +587,7 @@ public class SmartHordeMod implements ModInitializer {
 				WorldEventsDirector.scheduleObsidianGolem(serverLevel, sp, entity.blockPosition());
 			}
 			// BUTCHER KNIFE harvests 1-3 stackable Mob Limbs from killed monsters!
-			if (damageSource.getEntity() instanceof Player killer
-					&& killer.getMainHandItem().is(ModItems.BUTCHER_KNIFE)
-					&& (entity instanceof Zombie || entity instanceof Skeleton || entity instanceof Creeper || entity instanceof Mob)) {
-				if (!(entity instanceof Player)) {
-					int dropCount = 1 + serverLevel.getRandom().nextInt(3);
-					entity.spawnAtLocation(serverLevel, new ItemStack(ModItems.MOB_LIMB, dropCount));
-				}
-			}
+			// (handled above for both FUN and FULL modes)
 			if (!(damageSource.getEntity() instanceof Zombie killer)) {
 				return;
 			}
@@ -618,23 +639,27 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerNoiseEvents() {
 		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
-			if (world instanceof ServerLevel serverLevel && !player.isCreative() && !player.isSpectator()) {
+			if (world instanceof ServerLevel serverLevel && GameModeManager.isFullMode(serverLevel) && !player.isCreative() && !player.isSpectator()) {
 				NoiseManager.emit(serverLevel, pos, ModConfig.INSTANCE.noiseBlockRadius);
 			}
 		});
 
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			if (world instanceof ServerLevel serverLevel) {
-				if (!player.isCreative() && !player.isSpectator()
+				if (GameModeManager.isHub(serverLevel)) {
+					return InteractionResult.PASS;
+				}
+				boolean isFull = GameModeManager.isFullMode(serverLevel);
+				if (isFull && !player.isCreative() && !player.isSpectator()
 						&& !player.isCrouching() && !player.isSteppingCarefully()) {
 					NoiseManager.emit(serverLevel, hitResult.getBlockPos(), ModConfig.INSTANCE.noiseInteractRadius);
 				}
 				// Ringing a Bell purges non-White Symbiotes nearby!
-				if (world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BELL)) {
+				if (isFull && world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BELL)) {
 					com.smarthorde.system.SymbiotePlayerManager.onBellRungNear(serverLevel, hitResult.getBlockPos());
 				}
 				// Right-clicking Lodestone Altar of Knull with ABYSS_SEAL summons God Knull!
-				if (world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.LODESTONE)
+				if (isFull && world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.LODESTONE)
 						&& player.getItemInHand(hand).is(ModItems.ABYSS_SEAL)) {
 					if (!player.isCreative()) player.getItemInHand(hand).shrink(1);
 					var knull = ModEntities.KNULL.create(serverLevel, EntitySpawnReason.EVENT);
@@ -658,7 +683,7 @@ public class SmartHordeMod implements ModInitializer {
 					}
 				}
 				// Bed Nightmare check when using a bed at night inside an unlocked/open house!
-				if (world.getBlockState(hitResult.getBlockPos()).is(BlockTags.BEDS) && player instanceof ServerPlayer sp) {
+				if (isFull && world.getBlockState(hitResult.getBlockPos()).is(BlockTags.BEDS) && player instanceof ServerPlayer sp) {
 					long tod = serverLevel.getOverworldClockTime() % 24000L;
 					if (tod >= 12500L && tod <= 23500L) {
 						serverLevel.getServer().execute(() -> WorldEventsDirector.handleBedNightmare(serverLevel, sp, hitResult.getBlockPos()));
@@ -679,12 +704,12 @@ public class SmartHordeMod implements ModInitializer {
 		});
 
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
-			if (entity.level() instanceof ServerLevel serverLevel) {
+			if (entity.level() instanceof ServerLevel serverLevel && GameModeManager.isFullMode(serverLevel)) {
 				com.smarthorde.system.SymbioteHostManager.onDeath(serverLevel, entity);
 			}
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
-			if (entity.level() instanceof ServerLevel serverLevel) {
+			if (entity.level() instanceof ServerLevel serverLevel && GameModeManager.isFullMode(serverLevel)) {
 				if (com.smarthorde.system.SymbioteHostManager.getHostVariant(entity) >= 0
 						&& (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION))) {
 					float fMult = com.smarthorde.system.SymbioteHostManager.getFireMultiplier(entity);
@@ -695,7 +720,7 @@ public class SmartHordeMod implements ModInitializer {
 					}
 				}
 			}
-			if (entity.level() instanceof ServerLevel serverLevel && source.getEntity() instanceof Player player) {
+			if (entity.level() instanceof ServerLevel serverLevel && GameModeManager.isFullMode(serverLevel) && source.getEntity() instanceof Player player) {
 				if (!player.isCreative() && !player.isSpectator()) {
 					NoiseManager.emit(serverLevel, player.blockPosition(), ModConfig.INSTANCE.noiseAttackRadius);
 				}
@@ -709,6 +734,23 @@ public class SmartHordeMod implements ModInitializer {
 	private void registerMobEnhancementsAndVariants() {
 		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
 			if (!(world instanceof ServerLevel serverLevel)) {
+				return;
+			}
+			// In HUB: purge any stray mobs immediately!
+			if (GameModeManager.isHub(serverLevel)) {
+				if (entity instanceof Mob) {
+					serverLevel.getServer().execute(entity::discard);
+				}
+				return;
+			}
+			// In FUN ("Обычный / Приколы"): block hardcore biome-mod mobs (Kraken, Magma Worm, Creepy Trapper, Frost Horde)
+			// and skip all apocalypse/hardcore mob replacements!
+			if (!GameModeManager.isFullMode(serverLevel)) {
+				EntityType<?> t = entity.getType();
+				if (t == ModEntities.KRAKEN || t == ModEntities.MAGMA_WORM || t == ModEntities.CREEPY_TRAPPER
+						|| t == ModEntities.FROST_ZOMBIE || t == ModEntities.FROST_SPIDER || t == ModEntities.FROST_ARCHER) {
+					serverLevel.getServer().execute(entity::discard);
+				}
 				return;
 			}
 			// One-time natural variant replacement on freshly spawned vanilla mobs

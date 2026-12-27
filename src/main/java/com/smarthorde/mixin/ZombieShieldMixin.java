@@ -42,6 +42,7 @@ public abstract class ZombieShieldMixin extends Monster {
 
 	@Inject(method = "populateDefaultEquipmentSlots", at = @At("TAIL"))
 	private void smarthorde$equipShield(RandomSource random, DifficultyInstance difficulty, CallbackInfo ci) {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(this.level())) return;
 		Zombie self = (Zombie) (Object) this;
 		if (self instanceof MinerZombieEntity || self.isBaby()) {
 			return;
@@ -53,7 +54,7 @@ public abstract class ZombieShieldMixin extends Monster {
 
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void smarthorde$proShieldBehavior(CallbackInfo ci) {
-		if (this.level().isClientSide() || this.isNoAi() || !this.isAlive()) {
+		if (this.level().isClientSide() || !com.smarthorde.system.GameModeManager.isFullMode(this.level()) || this.isNoAi() || !this.isAlive()) {
 			return;
 		}
 		if (!this.getOffhandItem().is(Items.SHIELD)) {

@@ -14,7 +14,8 @@ public class HuntLivestockGoal extends NearestAttackableTargetGoal<LivingEntity>
 				12,
 				true,
 				false,
-				(entity, level) -> AllyHelper.isInfectableFarmAnimal(entity)
+				(entity, level) -> com.smarthorde.system.GameModeManager.isFullMode(level)
+						&& AllyHelper.isInfectableFarmAnimal(entity)
 						&& entity.distanceToSqr(zombie) <= ModConfig.INSTANCE.livestockHuntRange * ModConfig.INSTANCE.livestockHuntRange
 		);
 	}

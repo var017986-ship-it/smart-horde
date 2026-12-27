@@ -50,24 +50,38 @@ public final class SiegeManager {
 	}
 
 	public static void tick(ServerLevel level) {
-		NoiseManager.tickCleanup(level);
+		if (GameModeManager.isHub(level)) {
+			return;
+		}
+		boolean full = GameModeManager.isFullMode(level);
+
+		// Fun/Base gadgets active in BOTH "Обычный / Приколы" and "С дополнениями"!
 		TemporaryBlockManager.tick(level);
 		CombatStateTracker.tick(level);
 		GrappleManager.tick(level);
 		MinerHelmetManager.tick(level);
 		ChainZiplineManager.tick(level);
-		NetherMafiaManager.tick(level);
 		StarkArmorManager.tick(level);
 		DroneSlotManager.tick(level);
+		SymbiotePlayerManager.tick(level); // Web-shooter cooldown + safety runs in FUN; symbiotes/spiders gated to FULL!
+		com.smarthorde.entity.LimbMechEntity.tickThrownVictims(level);
+		AbyssalTentacleManager.tick(level);
+		if (level.getGameTime() % 20 == 0) {
+			tickObsidianArmorWeight(level);
+		}
+		if (!full) {
+			return;
+		}
+
+		// FULL ("С дополнениями") apocalypse, symbiote, disaster, siege & boss systems ONLY:
+		NoiseManager.tickCleanup(level);
+		NetherMafiaManager.tick(level);
 		BlackHoleManager.tick(level);
 		DisasterManager.tick(level);
 		VillageWarManager.tick(level);
-		SymbiotePlayerManager.tick(level);
 		SymbioteHostManager.tick(level);
 		SymbioteLabsBuilder.tickNaturalGeneration(level);
 		EnderDragonPossessionManager.tick(level);
-		com.smarthorde.entity.LimbMechEntity.tickThrownVictims(level);
-		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);
 		BuffVillageBuilder.tickNaturalGeneration(level);
 		VillageFortressManager.tick(level);
@@ -80,7 +94,6 @@ public final class SiegeManager {
 			tickRareEncounters(level);
 		}
 		if (level.getGameTime() % 20 == 0) {
-			tickObsidianArmorWeight(level);
 			tickSpiderFriends(level);
 		}
 		if (level.dimension() != Level.OVERWORLD) {

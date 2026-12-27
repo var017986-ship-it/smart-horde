@@ -33,6 +33,10 @@ public class BlackHoleGrenadeItem extends Item {
 			return InteractionResult.FAIL;
 		}
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(Component.literal("§c[Чёрная Дыра] Доступна только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			Vec3 eye = player.getEyePosition();
 			Vec3 look = player.getLookAngle().normalize();
 			BlockHitResult hit = sl.clip(new ClipContext(eye, eye.add(look.scale(38.0)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));

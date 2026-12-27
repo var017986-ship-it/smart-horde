@@ -23,6 +23,10 @@ public class BioSerumItem extends Item {
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§cДоступно только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			if (this.mode == 0) {
 				SymbiotePlayerManager.removeSymbiote(sl, sp, true);
 			} else {

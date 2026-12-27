@@ -170,6 +170,7 @@ public final class SymbiotePlayerManager {
 	public static boolean isSuitActive(ServerLevel sl, Player p) { return getData(sl, p.getUUID()).suitActive; }
 
 	public static boolean isArrowImmune(ServerLevel sl, Player p) {
+		if (!GameModeManager.isFullMode(sl)) return false;
 		PowerData d = getData(sl, p.getUUID());
 		return d.symbiote >= 0 && d.suitActive && SymbioteSpecies.isArrowImmune(d.symbiote);
 	}
@@ -180,6 +181,7 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static boolean isFireImmune(ServerLevel sl, Player p) {
+		if (!GameModeManager.isFullMode(sl)) return false;
 		PowerData d = getData(sl, p.getUUID());
 		return d.symbiote >= 0 && d.suitActive
 				&& (d.symbiote == VAR_WHITE || d.symbiote == VAR_SCORN || SymbioteSpecies.fireMult(d.symbiote) <= 0.0f);
@@ -194,6 +196,10 @@ public final class SymbiotePlayerManager {
 
 	/** Helper for FEAST_SERUM right-click: converts bonded Venom (0) directly into Anti-Venom (2)! */
 	public static boolean tryUseFeastSerum(ServerLevel sl, ServerPlayer sp, ItemStack stack) {
+		if (!GameModeManager.isFullMode(sl)) {
+			sp.sendOverlayMessage(Component.literal("§cДоступно только в режиме «С дополнениями»!"));
+			return false;
+		}
 		if (getSymbiote(sl, sp) != VAR_BLACK) {
 			sp.sendOverlayMessage(Component.literal(
 					"§f[Сыворотка FEAST] §7Используй с §8Веномом §7или положи с его спорой в §bБио-Инкубатор§7!"
@@ -230,7 +236,24 @@ public final class SymbiotePlayerManager {
 				+ " §7| §eПКМ/X§f — способность | §eShift+X/ПКМ§f — альт | §eK§f — снять | §eShift+K§f — выкинуть!"));
 	}
 
+	/** Temporarily strips active symbiote & spider attributes/visuals when entering HUB or FUN mode (saved data preserved!). */
+	public static void neutralizeForNonFull(ServerPlayer sp) {
+		applySuitAttributes(sp, -1, false);
+		applySpiderAttributes(sp, 0);
+		ServerPlayNetworking.send(sp, new PlayerPowersSyncPayload(sp.getId(), -1, 0, false, false));
+	}
+
+	/** Re-applies saved symbiote & spider attributes/visuals when returning to FULL mode. */
+	public static void restoreForFull(ServerLevel sl, ServerPlayer sp) {
+		if (!GameModeManager.isFullMode(sl)) return;
+		PowerData d = getData(sl, sp.getUUID());
+		applySuitAttributes(sp, d.symbiote, d.suitActive);
+		applySpiderAttributes(sp, d.spider);
+		syncToAll(sl, sp, d);
+	}
+
 	public static void toggleSuit(ServerLevel sl, ServerPlayer sp) {
+		if (!GameModeManager.isFullMode(sl)) return;
 		PowerData d = getData(sl, sp.getUUID());
 		if (d.symbiote < 0 || d.berserkTicks > 0) return;
 		d.suitActive = !d.suitActive;
@@ -246,6 +269,7 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static void ejectSymbiote(ServerLevel sl, ServerPlayer sp) {
+		if (!GameModeManager.isFullMode(sl)) return;
 		PowerData d = getData(sl, sp.getUUID());
 		if (d.symbiote < 0) return;
 		int v = d.symbiote;
@@ -422,9 +446,17 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static void tick(ServerLevel sl) {
+		com.smarthorde.entity.WebLineEntity.tickSafety(sl);
+		if (!GameModeManager.isFullMode(sl)) {
+			// Still tick webCd down so the mechanical 60-charge Web Shooter works smoothly in FUN mode!
+			for (ServerPlayer sp : sl.players()) {
+				PowerData d = getData(sl, sp.getUUID());
+				if (d.webCd > 0) d.webCd--;
+			}
+			return;
+		}
 		long gt = sl.getGameTime();
 		VenomHandEntity.tickHurled(sl);
-		com.smarthorde.entity.WebLineEntity.tickSafety(sl);
 		for (ServerPlayer sp : sl.players()) {
 			if (!sp.isAlive()) continue;
 			PowerData d = getData(sl, sp.getUUID());
@@ -734,6 +766,7 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static void triggerSymbioteAbility(ServerLevel sl, ServerPlayer sp, boolean alt) {
+		if (!GameModeManager.isFullMode(sl)) return;
 		PowerData d = getData(sl, sp.getUUID());
 		if (d.symbiote < 0 || !d.suitActive) return;
 		// Combo Grab -> DEVOUR/BITE for Black Venom (requires 60s devourCd!)
@@ -1016,6 +1049,8 @@ public final class SymbiotePlayerManager {
 
 	/** Real 3D Web-Swing (solid blocks ONLY — never sky!) OR Shift+RMB Hard Wall/Floor Web-Pin (6.0s)! Returns true if a web actually attached. */
 	public static boolean triggerWebShoot(ServerLevel sl, ServerPlayer sp, boolean organic) {
+		if (GameModeManager.isHub(sl)) return false;
+		if (organic && !GameModeManager.isFullMode(sl)) return false;
 		PowerData d = getData(sl, sp.getUUID());
 		boolean venomFreeWeb = d.symbiote == VAR_BLACK && d.suitActive;
 		if (organic && d.spider < 2 && !venomFreeWeb) return false;

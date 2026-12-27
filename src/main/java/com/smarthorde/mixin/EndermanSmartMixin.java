@@ -49,6 +49,9 @@ public abstract class EndermanSmartMixin extends Monster {
 
 	@Inject(method = "customServerAiStep", at = @At("TAIL"))
 	private void smarthorde$smartEndermanTactics(ServerLevel level, CallbackInfo ci) {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(level)) {
+			return;
+		}
 		Enderman self = (Enderman) (Object) this;
 		if (self.isNoAi() || !self.isAlive()) {
 			return;

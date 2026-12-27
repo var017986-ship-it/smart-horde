@@ -20,6 +20,9 @@ public class StealthCreeperGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(this.creeper.level())) {
+			return false;
+		}
 		LivingEntity target = this.creeper.getTarget();
 		if (target == null || !target.isAlive() || this.creeper.isIgnited()) {
 			return false;

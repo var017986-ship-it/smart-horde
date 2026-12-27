@@ -44,6 +44,12 @@ public class SymbioteSporeItem extends Item {
 		if (!(ctx.getLevel() instanceof ServerLevel sl)) {
 			return InteractionResult.SUCCESS;
 		}
+		if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+			if (ctx.getPlayer() instanceof ServerPlayer sp) {
+				sp.sendOverlayMessage(Component.literal("§c[Симбиоты] Доступны только в режиме «С дополнениями»!"));
+			}
+			return InteractionResult.FAIL;
+		}
 		Player player = ctx.getPlayer();
 		BlockPos place = ctx.getClickedPos().relative(ctx.getClickedFace());
 		double x = place.getX() + 0.5;
@@ -79,6 +85,10 @@ public class SymbioteSporeItem extends Item {
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(Component.literal("§c[Симбиоты] Доступны только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			if (player.isCrouching() && this.variant != SymbioteSpecies.VAR_WHITE) {
 				SymbiotePlayerManager.bondSymbiote(sl, sp, this.variant);
 				if (!sp.isCreative()) {

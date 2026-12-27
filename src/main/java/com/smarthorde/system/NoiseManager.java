@@ -23,7 +23,7 @@ public final class NoiseManager {
 	}
 
 	public static void emit(ServerLevel level, BlockPos pos, double radius) {
-		if (radius <= 0.5) {
+		if (radius <= 0.5 || !GameModeManager.isFullMode(level)) {
 			return;
 		}
 		long now = level.getGameTime();

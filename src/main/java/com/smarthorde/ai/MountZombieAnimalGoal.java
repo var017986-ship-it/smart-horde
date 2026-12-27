@@ -19,6 +19,9 @@ public class MountZombieAnimalGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(this.zombie.level())) {
+			return false;
+		}
 		if (this.zombie.isPassenger() || this.zombie.tickCount % 20 != 0) {
 			return false;
 		}

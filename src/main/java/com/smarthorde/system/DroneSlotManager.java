@@ -96,7 +96,7 @@ public final class DroneSlotManager {
 
 	public static void bindAndDeploy(ServerLevel level, ServerPlayer player, int droneType) {
 		Map<String, SlotEntry> slots = getSlots(level);
-		SlotEntry entry = slots.computeIfAbsent(player.getUUID().toString(), k -> new SlotEntry());
+		SlotEntry entry = slots.computeIfAbsent(GameModeManager.droneScopeKey(level, player.getUUID()), k -> new SlotEntry());
 		// Return old drone item if swapping types!
 		if (entry.owned && entry.droneType != droneType) {
 			ItemStack old = new ItemStack(getItemForType(entry.droneType));
@@ -108,6 +108,7 @@ public final class DroneSlotManager {
 		save(level, slots);
 
 		for (ServerLevel sl : level.getServer().getAllLevels()) {
+			if (GameModeManager.getMode(sl) != GameModeManager.getMode(level)) continue;
 			for (TurretDroneEntity d : sl.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId()))) {
 				d.discard();
 			}
@@ -117,7 +118,11 @@ public final class DroneSlotManager {
 	}
 
 	public static void syncTo(ServerLevel level, ServerPlayer player) {
-		SlotEntry entry = getSlots(level).get(player.getUUID().toString());
+		if (GameModeManager.isHub(level)) {
+			ServerPlayNetworking.send(player, new DroneSyncPayload(false, 0, 0));
+			return;
+		}
+		SlotEntry entry = getSlots(level).get(GameModeManager.droneScopeKey(level, player.getUUID()));
 		boolean owned = entry != null && entry.owned;
 		int type = owned ? entry.droneType : 0;
 		int secs = 0;
@@ -128,8 +133,9 @@ public final class DroneSlotManager {
 	}
 
 	public static void handleSlotClick(ServerLevel level, ServerPlayer player) {
+		if (GameModeManager.isHub(level)) return;
 		Map<String, SlotEntry> slots = getSlots(level);
-		SlotEntry entry = slots.get(player.getUUID().toString());
+		SlotEntry entry = slots.get(GameModeManager.droneScopeKey(level, player.getUUID()));
 		boolean owned = entry != null && entry.owned;
 		ItemStack carried = player.containerMenu.getCarried();
 
@@ -175,7 +181,7 @@ public final class DroneSlotManager {
 
 	public static void updateMode(ServerLevel level, UUID ownerId, int mode) {
 		Map<String, SlotEntry> slots = getSlots(level);
-		SlotEntry entry = slots.get(ownerId.toString());
+		SlotEntry entry = slots.get(GameModeManager.droneScopeKey(level, ownerId));
 		if (entry != null) {
 			entry.mode = mode;
 			save(level, slots);
@@ -185,7 +191,7 @@ public final class DroneSlotManager {
 	public static void onDroneDestroyed(ServerLevel level, UUID ownerId) {
 		if (ownerId == null) return;
 		Map<String, SlotEntry> slots = getSlots(level);
-		SlotEntry entry = slots.get(ownerId.toString());
+		SlotEntry entry = slots.get(GameModeManager.droneScopeKey(level, ownerId));
 		if (entry == null || !entry.owned) return;
 		entry.respawnReadyAt = level.getGameTime() + RESPAWN_TICKS;
 		save(level, slots);
@@ -198,16 +204,18 @@ public final class DroneSlotManager {
 	}
 
 	public static void tick(ServerLevel level) {
+		if (GameModeManager.isHub(level)) return;
 		if (level.getGameTime() % 20 != 0) return;
 		Map<String, SlotEntry> slots = getSlots(level);
 		long now = level.getGameTime();
 		for (ServerPlayer player : level.players()) {
 			if (!player.isAlive()) continue;
-			SlotEntry entry = slots.get(player.getUUID().toString());
+			SlotEntry entry = slots.get(GameModeManager.droneScopeKey(level, player.getUUID()));
 			if (entry == null || !entry.owned) continue;
 
 			boolean hasLive = false;
 			for (ServerLevel sl : level.getServer().getAllLevels()) {
+				if (GameModeManager.getMode(sl) != GameModeManager.getMode(level)) continue;
 				if (!sl.getEntities(ModEntities.TURRET_DRONE, e -> e.isAlive() && player.getUUID().equals(e.getOwnerId())).isEmpty()) {
 					hasLive = true;
 					break;

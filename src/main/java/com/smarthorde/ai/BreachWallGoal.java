@@ -23,7 +23,8 @@ public class BreachWallGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (this.creeper.isIgnited() || !(this.creeper.level() instanceof ServerLevel serverLevel)) {
+		if (this.creeper.isIgnited() || !(this.creeper.level() instanceof ServerLevel serverLevel)
+				|| !com.smarthorde.system.GameModeManager.isFullMode(serverLevel)) {
 			return false;
 		}
 		if (this.creeper.tickCount % 12 != 0) {

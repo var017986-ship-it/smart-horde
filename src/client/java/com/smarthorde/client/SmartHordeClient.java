@@ -28,6 +28,7 @@ import com.smarthorde.client.renderer.VenomHandRenderer;
 import com.smarthorde.client.renderer.WebLineRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
+import com.smarthorde.network.OpenModeMenuPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
 import com.smarthorde.network.SymbioteHostSyncPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
@@ -195,6 +196,9 @@ public class SmartHordeClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(BlizzardSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> DisasterClient.setBlizzardState(payload.active(), payload.windX(), payload.windZ(), payload.intensity()))
+		);
+		ClientPlayNetworking.registerGlobalReceiver(OpenModeMenuPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> ctx.client().gui.setScreen(new ModeSelectScreen(payload.currentMode(), payload.firstJoin())))
 		);
 
 		SmartHordeUpdater.init();

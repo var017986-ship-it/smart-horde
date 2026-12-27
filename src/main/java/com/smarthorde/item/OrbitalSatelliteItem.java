@@ -27,6 +27,10 @@ public class OrbitalSatelliteItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(Component.literal("§c[Орбитальный Спутник] Доступен только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			Vec3 fwd = player.getLookAngle();
 			Vec3 flat = new Vec3(fwd.x, 0.0, fwd.z);
 			flat = flat.lengthSqr() > 0.001 ? flat.normalize() : new Vec3(1.0, 0.0, 0.0);

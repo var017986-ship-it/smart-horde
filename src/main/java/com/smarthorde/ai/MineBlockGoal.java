@@ -26,7 +26,8 @@ public class MineBlockGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (!(this.mob.level() instanceof ServerLevel serverLevel)) {
+		if (!(this.mob.level() instanceof ServerLevel serverLevel)
+				|| !com.smarthorde.system.GameModeManager.isFullMode(serverLevel)) {
 			return false;
 		}
 		Vec3 goalPos = resolveGoal(serverLevel);

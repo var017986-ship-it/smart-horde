@@ -22,6 +22,9 @@ public class InvestigateNoiseGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(this.mob.level())) {
+			return false;
+		}
 		if (this.mob.getTarget() != null && this.mob.getTarget().isAlive()) {
 			return false;
 		}

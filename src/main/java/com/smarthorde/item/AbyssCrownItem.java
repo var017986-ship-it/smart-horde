@@ -47,6 +47,7 @@ public class AbyssCrownItem extends Item {
 
 	@Override
 	public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(level)) return;
 		if (!(entity instanceof ServerPlayer sp) || !sp.isAlive()) {
 			return;
 		}
@@ -77,6 +78,10 @@ public class AbyssCrownItem extends Item {
 			return InteractionResult.FAIL;
 		}
 		if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+			if (!com.smarthorde.system.GameModeManager.isFullMode(sl)) {
+				sp.sendOverlayMessage(Component.literal("§c[Корона Бездны] Доступна только в режиме «С дополнениями»!"));
+				return InteractionResult.FAIL;
+			}
 			if (!player.isCreative()) {
 				player.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);
 			}

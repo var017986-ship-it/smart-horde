@@ -37,6 +37,9 @@ public class PreciseRangedAttackGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (!com.smarthorde.system.GameModeManager.isFullMode(this.shooter.level())) {
+			return false;
+		}
 		LivingEntity target = this.shooter.getTarget();
 		if (target == null || !target.isAlive()) {
 			return false;
