@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"BossEscapeBlockMixin",
-		"MimicCameraShakeMixin"
+		"MimicCameraShakeMixin",
+		"EntityRenderStateSymbioteMixin",
+		"LivingEntitySymbioteMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

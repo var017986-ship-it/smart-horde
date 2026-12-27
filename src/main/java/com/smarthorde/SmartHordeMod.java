@@ -18,6 +18,7 @@ import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.DroneSlotPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
+import com.smarthorde.network.SymbioteHostSyncPayload;
 import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
@@ -159,6 +160,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.DisasterManager.clear();
 			com.smarthorde.system.VillageWarManager.clear();
 			com.smarthorde.system.SymbiotePlayerManager.clear();
+			com.smarthorde.system.SymbioteHostManager.clear();
 			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
@@ -176,6 +178,7 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BlizzardSyncPayload.TYPE, BlizzardSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlayerPowersSyncPayload.TYPE, PlayerPowersSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(SymbioteHostSyncPayload.TYPE, SymbioteHostSyncPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
@@ -577,7 +580,22 @@ public class SmartHordeMod implements ModInitializer {
 			return InteractionResult.PASS;
 		});
 
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+			if (entity.level() instanceof ServerLevel serverLevel) {
+				com.smarthorde.system.SymbioteHostManager.onDeath(serverLevel, entity);
+			}
+		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
+			if (entity.level() instanceof ServerLevel serverLevel) {
+				if (com.smarthorde.system.SymbioteHostManager.getHostVariant(entity) >= 0
+						&& (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION))) {
+					if (!entity.entityTags().contains("smarthorde_fire_bonus")) {
+						entity.addTag("smarthorde_fire_bonus");
+						entity.hurtServer(serverLevel, serverLevel.damageSources().onFire(), Math.max(2.0f, damageTaken * 1.5f));
+						entity.removeTag("smarthorde_fire_bonus");
+					}
+				}
+			}
 			if (entity.level() instanceof ServerLevel serverLevel && source.getEntity() instanceof Player player) {
 				if (!player.isCreative() && !player.isSpectator()) {
 					NoiseManager.emit(serverLevel, player.blockPosition(), ModConfig.INSTANCE.noiseAttackRadius);

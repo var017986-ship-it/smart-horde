@@ -18,12 +18,14 @@ import com.smarthorde.client.renderer.MeteorRenderer;
 import com.smarthorde.client.renderer.MutatedSpiderRenderer;
 import com.smarthorde.client.renderer.SiegeSapperRenderer;
 import com.smarthorde.client.renderer.SkeletonShielderRenderer;
+import com.smarthorde.client.renderer.SymbioteMobLayer;
 import com.smarthorde.client.renderer.SymbiotePlayerLayer;
 import com.smarthorde.client.renderer.SymbioteRenderer;
 import com.smarthorde.client.renderer.TornadoRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
+import com.smarthorde.network.SymbioteHostSyncPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.minecraft.world.entity.EntityTypes;
 import com.smarthorde.client.renderer.BuilderCloneRenderer;
@@ -158,12 +160,20 @@ public class SmartHordeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk(), payload.suitActive()))
 		);
+		ClientPlayNetworking.registerGlobalReceiver(SymbioteHostSyncPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> ClientPowersState.updateHost(payload.entityId(), payload.variant()))
+		);
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (entityType == EntityTypes.PLAYER) {
 				@SuppressWarnings("unchecked")
 				var parent = (net.minecraft.client.renderer.entity.RenderLayerParent<net.minecraft.client.renderer.entity.state.AvatarRenderState, net.minecraft.client.model.EntityModel<net.minecraft.client.renderer.entity.state.AvatarRenderState>>) renderer;
 				helper.register(new SymbiotePlayerLayer(parent));
+			} else if (entityType != ModEntities.SYMBIOTE) {
+				// Attach universal living liquid-slime Symbiote shell + scaled 3D tentacles to EVERY mob in Minecraft!
+				@SuppressWarnings({"unchecked", "rawtypes"})
+				var mobLayer = new SymbioteMobLayer((net.minecraft.client.renderer.entity.RenderLayerParent) renderer);
+				helper.register(mobLayer);
 			}
 		});
 

@@ -8,6 +8,7 @@ public final class ClientPowersState {
 	private static final Map<Integer, Integer> SPIDER = new ConcurrentHashMap<>();
 	private static final Map<Integer, Boolean> BERSERK = new ConcurrentHashMap<>();
 	private static final Map<Integer, Boolean> SUIT_ACTIVE = new ConcurrentHashMap<>();
+	private static final Map<Integer, Integer> HOST_VARIANTS = new ConcurrentHashMap<>();
 
 	private ClientPowersState() {}
 
@@ -20,8 +21,14 @@ public final class ClientPowersState {
 		SUIT_ACTIVE.put(entityId, suitActive);
 	}
 
+	public static void updateHost(int entityId, int variant) {
+		if (variant < 0) HOST_VARIANTS.remove(entityId);
+		else HOST_VARIANTS.put(entityId, variant);
+	}
+
 	public static int getSymbiote(int entityId) { return SYMBIOTE.getOrDefault(entityId, -1); }
 	public static int getSpider(int entityId) { return SPIDER.getOrDefault(entityId, 0); }
 	public static boolean isBerserk(int entityId) { return BERSERK.getOrDefault(entityId, false); }
 	public static boolean isSuitActive(int entityId) { return SUIT_ACTIVE.getOrDefault(entityId, false); }
+	public static int getHostVariant(int entityId) { return HOST_VARIANTS.getOrDefault(entityId, -1); }
 }

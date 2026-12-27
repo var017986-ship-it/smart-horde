@@ -43,6 +43,13 @@ public class SymbiotePlayerLayer extends RenderLayer<AvatarRenderState, EntityMo
 			SmartHordeMod.id("textures/entity/symbiote_green_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_purple_eyes.png")
 	};
+	private static final Identifier[] SWIRL = {
+			SmartHordeMod.id("textures/entity/symbiote_swirl_black.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_red.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_white.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_green.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_purple.png")
+	};
 
 	private final FullSuitModel suit = new FullSuitModel(FullSuitModel.createBodyLayer().bakeRoot());
 
@@ -71,7 +78,10 @@ public class SymbiotePlayerLayer extends RenderLayer<AvatarRenderState, EntityMo
 		}
 		this.suit.setupAnim(st);
 		col.order(1).submitModel(this.suit, st, ps, RenderTypes.entityCutout(TEX[var]), light, OverlayTexture.NO_OVERLAY, st.outlineColor);
-		col.order(2).submitModel(this.suit, st, ps, RenderTypes.eyes(EYES[var]), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
+		float u = (st.ageInTicks * 0.013f) % 1.0f;
+		float w = (st.ageInTicks * 0.009f) % 1.0f;
+		col.order(2).submitModel(this.suit, st, ps, RenderTypes.energySwirl(SWIRL[var], u, w), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
+		col.order(3).submitModel(this.suit, st, ps, RenderTypes.eyes(EYES[var]), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
 	}
 
 	public static final class FullSuitModel extends EntityModel<AvatarRenderState> {

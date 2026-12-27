@@ -1,5 +1,6 @@
 package com.smarthorde.entity;
 
+import com.smarthorde.system.SymbioteHostManager;
 import com.smarthorde.system.SymbiotePlayerManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -190,16 +191,13 @@ public class SymbioteEntity extends Monster {
 				if (le == this) continue;
 				boolean valid = false;
 				if (v == SymbiotePlayerManager.VAR_WHITE) {
-					valid = (le instanceof SymbioteEntity o && o.getVariant() != SymbiotePlayerManager.VAR_WHITE);
+					valid = (le instanceof SymbioteEntity o && o.getVariant() != SymbiotePlayerManager.VAR_WHITE)
+							|| (SymbioteHostManager.getHostVariant(le) >= 0 && SymbioteHostManager.getHostVariant(le) != SymbiotePlayerManager.VAR_WHITE);
 				} else if (!isHosted()) {
-					valid = canPossess(le) || (le instanceof Player p && !p.isCreative() && !p.isSpectator());
+					valid = SymbioteHostManager.canPossess(le) || (le instanceof Player p && !p.isCreative() && !p.isSpectator());
 				} else {
 					valid = (le instanceof Player p && !p.isCreative() && !p.isSpectator())
-							|| le instanceof Villager
-							|| le instanceof com.smarthorde.entity.meme.VillageGuardEntity
-							|| le instanceof com.smarthorde.entity.meme.SpartanVillagerEntity
-							|| le instanceof com.smarthorde.entity.meme.BuffVillagerEntity
-							|| (le instanceof SymbioteEntity o && o.getVariant() == SymbiotePlayerManager.VAR_WHITE);
+							|| (SymbioteHostManager.getHostVariant(le) != v);
 				}
 				if (!valid) continue;
 				double dSq = le.distanceToSqr(this);
@@ -257,11 +255,10 @@ public class SymbioteEntity extends Monster {
 	@Override
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
 		// If FREE Symbiote touches a mob -> POSSESS IT into a hulking 120-145 HP host!
-		// If FREE Symbiote touches ANY possessable mob (including Guards, Spartans, Buff Villagers, etc.) -> POSSESS!
-		if (!isHosted() && target instanceof LivingEntity le && canPossess(le)) {
-			target.discard();
-			becomeHost(level);
-			GLOBAL_INFECTION_KILLS++;
+		// Free Symbiote possesses ANY real living mob IN-PLACE (keeps the mob's exact 3D model + wraps it in live Symbiote slime & tentacles!)
+		if (!isHosted() && target instanceof net.minecraft.world.entity.Mob mob && SymbioteHostManager.canPossess(mob)) {
+			SymbioteHostManager.possess(level, mob, getVariant());
+			this.discard();
 			return true;
 		}
 		// If FREE Symbiote touches an unbonded player -> BOND!
