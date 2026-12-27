@@ -1,14 +1,22 @@
 package com.smarthorde.system;
 
+import com.smarthorde.entity.AutoTurretEntity;
+import com.smarthorde.entity.CustomVehicleEntity;
+import com.smarthorde.entity.CyborgWolfEntity;
+import com.smarthorde.entity.LavaCruiserEntity;
+import com.smarthorde.entity.LimbMechEntity;
+import com.smarthorde.entity.MobileBaseEntity;
 import com.smarthorde.entity.SymbioteEntity;
 import com.smarthorde.entity.SymbioteFxEntity;
 import com.smarthorde.entity.SymbioteLimbEntity;
+import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.VenomHandEntity;
 import com.smarthorde.entity.meme.BuffVillagerEntity;
 import com.smarthorde.entity.meme.SpartanVillagerEntity;
 import com.smarthorde.entity.meme.VillageGuardEntity;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,11 +32,13 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.illager.Pillager;
@@ -48,10 +58,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -67,7 +80,7 @@ import java.util.UUID;
  *   and real building-block pillaring out of pits!
  * - Dynamic 3D limbs via SymbioteLimbEntity: Venom Fist Slam, Carnage Axes, Toxin Cannon, Anti-Venom Wings,
  *   Phantom Scythes, Armor Cocoon, Tree/Wall/Roof Grapple Parkour, and Devour/Bite Maw healing!
- * - Distinct per-variant personalities (Black / Red / Green / Purple / White guardian).
+ * - Distinct per-variant personalities across all 11 symbiote species (0..10 via SymbioteSpecies).
  */
 public final class SymbioteBrain {
 	private static final class BrainState {
@@ -86,6 +99,7 @@ public final class SymbioteBrain {
 		int waterCd = 0;
 		int heldSlotLock = 0;
 		int whiteSaveCd = 0;
+		int weaponMode = 0;
 
 		void tickDown() {
 			if (cocoonCd > 0) cocoonCd--;
@@ -171,31 +185,44 @@ public final class SymbioteBrain {
 		s.tickDown();
 
 		float hpFrac = sp.getHealth() / Math.max(1.0f, sp.getMaxHealth());
-		DustParticleOptions dust = new DustParticleOptions(SymbiotePlayerManager.variantColorHex(variant), 1.65f);
+		DustParticleOptions dust = new DustParticleOptions(SymbioteSpecies.colorHex(variant), 1.65f);
 		if (berserkTicks % 4 == 0) {
 			sl.sendParticles(dust, sp.getX(), sp.getY() + 1.0, sp.getZ(), 6, 0.45, 0.55, 0.45, 0.08);
 		}
 
-		// Personality tuning per variant
+		// Personality tuning across all 11 symbiote species
 		final float cocoonThreshold = switch (variant) {
-			case SymbiotePlayerManager.VAR_RED -> 0.15f;
-			case SymbiotePlayerManager.VAR_GREEN -> 0.32f;
+			case SymbioteSpecies.VAR_RED -> 0.15f;
+			case SymbioteSpecies.VAR_PHAGE -> 0.18f;
+			case SymbioteSpecies.VAR_TOXIN -> 0.20f;
+			case SymbioteSpecies.VAR_SCREAM, SymbioteSpecies.VAR_SCORN -> 0.26f;
+			case SymbioteSpecies.VAR_GREEN -> 0.28f;
+			case SymbioteSpecies.VAR_HYBRID -> 0.30f;
+			case SymbioteSpecies.VAR_PURPLE -> 0.32f;
+			case SymbioteSpecies.VAR_RIOT -> 0.35f;
 			default -> 0.24f;
 		};
 		final float devourThreshold = switch (variant) {
-			case SymbiotePlayerManager.VAR_RED -> 0.45f;
-			case SymbiotePlayerManager.VAR_GREEN -> 0.70f;
+			case SymbioteSpecies.VAR_RED -> 0.45f;
+			case SymbioteSpecies.VAR_RIOT -> 0.50f;
+			case SymbioteSpecies.VAR_TOXIN -> 0.55f;
+			case SymbioteSpecies.VAR_HYBRID -> 0.62f;
+			case SymbioteSpecies.VAR_PURPLE -> 0.70f;
 			default -> 0.60f;
 		};
 		final int cocoonCdMax = switch (variant) {
-			case SymbiotePlayerManager.VAR_RED -> 210;
-			case SymbiotePlayerManager.VAR_GREEN -> 140;
+			case SymbioteSpecies.VAR_RED, SymbioteSpecies.VAR_PHAGE -> 210;
+			case SymbioteSpecies.VAR_RIOT -> 115;
+			case SymbioteSpecies.VAR_PURPLE, SymbioteSpecies.VAR_HYBRID -> 140;
 			default -> 170;
 		};
 		final double moveSpeed = switch (variant) {
-			case SymbiotePlayerManager.VAR_RED -> 0.78;
-			case SymbiotePlayerManager.VAR_PURPLE -> 0.78;
-			case SymbiotePlayerManager.VAR_GREEN -> 0.62;
+			case SymbioteSpecies.VAR_SCREAM -> 0.84;
+			case SymbioteSpecies.VAR_PHAGE -> 0.82;
+			case SymbioteSpecies.VAR_TOXIN -> 0.80;
+			case SymbioteSpecies.VAR_RED, SymbioteSpecies.VAR_HYBRID -> 0.78;
+			case SymbioteSpecies.VAR_GREEN -> 0.68;
+			case SymbioteSpecies.VAR_PURPLE, SymbioteSpecies.VAR_RIOT -> 0.66;
 			default -> 0.72;
 		};
 
@@ -204,8 +231,8 @@ public final class SymbioteBrain {
 			tryEquipTotem(sl, sp);
 		}
 
-		// 2. EMERGENCY: On Fire / In Lava (2.5x lethal weakness!)
-		if (sp.isOnFire() || sp.isInLava()) {
+		// 2. EMERGENCY: On Fire / In Lava (respects per-species fireMult!)
+		if ((sp.isOnFire() || sp.isInLava()) && SymbioteSpecies.fireMult(variant) >= 1.5f) {
 			tryExtinguishWithWater(sl, sp, s);
 			if (s.cocoonCd <= 0 && !SymbioteLimbEntity.isCocoonProtected(sp.getUUID())) {
 				SymbioteLimbEntity.spawn(sl, sp, variant, SymbioteLimbEntity.KIND_ARMOR_COCOON,
@@ -340,7 +367,7 @@ public final class SymbioteBrain {
 
 		// 6. CROWD CONTROL (>= 3 enemies within 8.5 blks)
 		if (enemiesNear >= 3) {
-			if (variant == SymbiotePlayerManager.VAR_BLACK) {
+			if (variant == SymbioteSpecies.VAR_BLACK) {
 				if (!VenomHandEntity.hasActiveHand(sl, sp) && s.handCd <= 0 && dist <= 13.5) {
 					VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, target, look,
 							VenomHandEntity.MODE_SPIN_THROW, variant, 1.22f, true);
@@ -349,42 +376,76 @@ public final class SymbioteBrain {
 					spawnVenomFist(sl, sp, variant, crowdCenter, target, 1.25f);
 					s.fistCd = 68;
 				}
-			} else if (variant == SymbiotePlayerManager.VAR_RED && s.fxCd <= 0) {
+			} else if (variant == SymbioteSpecies.VAR_RED && s.fxCd <= 0) {
 				castRedCarnageAxes(sl, sp, target, look, 1.2f);
 				s.fxCd = 34;
-			} else if (variant == SymbiotePlayerManager.VAR_GREEN && s.fxCd <= 0) {
+			} else if (variant == SymbioteSpecies.VAR_GREEN && s.fxCd <= 0) {
+				castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
+				s.fxCd = 34;
+			} else if (variant == SymbioteSpecies.VAR_PURPLE && s.fxCd <= 0) {
 				Vec3 cDir = crowdCenter.subtract(eye);
 				cDir = cDir.lengthSqr() < 1.0E-4 ? look : cDir.normalize();
-				castGreenToxinCannon(sl, sp, target, cDir, 1.15f);
+				castAgonyAcidMortar(sl, sp, target, cDir, 1.18f);
 				s.fxCd = 42;
-			} else if (variant == SymbiotePlayerManager.VAR_PURPLE && s.fxCd <= 0) {
-				castPurplePhantomBlink(sl, sp, target, look, true);
-				s.fxCd = 42;
+			} else if (variant == SymbioteSpecies.VAR_TOXIN && s.fxCd <= 0) {
+				castToxinWeaponStrike(sl, sp, target, look, s.weaponMode);
+				s.weaponMode = (s.weaponMode + 1) % 3;
+				s.fxCd = 32;
+			} else if (variant == SymbioteSpecies.VAR_SCREAM && s.fxCd <= 0) {
+				castScreamHairSnare(sl, sp, target, look, true);
+				s.fxCd = 32;
+			} else if (variant == SymbioteSpecies.VAR_RIOT && s.fistCd <= 0) {
+				castRiotHammerSlam(sl, sp, crowdCenter, target, 1.32f);
+				s.fistCd = 60;
+			} else if (variant == SymbioteSpecies.VAR_PHAGE && s.fxCd <= 0) {
+				castPhageSawFlurry(sl, sp, look, true);
+				s.fxCd = 28;
+			} else if (variant == SymbioteSpecies.VAR_SCORN && s.fxCd <= 0) {
+				castScornCyberShock(sl, sp, look, false);
+				s.fxCd = 40;
+			} else if (variant == SymbioteSpecies.VAR_HYBRID && s.fxCd <= 0) {
+				castHybridFourInOne(sl, sp, target, look);
+				s.fxCd = 44;
 			}
 		}
 
 		// 7. TANKY / SHIELDED ENEMY CLOSE (dist <= 5.0)
 		if (dist <= 5.0 && tanky) {
-			if (variant == SymbiotePlayerManager.VAR_BLACK && s.fistCd <= 0) {
-				spawnVenomFist(sl, sp, variant, target.position(), target, 1.2f);
-				s.fistCd = 70;
-			} else if (variant == SymbiotePlayerManager.VAR_RED && s.fxCd <= 0) {
+			if ((variant == SymbioteSpecies.VAR_BLACK || variant == SymbioteSpecies.VAR_RIOT) && s.fistCd <= 0) {
+				if (variant == SymbioteSpecies.VAR_RIOT) {
+					castRiotHammerSlam(sl, sp, target.position(), target, 1.32f);
+				} else {
+					spawnVenomFist(sl, sp, variant, target.position(), target, 1.2f);
+				}
+				s.fistCd = variant == SymbioteSpecies.VAR_RIOT ? 58 : 70;
+			} else if (variant == SymbioteSpecies.VAR_RED && s.fxCd <= 0) {
 				castRedCarnageAxes(sl, sp, target, look, 1.15f);
 				s.fxCd = 32;
-			} else if (variant == SymbiotePlayerManager.VAR_GREEN) {
+			} else if (variant == SymbioteSpecies.VAR_GREEN && s.fxCd <= 0) {
+				castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
+				s.fxCd = 32;
+			} else if (variant == SymbioteSpecies.VAR_PURPLE) {
 				if (s.fxCd <= 0) {
-					castGreenToxinCannon(sl, sp, target, look, 1.1f);
-					s.fxCd = 42;
+					castAgonyAcidMortar(sl, sp, target, look, 1.15f);
+					s.fxCd = 40;
 				}
 				if (enemiesNear >= 2 && s.shieldCd <= 0) {
 					SymbiotePlayerManager.buildTempWall(sl, sp, flatDir, Blocks.SLIME_BLOCK.defaultBlockState(), 100);
 					s.shieldCd = 120;
 				}
-			} else if (variant == SymbiotePlayerManager.VAR_PURPLE && s.fxCd <= 0) {
-				castPurplePhantomBlink(sl, sp, target, look, false);
-				s.fxCd = 42;
+			} else if (variant == SymbioteSpecies.VAR_PHAGE && s.fxCd <= 0) {
+				castPhageSawFlurry(sl, sp, look, false);
+				s.fxCd = 26;
+			} else if (variant == SymbioteSpecies.VAR_TOXIN && s.fxCd <= 0) {
+				castToxinWeaponStrike(sl, sp, target, look, 2);
+				s.fxCd = 40;
+			} else if (variant == SymbioteSpecies.VAR_SCORN && s.fxCd <= 0) {
+				castScornCyberShock(sl, sp, look, false);
+				s.fxCd = 40;
+			} else if (variant == SymbioteSpecies.VAR_HYBRID && s.fxCd <= 0) {
+				castHybridFourInOne(sl, sp, target, look);
+				s.fxCd = 44;
 			} else if (s.fistCd <= 0 && sl.getRandom().nextFloat() < 0.08f) {
-				// Rare non-Black heavy slam surprise against stubborn tanks!
 				spawnVenomFist(sl, sp, variant, target.position(), target, 1.1f);
 				s.fistCd = 150;
 			}
@@ -393,9 +454,9 @@ public final class SymbioteBrain {
 		// 8. TREE / ROOF / PARKOUR CHASE & RANGED FLANKING
 		boolean facingRanged = isRangedThreat(target) || rangedNearby;
 		if (dist > 9.5 || facingRanged) {
-			if (facingRanged && s.shieldCd <= 0 && dist >= 5.0) {
+			if (facingRanged && s.shieldCd <= 0 && dist >= 5.0 && !SymbioteSpecies.isArrowImmune(variant)) {
 				SymbiotePlayerManager.buildTempWall(sl, sp, flatDir,
-						variant == SymbiotePlayerManager.VAR_GREEN
+						(variant == SymbioteSpecies.VAR_GREEN || variant == SymbioteSpecies.VAR_PURPLE)
 								? Blocks.SLIME_BLOCK.defaultBlockState()
 								: Blocks.OBSIDIAN.defaultBlockState(),
 						90);
@@ -405,7 +466,7 @@ public final class SymbioteBrain {
 				Vec3 anchor = findParkourOrPitAnchor(sl, sp, target, 6.0, 18.0, 2.0, 10.0);
 				if (anchor != null) {
 					fireGrapple(sl, sp, variant, anchor, 1.32, 0.56);
-					s.grappleCd = variant == SymbiotePlayerManager.VAR_PURPLE ? 46 : 62;
+					s.grappleCd = (variant == SymbioteSpecies.VAR_SCREAM || variant == SymbioteSpecies.VAR_TOXIN) ? 46 : 62;
 				}
 			}
 			if (dist > 14.0 && s.pearlCd <= 0) {
@@ -424,38 +485,89 @@ public final class SymbioteBrain {
 		tickHotbar(sl, sp, s, hpFrac, dist, enemiesNear);
 
 		// 10. VARIANT COMBAT ABILITIES, GRAB->DEVOUR COMBO & MOVEMENT
-		if (variant == SymbiotePlayerManager.VAR_BLACK) {
-			if (s.handCd <= 0 && dist <= 13.5 && !VenomHandEntity.hasActiveHand(sl, sp)) {
-				boolean useThrow = enemiesNear >= 2 || shielded;
-				VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, target, look,
-						useThrow ? VenomHandEntity.MODE_SPIN_THROW : VenomHandEntity.MODE_CRUSH,
-						variant, 1.15f, true);
-				if (hand != null) s.handCd = hand.isDry() ? 24 : (useThrow ? 56 : 62);
+		switch (variant) {
+			case SymbioteSpecies.VAR_BLACK -> {
+				if (s.handCd <= 0 && dist <= 13.5 && !VenomHandEntity.hasActiveHand(sl, sp)) {
+					boolean useThrow = enemiesNear >= 2 || shielded;
+					VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, target, look,
+							useThrow ? VenomHandEntity.MODE_SPIN_THROW : VenomHandEntity.MODE_CRUSH,
+							variant, 1.15f, true);
+					if (hand != null) s.handCd = hand.isDry() ? 24 : (useThrow ? 56 : 62);
+				}
 			}
-		} else if (variant == SymbiotePlayerManager.VAR_RED) {
-			if (s.fxCd <= 0 && dist <= 7.5) {
-				castRedCarnageAxes(sl, sp, target, look, 1.12f);
-				s.fxCd = 30;
+			case SymbioteSpecies.VAR_RED -> {
+				if (s.fxCd <= 0) {
+					if (dist <= 7.5) {
+						castRedCarnageAxes(sl, sp, target, look, 1.12f);
+						s.fxCd = 30;
+					} else if (dist <= 18.0) {
+						castRedDartVolley(sl, sp, look);
+						s.fxCd = 34;
+					}
+				}
 			}
-		} else if (variant == SymbiotePlayerManager.VAR_GREEN) {
-			if (s.fxCd <= 0 && dist <= 18.0) {
-				castGreenToxinCannon(sl, sp, target, look, 1.05f);
-				s.fxCd = 42;
+			case SymbioteSpecies.VAR_GREEN -> {
+				if (s.fxCd <= 0 && dist <= 7.0) {
+					castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
+					s.fxCd = 32;
+				}
 			}
-		} else if (variant == SymbiotePlayerManager.VAR_PURPLE) {
-			if (s.fxCd <= 0 && dist <= 16.0) {
-				castPurplePhantomBlink(sl, sp, target, look, false);
-				s.fxCd = 42;
+			case SymbioteSpecies.VAR_PURPLE -> {
+				if (s.fxCd <= 0 && dist <= 18.0) {
+					castAgonyAcidMortar(sl, sp, target, look, 1.1f);
+					s.fxCd = 42;
+				}
 			}
+			case SymbioteSpecies.VAR_TOXIN -> {
+				if (s.fxCd <= 0 && dist <= 11.0) {
+					castToxinWeaponStrike(sl, sp, target, look, s.weaponMode);
+					s.weaponMode = (s.weaponMode + 1) % 3;
+					s.fxCd = 30;
+				}
+			}
+			case SymbioteSpecies.VAR_SCREAM -> {
+				if (s.fxCd <= 0 && dist <= 16.0) {
+					castScreamHairSnare(sl, sp, target, look, false);
+					s.fxCd = 32;
+				}
+			}
+			case SymbioteSpecies.VAR_RIOT -> {
+				if (s.fistCd <= 0 && dist <= 6.2) {
+					castRiotHammerSlam(sl, sp, target.position(), target, 1.28f);
+					s.fistCd = 58;
+				}
+			}
+			case SymbioteSpecies.VAR_PHAGE -> {
+				if (s.fxCd <= 0 && dist <= 6.0) {
+					castPhageSawFlurry(sl, sp, look, false);
+					s.fxCd = 26;
+				}
+			}
+			case SymbioteSpecies.VAR_SCORN -> {
+				if (s.fxCd <= 0 && dist <= 22.0) {
+					castScornCyberShock(sl, sp, look, dist > 9.5);
+					s.fxCd = 42;
+				}
+			}
+			case SymbioteSpecies.VAR_HYBRID -> {
+				if (s.fxCd <= 0 && dist <= 16.0) {
+					castHybridFourInOne(sl, sp, target, look);
+					s.fxCd = 44;
+				}
+			}
+			default -> {}
 		}
 
-		// Movement & tactical positioning (Green kites at mid-range; others close and hurdle/jump-slam!)
+		// Movement & tactical positioning (Agony kites at mid-range; others close and hurdle/jump-slam!)
 		double desired = switch (variant) {
-			case SymbiotePlayerManager.VAR_GREEN -> 8.2;
-			case SymbiotePlayerManager.VAR_RED -> 2.2;
+			case SymbioteSpecies.VAR_PURPLE -> 8.0;
+			case SymbioteSpecies.VAR_SCORN -> 6.8;
+			case SymbioteSpecies.VAR_SCREAM -> 5.5;
+			case SymbioteSpecies.VAR_GREEN -> 4.8;
+			case SymbioteSpecies.VAR_RED, SymbioteSpecies.VAR_PHAGE -> 2.1;
 			default -> shielded ? 2.4 : 2.8;
 		};
-		if (variant == SymbiotePlayerManager.VAR_GREEN && dist < 5.5) {
+		if (variant == SymbioteSpecies.VAR_PURPLE && dist < 5.5) {
 			double vy = sp.getDeltaMovement().y;
 			if (sp.onGround() && sp.horizontalCollision) vy = 0.45;
 			Vec3 back = new Vec3(-flatDir.x * 0.56, vy, -flatDir.z * 0.56);
@@ -464,7 +576,7 @@ public final class SymbioteBrain {
 		} else if (dist > desired) {
 			double vy = sp.getDeltaMovement().y;
 			if (sp.onGround() && (sp.horizontalCollision || dist > 5.5 || shielded)) {
-				vy = 0.48; // hurdle walls OR jump-slam straight over shields!
+				vy = 0.48;
 			}
 			Vec3 move = new Vec3(flatDir.x * moveSpeed, vy, flatDir.z * moveSpeed);
 			sp.setDeltaMovement(move);
@@ -472,13 +584,29 @@ public final class SymbioteBrain {
 		}
 
 		// Heavy vampiric combo strikes!
-		if (dist <= 4.3 && s.meleeCd <= 0) {
-			s.meleeCd = variant == SymbiotePlayerManager.VAR_RED ? 8 : 10;
+		if (dist <= (variant == SymbioteSpecies.VAR_GREEN ? 5.2 : 4.3) && s.meleeCd <= 0) {
+			s.meleeCd = switch (variant) {
+				case SymbioteSpecies.VAR_PHAGE -> 6;
+				case SymbioteSpecies.VAR_HYBRID -> 7;
+				case SymbioteSpecies.VAR_RED, SymbioteSpecies.VAR_TOXIN -> 8;
+				default -> 10;
+			};
 			sp.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
 			double weaponBonus = Math.min(12.0, Math.max(0.0, getWeaponDamage(sp.getMainHandItem()) - 1.0));
-			float baseDmg = (shielded && !sp.onGround()) ? 24.0f : (variant == SymbiotePlayerManager.VAR_RED ? 20.0f : 18.0f);
+			float baseDmg = switch (variant) {
+				case SymbioteSpecies.VAR_TOXIN -> 24.0f;
+				case SymbioteSpecies.VAR_HYBRID -> 23.0f;
+				case SymbioteSpecies.VAR_RIOT -> 22.0f;
+				case SymbioteSpecies.VAR_RED -> 20.0f;
+				case SymbioteSpecies.VAR_PHAGE -> 19.0f;
+				default -> (shielded && !sp.onGround()) ? 24.0f : 18.0f;
+			};
 			float dmg = baseDmg + (float) (weaponBonus * 0.5);
-			target.hurtServer(sl, sl.damageSources().playerAttack(sp), dmg);
+			if (variant == SymbioteSpecies.VAR_PHAGE) {
+				dealArmorPierceSplit(sl, sp, target, dmg);
+			} else {
+				target.hurtServer(sl, sl.damageSources().playerAttack(sp), dmg);
+			}
 			if (!target.isAlive()) {
 				SymbioteEntity.GLOBAL_INFECTION_KILLS++;
 			}
@@ -562,6 +690,382 @@ public final class SymbioteBrain {
 			sp.setDeltaMovement(dash);
 			sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), dash));
 			sl.playSound(null, sp.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 1.25f);
+		}
+	}
+
+	/** Red (Carnage) flesh-dart volley: 5 rapid crimson rays piercing up to 20 blocks. */
+	static void castRedDartVolley(ServerLevel sl, ServerPlayer sp, Vec3 look) {
+		Vec3 eye = sp.getEyePosition();
+		Vec3 right = new Vec3(-look.z, 0.0, look.x);
+		right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+		DustParticleOptions redDust = new DustParticleOptions(SymbioteSpecies.colorHex(SymbioteSpecies.VAR_RED), 1.35f);
+		Map<LivingEntity, Integer> hitCounts = new HashMap<>();
+
+		for (int i = -2; i <= 2; i++) {
+			Vec3 dir = look.add(right.scale(i * 0.095)).normalize();
+			Vec3 start = eye.add(dir.scale(0.65)).add(0.0, -0.1, 0.0);
+			Vec3 end = start.add(dir.scale(20.0));
+			BlockHitResult blk = sl.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp));
+			if (blk.getType() == HitResult.Type.BLOCK) {
+				end = blk.getLocation();
+			}
+			double maxLen = start.distanceTo(end);
+			LivingEntity firstHit = null;
+			double bestDist = maxLen;
+			AABB search = new AABB(start, end).inflate(1.1);
+			for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, search, LivingEntity::isAlive)) {
+				if (!isValidTarget(sp, SymbioteSpecies.VAR_RED, le)) continue;
+				Vec3 to = le.getBoundingBox().getCenter().subtract(start);
+				double proj = to.dot(dir);
+				if (proj < 0.0 || proj > bestDist) continue;
+				Vec3 closest = start.add(dir.scale(proj));
+				double perp = closest.distanceTo(le.getBoundingBox().getCenter());
+				if (perp <= Math.max(0.85, le.getBbWidth() * 0.75)) {
+					bestDist = proj;
+					firstHit = le;
+				}
+			}
+			Vec3 beamEnd = firstHit != null ? start.add(dir.scale(bestDist)) : end;
+			drawColoredBeam(sl, start, beamEnd, redDust, 18);
+			if (firstHit != null) {
+				hitCounts.merge(firstHit, 1, Integer::sum);
+			}
+		}
+
+		for (Map.Entry<LivingEntity, Integer> e : hitCounts.entrySet()) {
+			LivingEntity target = e.getKey();
+			float totalDmg = 11.0f * e.getValue();
+			target.hurtServer(sl, sl.damageSources().playerAttack(sp), totalDmg);
+			target.addEffect(new MobEffectInstance(MobEffects.WITHER, 50, 0));
+			if (!target.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.4f, 0.75f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, 0.8f);
+	}
+
+	/** White (Anti-Venom) strips all beneficial effects from nearby enemies. */
+	static void stripEnemyBeneficialEffects(ServerLevel sl, ServerPlayer sp, double radius) {
+		for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(radius), LivingEntity::isAlive)) {
+			if (le == sp) continue;
+			if (le instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+			List<Holder<MobEffect>> toRemove = new ArrayList<>();
+			for (MobEffectInstance inst : le.getActiveEffects()) {
+				if (inst.getEffect().value().isBeneficial()) {
+					toRemove.add(inst.getEffect());
+				}
+			}
+			for (Holder<MobEffect> eff : toRemove) {
+				le.removeEffect(eff);
+			}
+			if (!toRemove.isEmpty()) {
+				sl.sendParticles(ParticleTypes.END_ROD, le.getX(), le.getY() + le.getBbHeight() * 0.6, le.getZ(), 10, 0.35, 0.4, 0.35, 0.08);
+			}
+		}
+	}
+
+	/** Green (Lasher) 12-whip crowd control sweep (7 blk radius, multi-target pull + slow). */
+	static void castLasherMultiWhip(ServerLevel sl, ServerPlayer sp, int variant, double radius, float dmg) {
+		Vec3 center = sp.position().add(0.0, sp.getBbHeight() * 0.55, 0.0);
+		DustParticleOptions dust = new DustParticleOptions(SymbioteSpecies.colorHex(variant), 1.65f);
+		int whipped = 0;
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(radius), LivingEntity::isAlive)) {
+			if (!isValidTarget(sp, variant, hit)) continue;
+			if (hit.distanceToSqr(sp) > radius * radius) continue;
+			drawColoredBeam(sl, center, hit.position().add(0.0, hit.getBbHeight() * 0.55, 0.0), dust, 14);
+			if (dmg > 0.0f) {
+				hit.hurtServer(sl, sl.damageSources().playerAttack(sp), dmg);
+				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+			hit.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+			Vec3 pull = sp.position().subtract(hit.position());
+			Vec3 flat = new Vec3(pull.x, 0.0, pull.z);
+			if (flat.lengthSqr() > 0.25) {
+				Vec3 p = flat.normalize().scale(0.82).add(0.0, 0.25, 0.0);
+				hit.setDeltaMovement(p);
+				if (hit instanceof ServerPlayer tp) {
+					tp.connection.send(new ClientboundSetEntityMotionPacket(tp.getId(), p));
+				}
+			}
+			whipped++;
+		}
+		// Always radiate 12 visual emerald lash arcs so it visibly feels like 12+ whips!
+		for (int i = 0; i < 12; i++) {
+			double ang = (Math.PI * 2.0 * i) / 12.0;
+			Vec3 tip = center.add(Math.cos(ang) * radius, 0.3 * Math.sin(i * 1.7), Math.sin(ang) * radius);
+			drawColoredBeam(sl, center, tip, dust, 12);
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.55f, 0.62f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 0.85f);
+		if (whipped > 0 && variant == SymbioteSpecies.VAR_GREEN) {
+			sp.sendOverlayMessage(Component.literal("§a[Лэшер] §fХлыстами задето целей: §e" + whipped));
+		}
+	}
+
+	/** Purple (Agony) acid mortar: fires toxin cannon globs + melts armor durability on hit targets! */
+	static void castAgonyAcidMortar(ServerLevel sl, ServerPlayer sp, LivingEntity target, Vec3 look, float scale) {
+		Vec3 eye = sp.getEyePosition();
+		Vec3 aimPt = target != null ? target.getEyePosition() : eye.add(look.scale(10.0));
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_PURPLE, SymbioteLimbEntity.KIND_TOXIN_CANNON, aimPt, target, 28, scale);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.62f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SPLASH_POTION_THROW, SoundSource.PLAYERS, 1.6f, 0.6f);
+		DustParticleOptions agonyDust = new DustParticleOptions(SymbioteSpecies.colorHex(SymbioteSpecies.VAR_PURPLE), 1.85f);
+		Vec3 right = new Vec3(-look.z, 0.0, look.x);
+		right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+		Vec3 origin = eye.add(look.scale(0.95)).add(0.0, -0.25, 0.0);
+		for (int g = -1; g <= 1; g++) {
+			Vec3 dir = look.add(right.scale(g * 0.16)).normalize();
+			Vec3 vel = dir.scale(1.18).add(0.0, 0.24, 0.0);
+			SymbioteFxEntity.spawnAcidGlob(sl, sp, origin, vel, g == 0 ? 1.08f : 0.85f, g == 0, 15.0f, 2);
+		}
+		// Immediate corrosive splash along close targets & aimed victim (melts armor durability!)
+		EquipmentSlot[] armorSlots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(7.5), LivingEntity::isAlive)) {
+			if (!isValidTarget(sp, SymbioteSpecies.VAR_PURPLE, hit)) continue;
+			boolean inCone = hit == target || hit.position().subtract(sp.position()).normalize().dot(look) > 0.35;
+			if (!inCone) continue;
+			hit.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 2));
+			hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+			for (EquipmentSlot slot : armorSlots) {
+				ItemStack piece = hit.getItemBySlot(slot);
+				if (!piece.isEmpty() && piece.isDamageableItem()) {
+					piece.hurtAndBreak(8, hit, slot);
+				}
+			}
+			sl.sendParticles(agonyDust, hit.getX(), hit.getY() + hit.getBbHeight() * 0.6, hit.getZ(), 12, 0.35, 0.4, 0.35, 0.1);
+		}
+	}
+
+	/** Toxin weapon forge strike cycling Sword (0) -> Spear (1) -> Hammer (2, 52 DMG). */
+	static void castToxinWeaponStrike(ServerLevel sl, ServerPlayer sp, LivingEntity target, Vec3 look, int mode) {
+		Vec3 aimPos = target != null ? target.position().add(0.0, 0.6, 0.0) : sp.position().add(look.scale(3.8));
+		if (mode == 2) {
+			// Hammer: huge Venom Fist slam (~52 DMG feel)
+			SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_TOXIN, SymbioteLimbEntity.KIND_VENOM_FIST,
+					aimPos, target, 30, 1.42f);
+			if (target != null && target.distanceTo(sp) <= 5.5) {
+				target.hurtServer(sl, sl.damageSources().sonicBoom(sp), 2.0f);
+			}
+			sl.playSound(null, sp.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 2.0f, 0.52f);
+			sp.sendOverlayMessage(Component.literal("§c[ТОКСИН] §eКовка: §fМОЛОТ (52 DMG)!"));
+		} else if (mode == 1) {
+			// Spear: long piercing thrust + lunge up to 10 blks!
+			Vec3 lunge = look.scale(1.18).add(0.0, 0.22, 0.0);
+			sp.setDeltaMovement(lunge);
+			sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), lunge));
+			Vec3 start = sp.getEyePosition();
+			Vec3 end = start.add(look.scale(10.0));
+			drawColoredBeam(sl, start, end, new DustParticleOptions(SymbioteSpecies.colorHex(SymbioteSpecies.VAR_TOXIN), 1.75f), 20);
+			SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_TOXIN, SymbioteLimbEntity.KIND_PHANTOM_SCYTHES,
+					aimPos, target, 24, 1.3f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(1.8), LivingEntity::isAlive)) {
+				if (!isValidTarget(sp, SymbioteSpecies.VAR_TOXIN, hit)) continue;
+				dealArmorPierceSplit(sl, sp, hit, 32.0f);
+				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+			sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.7f, 1.25f);
+			sp.sendOverlayMessage(Component.literal("§c[ТОКСИН] §eКовка: §fКОПЬЁ (пробивающий выпад)!"));
+		} else {
+			// Sword: stronger Carnage-style cleave!
+			SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_TOXIN, SymbioteLimbEntity.KIND_CARNAGE_AXES,
+					aimPos, target, 30, 1.32f);
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, sp,
+					sp.position().add(0.0, sp.getBbHeight() * 0.55, 0.0), look, 26, 1.18f, 0);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.2), LivingEntity::isAlive)) {
+				if (!isValidTarget(sp, SymbioteSpecies.VAR_TOXIN, hit)) continue;
+				hit.hurtServer(sl, sl.damageSources().playerAttack(sp), 28.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+			sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.8f, 0.72f);
+			sp.sendOverlayMessage(Component.literal("§c[ТОКСИН] §eКовка: §fМЕЧ (разрез)!"));
+		}
+	}
+
+	/** Scream golden hair-whip snare at up to 16 blks (Slowness V + pull + 18 dmg). */
+	static void castScreamHairSnare(ServerLevel sl, ServerPlayer sp, LivingEntity target, Vec3 look, boolean aoe) {
+		Vec3 eye = sp.getEyePosition();
+		DustParticleOptions goldDust = new DustParticleOptions(SymbioteSpecies.colorHex(SymbioteSpecies.VAR_SCREAM), 1.65f);
+		DustParticleOptions orangeDust = new DustParticleOptions(0xFFE86A18, 1.4f);
+
+		List<LivingEntity> victims = new ArrayList<>();
+		if (target != null && isValidTarget(sp, SymbioteSpecies.VAR_SCREAM, target) && target.distanceTo(sp) <= 16.5) {
+			victims.add(target);
+			if (aoe) {
+				for (LivingEntity extra : sl.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(3.5), LivingEntity::isAlive)) {
+					if (extra != target && isValidTarget(sp, SymbioteSpecies.VAR_SCREAM, extra)) {
+						victims.add(extra);
+					}
+				}
+			}
+		} else if (aoe) {
+			for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(10.0), LivingEntity::isAlive)) {
+				if (isValidTarget(sp, SymbioteSpecies.VAR_SCREAM, le) && le.position().subtract(sp.position()).normalize().dot(look) > 0.35) {
+					victims.add(le);
+				}
+			}
+		}
+
+		if (!victims.isEmpty()) {
+			Vec3 anchor = victims.get(0).getEyePosition();
+			SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_SCREAM, SymbioteLimbEntity.KIND_GRAPPLE_TENDRIL, anchor, victims.get(0), 22, 1.15f);
+			for (LivingEntity v : victims) {
+				Vec3 vp = v.position().add(0.0, v.getBbHeight() * 0.6, 0.0);
+				drawColoredBeam(sl, eye.add(0.0, -0.15, 0.0), vp, goldDust, 20);
+				drawColoredBeam(sl, eye.add(0.0, 0.15, 0.0), vp.add(0.0, 0.3, 0.0), orangeDust, 16);
+				v.hurtServer(sl, sl.damageSources().playerAttack(sp), 18.0f);
+				v.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 90, 4)); // Slowness V!
+				Vec3 pull = sp.position().subtract(v.position());
+				Vec3 flat = new Vec3(pull.x, 0.0, pull.z);
+				if (flat.lengthSqr() > 0.5) {
+					Vec3 vel = flat.normalize().scale(Math.min(1.45, flat.length() * 0.18 + 0.55)).add(0.0, 0.36, 0.0);
+					v.setDeltaMovement(vel);
+					if (v instanceof ServerPlayer tp) {
+						tp.connection.send(new ClientboundSetEntityMotionPacket(tp.getId(), vel));
+					}
+				}
+				if (!v.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+			sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 1.15f);
+			sl.playSound(null, sp.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.3f, 0.72f);
+			return;
+		}
+
+		// No enemy in cone: lash golden hair whips out 16 blks (or grapple onto terrain!)
+		Vec3 end = eye.add(look.scale(16.0));
+		BlockHitResult hit = sl.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp));
+		Vec3 tip = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : end;
+		drawColoredBeam(sl, eye.add(0.0, -0.1, 0.0), tip, goldDust, 20);
+		if (hit.getType() == HitResult.Type.BLOCK && tip.distanceTo(eye) >= 3.0) {
+			SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_SCREAM, SymbioteLimbEntity.KIND_GRAPPLE_TENDRIL, tip, null, 22, 1.1f);
+			Vec3 zip = tip.subtract(sp.position()).normalize().scale(1.45).add(0.0, 0.42, 0.0);
+			sp.setDeltaMovement(zip);
+			sp.fallDistance = 0.0f;
+			sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), zip));
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.3f, 1.25f);
+	}
+
+	/** Riot heavy hammer slam (KIND_VENOM_FIST ~46-50 dmg + shield break + weakness). */
+	static void castRiotHammerSlam(ServerLevel sl, ServerPlayer sp, Vec3 targetPos, LivingEntity target, float scale) {
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_RIOT, SymbioteLimbEntity.KIND_VENOM_FIST,
+				targetPos, target, 28, scale);
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(targetPos, 8.0, 4.0, 8.0), LivingEntity::isAlive)) {
+			if (!isValidTarget(sp, SymbioteSpecies.VAR_RIOT, hit)) continue;
+			hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+			hit.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1));
+		}
+		sl.playSound(null, BlockPos.containing(targetPos), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 2.0f, 0.55f);
+	}
+
+	/** Phage rapid serrated saw-claw flurry (3 angled sweeps, 50% armor pierce!). */
+	static void castPhageSawFlurry(ServerLevel sl, ServerPlayer sp, Vec3 look, boolean spinWide) {
+		Vec3 lunge = look.scale(spinWide ? 1.15 : 0.85).add(0.0, 0.18, 0.0);
+		sp.setDeltaMovement(lunge);
+		sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), lunge));
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_PHAGE, SymbioteLimbEntity.KIND_CARNAGE_AXES,
+				sp.position().add(look.scale(2.8)), null, 22, spinWide ? 1.25f : 1.12f);
+
+		DustParticleOptions sawDust = new DustParticleOptions(SymbioteSpecies.colorHex(SymbioteSpecies.VAR_PHAGE), 1.6f);
+		double radius = spinWide ? 5.6 : 5.0;
+		Vec3 c = sp.position().add(0.0, sp.getBbHeight() * 0.65, 0.0);
+		// Draw 3 distinct serrated slash arcs
+		for (int slash = -1; slash <= 1; slash++) {
+			double tilt = slash * 0.38;
+			for (int k = -5; k <= 5; k++) {
+				double yaw = Math.atan2(look.z, look.x) + k * 0.22;
+				Vec3 p = c.add(Math.cos(yaw) * 3.2, k * tilt * 0.32, Math.sin(yaw) * 3.2);
+				sl.sendParticles(sawDust, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.02);
+			}
+		}
+
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(radius), LivingEntity::isAlive)) {
+			if (!isValidTarget(sp, SymbioteSpecies.VAR_PHAGE, hit)) continue;
+			if (!spinWide && hit.distanceToSqr(sp) > 1.44 && hit.position().subtract(sp.position()).normalize().dot(look) < -0.1) continue;
+			dealArmorPierceSplit(sl, sp, hit, 30.0f);
+			if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.5f, 1.0f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 1.32f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 1.6f);
+	}
+
+	/** Splits damage 50/50 between regular physical attack and armor-piercing sonicBoom. */
+	private static void dealArmorPierceSplit(ServerLevel sl, ServerPlayer sp, LivingEntity hit, float totalDmg) {
+		float half = totalDmg * 0.5f;
+		hit.hurtServer(sl, sl.damageSources().playerAttack(sp), half);
+		if (hit.isAlive()) {
+			hit.setInvulnerableTime(0);
+			hit.hurtServer(sl, sl.damageSources().sonicBoom(sp), half);
+		}
+	}
+
+	/** Scorn hijacks nearby AutoTurret/TurretDrone (24 blks) + fires cyber-lightning shock! */
+	static void castScornCyberShock(ServerLevel sl, ServerPlayer sp, Vec3 look, boolean beamMode) {
+		int hijacked = SymbioteHiveManager.hijackNearbyTech(sl, sp, 24.0);
+		DustParticleOptions cyan = new DustParticleOptions(0xFF00E5FF, 1.7f);
+		DustParticleOptions violet = new DustParticleOptions(0xFF8A3CFF, 1.65f);
+		Vec3 center = sp.position().add(0.0, 1.2, 0.0);
+
+		if (beamMode) {
+			Vec3 eye = sp.getEyePosition();
+			Vec3 end = eye.add(look.scale(24.0));
+			drawColoredBeam(sl, eye.add(0.0, -0.15, 0.0), end, cyan, 26);
+			drawColoredBeam(sl, eye.add(0.0, 0.15, 0.0), end, violet, 20);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(2.2), LivingEntity::isAlive)) {
+				if (!isValidTarget(sp, SymbioteSpecies.VAR_SCORN, hit)) continue;
+				float dmg = isTechOrMetal(hit) ? 36.0f : 20.0f;
+				hit.hurtServer(sl, sl.damageSources().lightningBolt(), dmg);
+				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+		} else {
+			double radius = 9.0;
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(radius), LivingEntity::isAlive)) {
+				if (!isValidTarget(sp, SymbioteSpecies.VAR_SCORN, hit)) continue;
+				if (hit.distanceToSqr(sp) > radius * radius) continue;
+				float dmg = isTechOrMetal(hit) ? 36.0f : 20.0f;
+				hit.hurtServer(sl, sl.damageSources().lightningBolt(), dmg);
+				drawColoredBeam(sl, center, hit.position().add(0.0, hit.getBbHeight() * 0.55, 0.0), cyan, 12);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.getX(), hit.getY() + hit.getBbHeight() * 0.5, hit.getZ(), 10, 0.35, 0.4, 0.35, 0.16);
+				if (!hit.isAlive()) SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+			}
+		}
+
+		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y, center.z, 28, 2.2, 0.9, 2.2, 0.22);
+		sl.sendParticles(violet, center.x, center.y, center.z, 18, 1.8, 0.8, 1.8, 0.14);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.15f, 1.45f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.3f, 1.55f);
+		if (hijacked > 0) {
+			sp.sendOverlayMessage(Component.literal("§b[СКОРН] §dВзломано тех. единиц: §f" + hijacked));
+		}
+	}
+
+	private static boolean isTechOrMetal(LivingEntity le) {
+		return le instanceof IronGolem
+				|| le instanceof AutoTurretEntity
+				|| le instanceof TurretDroneEntity
+				|| le instanceof CyborgWolfEntity
+				|| le instanceof LimbMechEntity
+				|| le instanceof CustomVehicleEntity
+				|| le instanceof LavaCruiserEntity
+				|| le instanceof MobileBaseEntity;
+	}
+
+	/** Hybrid 4-in-1 combo: Agony acid mortar + Phage/Carnage axes + 7-blk Lasher multi-whip pull! */
+	static void castHybridFourInOne(ServerLevel sl, ServerPlayer sp, LivingEntity target, Vec3 look) {
+		Vec3 eye = sp.getEyePosition();
+		Vec3 aimPt = target != null ? target.getEyePosition() : eye.add(look.scale(10.0));
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_HYBRID, SymbioteLimbEntity.KIND_TOXIN_CANNON, aimPt, target, 26, 1.1f);
+		SymbioteLimbEntity.spawn(sl, sp, SymbioteSpecies.VAR_HYBRID, SymbioteLimbEntity.KIND_CARNAGE_AXES, aimPt, target, 26, 1.15f);
+		Vec3 origin = eye.add(look.scale(0.95)).add(0.0, -0.25, 0.0);
+		SymbioteFxEntity.spawnAcidGlob(sl, sp, origin, look.scale(1.18).add(0.0, 0.24, 0.0), 1.0f, true, 14.0f, 2);
+		castLasherMultiWhip(sl, sp, SymbioteSpecies.VAR_HYBRID, 7.0, 14.0f);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.PLAYERS, 0.9f, 1.15f);
+	}
+
+	private static void drawColoredBeam(ServerLevel sl, Vec3 a, Vec3 b, DustParticleOptions dust, int steps) {
+		for (int i = 1; i <= steps; i++) {
+			Vec3 pt = a.lerp(b, i / (double) steps);
+			sl.sendParticles(dust, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.0);
 		}
 	}
 

@@ -2,7 +2,9 @@ package com.smarthorde.entity;
 
 import com.smarthorde.registry.ModItems;
 import com.smarthorde.registry.ModSounds;
+import com.smarthorde.system.SymbioteSpecies;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -162,11 +164,14 @@ public class MeteorEntity extends Entity {
 		for (int i = 0; i < symCount; i++) {
 			SymbioteEntity sym = com.smarthorde.registry.ModEntities.SYMBIOTE.create(sl, net.minecraft.world.entity.EntitySpawnReason.EVENT);
 			if (sym != null) {
-				double roll = rng.nextDouble();
-				int var = roll < 0.40 ? 0 : (roll < 0.62 ? 1 : (roll < 0.78 ? 3 : (roll < 0.91 ? 4 : 2)));
+				int var = SymbioteSpecies.rollMeteorVariant(rng);
 				sym.setVariant(var);
-				sym.setPos(c.x + (i == 0 ? -1.4 : 1.4), c.y + 1.2, c.z + (rng.nextDouble() - 0.5) * 2.0);
+				double sx = c.x + (i == 0 ? -1.4 : 1.4);
+				double sy = c.y + 1.2;
+				double sz = c.z + (rng.nextDouble() - 0.5) * 2.0;
+				sym.setPos(sx, sy, sz);
 				sl.addFreshEntity(sym);
+				sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(var), 1.6f), sx, sy + 0.3, sz, 14, 0.35, 0.35, 0.35, 0.08);
 			}
 		}
 	}

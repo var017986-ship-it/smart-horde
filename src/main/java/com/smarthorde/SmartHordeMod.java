@@ -161,6 +161,8 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.VillageWarManager.clear();
 			com.smarthorde.system.SymbiotePlayerManager.clear();
 			com.smarthorde.system.SymbioteHostManager.clear();
+			com.smarthorde.system.SymbioteLabsBuilder.clear();
+			com.smarthorde.system.EnderDragonPossessionManager.clear();
 			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
@@ -262,6 +264,16 @@ public class SmartHordeMod implements ModInitializer {
 	}
 
 	private void registerDragonAwakening() {
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
+			ItemStack stack = player.getItemInHand(hand);
+			if (stack.is(ModItems.FEAST_SERUM) && world instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+				if (com.smarthorde.system.SymbiotePlayerManager.tryUseFeastSerum(sl, sp, stack)) {
+					return InteractionResult.SUCCESS;
+				}
+			}
+			return InteractionResult.PASS;
+		});
+
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
 			if (entity instanceof EnderDragon && entity.level() instanceof ServerLevel serverLevel) {
 				if (!ModConfig.INSTANCE.ancientBuilderUnlocked) {
@@ -277,6 +289,31 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerFriendlyFireBlock() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			// Symbiote 11-Variant Immunities: Arrows (Red/Toxin/Riot/Hybrid) & Full Fire (White/Scorn)
+			if (entity instanceof ServerPlayer symP && symP.level() instanceof ServerLevel slSym) {
+				if (source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)
+						&& com.smarthorde.system.SymbiotePlayerManager.isArrowImmune(slSym, symP)) {
+					slSym.sendParticles(ParticleTypes.CRIT, symP.getX(), symP.getY() + 1.0, symP.getZ(), 4, 0.25, 0.3, 0.25, 0.05);
+					return false;
+				}
+				if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)
+						&& com.smarthorde.system.SymbiotePlayerManager.isFireImmune(slSym, symP)) {
+					symP.clearFire();
+					return false;
+				}
+			}
+			// Symbiote-possessed host mob arrow/chem/fire immunities
+			if (entity.level() instanceof ServerLevel slHost && com.smarthorde.system.SymbioteHostManager.getHostVariant(entity) >= 0) {
+				if (source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)
+						&& com.smarthorde.system.SymbioteHostManager.isArrowImmune(entity)) {
+					return false;
+				}
+				if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)
+						&& com.smarthorde.system.SymbioteHostManager.getFireMultiplier(entity) <= 0.0f) {
+					entity.clearFire();
+					return false;
+				}
+			}
 			// Symbiote 3D Armor Cocoon: blocks arrows/fire completely and cuts all other incoming damage by 75%!
 			if (entity.level() instanceof ServerLevel sl && !entity.entityTags().contains("smarthorde_cocoon_pass")
 					&& com.smarthorde.entity.SymbioteLimbEntity.isCocoonProtected(entity.getUUID())) {
@@ -465,6 +502,16 @@ public class SmartHordeMod implements ModInitializer {
 			}
 		});
 
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
+			ItemStack stack = player.getItemInHand(hand);
+			if (stack.is(ModItems.FEAST_SERUM) && world instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+				if (com.smarthorde.system.SymbiotePlayerManager.tryUseFeastSerum(sl, sp, stack)) {
+					return InteractionResult.SUCCESS;
+				}
+			}
+			return InteractionResult.PASS;
+		});
+
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
 			if (!(entity.level() instanceof ServerLevel serverLevel)) {
 				return;
@@ -585,6 +632,24 @@ public class SmartHordeMod implements ModInitializer {
 				if (world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BELL)) {
 					com.smarthorde.system.SymbiotePlayerManager.onBellRungNear(serverLevel, hitResult.getBlockPos());
 				}
+				// Right-clicking Lodestone Altar of Knull with ABYSS_SEAL summons God Knull!
+				if (world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.LODESTONE)
+						&& player.getItemInHand(hand).is(ModItems.ABYSS_SEAL)) {
+					if (!player.isCreative()) player.getItemInHand(hand).shrink(1);
+					var knull = ModEntities.KNULL.create(serverLevel, EntitySpawnReason.EVENT);
+					if (knull != null) {
+						var bp = hitResult.getBlockPos();
+						knull.setPos(bp.getX() + 0.5, bp.getY() + 1.5, bp.getZ() + 0.5);
+						serverLevel.addFreshEntity(knull);
+					}
+					serverLevel.playSound(null, hitResult.getBlockPos(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 3.0f, 0.55f);
+					serverLevel.playSound(null, hitResult.getBlockPos(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 2.5f, 0.6f);
+					serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, hitResult.getBlockPos().getX() + 0.5, hitResult.getBlockPos().getY() + 2.0, hitResult.getBlockPos().getZ() + 0.5, 2, 0.5, 0.5, 0.5, 0.0);
+					for (ServerPlayer spAll : serverLevel.getServer().getPlayerList().getPlayers()) {
+						spAll.sendSystemMessage(Component.literal("§4§l[ПРОБУЖДЕНИЕ БЕЗДНЫ] §cНАЛЛ, Бог Симбиотов, спустился в мир!"));
+					}
+					return InteractionResult.SUCCESS;
+				}
 				// Allow right-clicking an already-built 6-block Limb Mech cross to assemble it too!
 				if (world.getBlockState(hitResult.getBlockPos()).is(ModBlocks.LIMB_BLOCK)) {
 					if (LimbBlockRitual.tryAssembleAt(serverLevel, hitResult.getBlockPos())) {
@@ -602,6 +667,16 @@ public class SmartHordeMod implements ModInitializer {
 			return InteractionResult.PASS;
 		});
 
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
+			ItemStack stack = player.getItemInHand(hand);
+			if (stack.is(ModItems.FEAST_SERUM) && world instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+				if (com.smarthorde.system.SymbiotePlayerManager.tryUseFeastSerum(sl, sp, stack)) {
+					return InteractionResult.SUCCESS;
+				}
+			}
+			return InteractionResult.PASS;
+		});
+
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
 			if (entity.level() instanceof ServerLevel serverLevel) {
 				com.smarthorde.system.SymbioteHostManager.onDeath(serverLevel, entity);
@@ -611,9 +686,10 @@ public class SmartHordeMod implements ModInitializer {
 			if (entity.level() instanceof ServerLevel serverLevel) {
 				if (com.smarthorde.system.SymbioteHostManager.getHostVariant(entity) >= 0
 						&& (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION))) {
-					if (!entity.entityTags().contains("smarthorde_fire_bonus")) {
+					float fMult = com.smarthorde.system.SymbioteHostManager.getFireMultiplier(entity);
+					if (fMult > 1.0f && !entity.entityTags().contains("smarthorde_fire_bonus")) {
 						entity.addTag("smarthorde_fire_bonus");
-						entity.hurtServer(serverLevel, serverLevel.damageSources().onFire(), Math.max(2.0f, damageTaken * 1.5f));
+						entity.hurtServer(serverLevel, serverLevel.damageSources().onFire(), Math.max(1.5f, damageTaken * (fMult - 1.0f)));
 						entity.removeTag("smarthorde_fire_bonus");
 					}
 				}

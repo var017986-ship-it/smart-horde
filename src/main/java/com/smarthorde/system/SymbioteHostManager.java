@@ -41,17 +41,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * Universal Symbiote Mob Possession System (works on EVERY real living mob in Minecraft!):
  * - Keeps the REAL mob alive (Pig, Chicken, Cow, Sheep, Villager, Guard, Spartan, Iron Golem, Spider, Creeper, etc.)!
- * - Tags it with "smarthorde_symbiote_host:<0..4>" so possession survives chunk unloads & server restarts!
+ * - Tags it with "smarthorde_symbiote_host:<0..10>" so possession survives chunk unloads & server restarts!
  * - Syncs variant to all clients -> SymbioteMobLayer wraps the mob's EXACT real 3D model in a living animated
  *   liquid-slime shell + 4 thick scaled 3-segment curving back tentacles!
- * - Gives EVERY host (even passive Pigs & Chickens!) aggressive combat AI, leaps, +85..120 HP, +8 armor,
- *   kill-scaled uncapped world infection, and a 55% chance to release a live Symbiote when slain!
+ * - Uses {@link SymbioteSpecies} for stats, colors, biomass splitting, spore drops, and immunity hooks.
+ * - Also drives {@link SymbioteHiveManager#tick(ServerLevel)} once per level tick!
  */
 public final class SymbioteHostManager {
 	public static final String TAG_PREFIX = "smarthorde_symbiote_host:";
@@ -63,6 +65,7 @@ public final class SymbioteHostManager {
 	private static final Map<UUID, Integer> ATTACK_CDS = new HashMap<>();
 	private static final Map<UUID, Integer> LEAP_CDS = new HashMap<>();
 	private static final Map<UUID, Integer> ABILITY_CDS = new HashMap<>();
+	private static final Map<UUID, Integer> BIOMASS = new HashMap<>();
 
 	private SymbioteHostManager() {
 	}
@@ -71,6 +74,8 @@ public final class SymbioteHostManager {
 		ATTACK_CDS.clear();
 		LEAP_CDS.clear();
 		ABILITY_CDS.clear();
+		BIOMASS.clear();
+		SymbioteHiveManager.clear();
 	}
 
 	public static boolean canPossess(LivingEntity le) {
@@ -81,7 +86,11 @@ public final class SymbioteHostManager {
 				|| le instanceof LavaCruiserEntity || le instanceof AutoTurretEntity || le instanceof TurretDroneEntity
 				|| le instanceof CyborgWolfEntity || le instanceof SilverBoardEntity) return false;
 		if (le instanceof KrakenEntity || le instanceof AncientBuilderEntity
-				|| le instanceof SilverSurferEntity || le instanceof WarCommanderEntity) return false;
+				|| le instanceof SilverSurferEntity || le instanceof WarCommanderEntity
+				|| le instanceof com.smarthorde.entity.boss.HybridBossEntity
+				|| le instanceof com.smarthorde.entity.boss.MegaScornEntity
+				|| le instanceof com.smarthorde.entity.boss.GrendelEntity
+				|| le instanceof com.smarthorde.entity.boss.KnullEntity) return false;
 		return true;
 	}
 
@@ -89,53 +98,71 @@ public final class SymbioteHostManager {
 		for (String tag : le.entityTags()) {
 			if (tag.startsWith(TAG_PREFIX)) {
 				try {
-					return Integer.parseInt(tag.substring(TAG_PREFIX.length()));
+					int parsed = Integer.parseInt(tag.substring(TAG_PREFIX.length()));
+					return parsed < 0 ? -1 : SymbioteSpecies.clamp(parsed);
 				} catch (Exception ignored) {}
 			}
 		}
 		return -1;
 	}
 
+	public static float getFireMultiplier(LivingEntity host) {
+		int v = getHostVariant(host);
+		return v < 0 ? 1.0f : SymbioteSpecies.fireMult(v);
+	}
+
+	public static boolean isArrowImmune(LivingEntity host) {
+		int v = getHostVariant(host);
+		return v >= 0 && SymbioteSpecies.isArrowImmune(v);
+	}
+
+	public static boolean isChemImmune(LivingEntity host) {
+		int v = getHostVariant(host);
+		return v >= 0 && SymbioteSpecies.isChemImmune(v);
+	}
+
+	public static boolean isWaterWeak(LivingEntity host) {
+		int v = getHostVariant(host);
+		return v >= 0 && SymbioteSpecies.isWaterWeak(v);
+	}
+
+	public static int getBiomass(LivingEntity host) {
+		return BIOMASS.getOrDefault(host.getUUID(), 0);
+	}
+
 	public static void possess(ServerLevel sl, Mob host, int variant) {
 		if (!host.isAlive() || getHostVariant(host) >= 0) return;
-		variant = Math.max(0, Math.min(4, variant));
+		variant = SymbioteSpecies.clamp(variant);
 		host.addTag(TAG_PREFIX + variant);
 		host.setPersistenceRequired();
 
-		double hpBonus = switch (variant) {
-			case SymbiotePlayerManager.VAR_RED -> 120.0;
-			case SymbiotePlayerManager.VAR_GREEN -> 110.0;
-			case SymbiotePlayerManager.VAR_WHITE -> 90.0;
-			case SymbiotePlayerManager.VAR_PURPLE -> 85.0;
-			default -> 95.0;
-		};
 		var hp = host.getAttribute(Attributes.MAX_HEALTH);
 		if (hp != null) {
 			hp.removeModifier(HP_MOD);
-			hp.addPermanentModifier(new AttributeModifier(HP_MOD, hpBonus, AttributeModifier.Operation.ADD_VALUE));
+			hp.addPermanentModifier(new AttributeModifier(HP_MOD, SymbioteSpecies.hpBonus(variant), AttributeModifier.Operation.ADD_VALUE));
 			host.setHealth(host.getMaxHealth());
 		}
 		var armor = host.getAttribute(Attributes.ARMOR);
 		if (armor != null) {
 			armor.removeModifier(ARMOR_MOD);
-			armor.addPermanentModifier(new AttributeModifier(ARMOR_MOD, variant == SymbiotePlayerManager.VAR_GREEN ? 10.0 : 8.0, AttributeModifier.Operation.ADD_VALUE));
+			armor.addPermanentModifier(new AttributeModifier(ARMOR_MOD, SymbioteSpecies.armorBonus(variant), AttributeModifier.Operation.ADD_VALUE));
 		}
 		var dmg = host.getAttribute(Attributes.ATTACK_DAMAGE);
 		if (dmg != null) {
 			dmg.removeModifier(DMG_MOD);
-			dmg.addPermanentModifier(new AttributeModifier(DMG_MOD, variant == SymbiotePlayerManager.VAR_RED ? 10.0 : 7.0, AttributeModifier.Operation.ADD_VALUE));
+			dmg.addPermanentModifier(new AttributeModifier(DMG_MOD, SymbioteSpecies.dmgBonus(variant), AttributeModifier.Operation.ADD_VALUE));
 		}
 		var spd = host.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (spd != null) {
 			spd.removeModifier(SPD_MOD);
-			spd.addPermanentModifier(new AttributeModifier(SPD_MOD, 0.06, AttributeModifier.Operation.ADD_VALUE));
+			spd.addPermanentModifier(new AttributeModifier(SPD_MOD, SymbioteSpecies.speedBonus(variant), AttributeModifier.Operation.ADD_VALUE));
 		}
 
 		SymbioteEntity.GLOBAL_INFECTION_KILLS++;
 		broadcast(sl, host.getId(), variant);
 		sl.playSound(null, host.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.8f, 0.5f);
 		sl.playSound(null, host.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.15f, 0.9f);
-		sl.sendParticles(new DustParticleOptions(SymbiotePlayerManager.variantColorHex(variant), 1.8f),
+		sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(variant), 1.8f),
 				host.getX(), host.getY() + host.getBbHeight() * 0.5, host.getZ(), 28, 0.55, 0.65, 0.55, 0.14);
 	}
 
@@ -153,6 +180,7 @@ public final class SymbioteHostManager {
 		ATTACK_CDS.remove(dead.getUUID());
 		LEAP_CDS.remove(dead.getUUID());
 		ABILITY_CDS.remove(dead.getUUID());
+		BIOMASS.remove(dead.getUUID());
 		// 55% chance the living Symbiote crawls out of the slain host looking for a new victim!
 		if (sl.getRandom().nextFloat() < 0.55f) {
 			SymbioteEntity free = ModEntities.SYMBIOTE.create(sl, EntitySpawnReason.CONVERSION);
@@ -162,17 +190,45 @@ public final class SymbioteHostManager {
 				sl.addFreshEntity(free);
 			}
 		}
+		if (sl.getRandom().nextFloat() < 0.40f) {
+			SymbioteHiveManager.spawnSporeDrop(sl, dead.position(), v, false);
+		}
+		if (v == SymbioteSpecies.VAR_RED && sl.getRandom().nextFloat() < 0.18f) {
+			SymbioteHiveManager.spawnBloodSpore(sl, dead.position());
+		}
 	}
 
 	public static void tick(ServerLevel sl) {
+		SymbioteHiveManager.tick(sl);
 		long gt = sl.getGameTime();
 		if (sl.players().isEmpty()) return;
 
+		Set<UUID> ticked = new HashSet<>();
 		for (ServerPlayer viewer : sl.players()) {
 			for (Mob host : sl.getEntitiesOfClass(Mob.class, viewer.getBoundingBox().inflate(48.0), m -> m.isAlive() && getHostVariant(m) >= 0)) {
+				if (!ticked.add(host.getUUID())) continue;
 				int v = getHostVariant(host);
 				if (gt % 20 == 0) {
 					broadcast(sl, host.getId(), v);
+				}
+
+				if (SymbioteSpecies.fireMult(v) <= 0.0f && host.isOnFire()) {
+					host.clearFire();
+				}
+				if (SymbioteSpecies.isChemImmune(v)) {
+					host.removeEffect(MobEffects.POISON);
+					host.removeEffect(MobEffects.WITHER);
+				}
+				if (SymbioteSpecies.isWaterWeak(v) && host.isInWaterOrRain() && gt % 20 == 0) {
+					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, host.getX(), host.getY() + host.getBbHeight() * 0.5, host.getZ(), 8, 0.35, 0.4, 0.35, 0.1);
+					host.hurtServer(sl, sl.damageSources().drown(), 2.0f);
+				}
+				if (v == SymbioteSpecies.VAR_HYBRID && !host.onGround()) {
+					Vec3 dm = host.getDeltaMovement();
+					if (dm.y < -0.18) {
+						host.setDeltaMovement(dm.x * 1.04, -0.18, dm.z * 1.04);
+						host.fallDistance = 0.0f;
+					}
 				}
 
 				// Run universal aggressive combat AI (works EVEN on possessed Pigs, Sheep, Chickens, Villagers!)
@@ -193,7 +249,7 @@ public final class SymbioteHostManager {
 
 					int lcd = LEAP_CDS.getOrDefault(host.getUUID(), 0) - 1;
 					if (lcd <= 0 && !handActive && dist >= 4.0 && dist <= 11.5 && host.onGround()) {
-						lcd = v == SymbiotePlayerManager.VAR_PURPLE ? 40 : 68;
+						lcd = (v == SymbioteSpecies.VAR_PURPLE || v == SymbioteSpecies.VAR_SCREAM || v == SymbioteSpecies.VAR_HYBRID) ? 40 : 68;
 						Vec3 to = target.position().subtract(host.position()).normalize();
 						host.setDeltaMovement(to.x * 0.82, 0.46, to.z * 0.82);
 					}
@@ -203,24 +259,34 @@ public final class SymbioteHostManager {
 					double reach = Math.max(2.3, host.getBbWidth() * 1.45 + 1.1);
 					if (acd <= 0 && dist <= reach) {
 						acd = 18;
-						float dmg = v == SymbiotePlayerManager.VAR_RED ? 15.0f : 11.0f;
+						float dmg = 4.0f + (float) SymbioteSpecies.dmgBonus(v);
 						target.hurtServer(sl, sl.damageSources().mobAttack(host), dmg);
-						if (v == SymbiotePlayerManager.VAR_GREEN) {
+						if (v == SymbioteSpecies.VAR_GREEN || v == SymbioteSpecies.VAR_PURPLE || v == SymbioteSpecies.VAR_HYBRID) {
 							target.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
-						} else if (v == SymbiotePlayerManager.VAR_RED) {
-							target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
 						}
-						sl.sendParticles(new DustParticleOptions(SymbiotePlayerManager.variantColorHex(v), 1.4f),
+						if (v == SymbioteSpecies.VAR_RED || v == SymbioteSpecies.VAR_TOXIN || v == SymbioteSpecies.VAR_PHAGE) {
+							target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, v == SymbioteSpecies.VAR_TOXIN ? 1 : 0));
+						}
+						sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(v), 1.4f),
 								target.getX(), target.getY() + 0.8, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
-						if (!target.isAlive() && v != SymbiotePlayerManager.VAR_WHITE) {
+						if (!target.isAlive() && v != SymbioteSpecies.VAR_WHITE) {
 							SymbioteEntity.GLOBAL_INFECTION_KILLS++;
+							SymbioteHiveManager.recordKill(sl);
+							int bio = BIOMASS.getOrDefault(host.getUUID(), 0) + 35;
+							if (bio >= 100) {
+								BIOMASS.put(host.getUUID(), 0);
+								int childVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(sl), sl.getRandom());
+								SymbioteHiveManager.spawnSporeDrop(sl, host.position(), childVar, true);
+							} else {
+								BIOMASS.put(host.getUUID(), bio);
+							}
 						}
 					}
 					ATTACK_CDS.put(host.getUUID(), Math.max(0, acd));
 				}
 
 				// Uncapped kill-scaled world infection from every possessed host mob!
-				if (v != SymbiotePlayerManager.VAR_WHITE) {
+				if (v != SymbioteSpecies.VAR_WHITE) {
 					int kills = SymbioteEntity.GLOBAL_INFECTION_KILLS;
 					int interval = kills >= 30 ? 20 : (kills >= 10 ? 38 : 65);
 					if (gt % interval == 0) {
@@ -245,7 +311,7 @@ public final class SymbioteHostManager {
 
 				// Faint dripping alien slime particles
 				if (gt % 8 == 0) {
-					sl.sendParticles(new DustParticleOptions(SymbiotePlayerManager.variantColorHex(v), 1.0f),
+					sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(v), 1.0f),
 							host.getX(), host.getY() + host.getBbHeight() * 0.55, host.getZ(), 1, 0.35, 0.35, 0.35, 0.02);
 				}
 			}
@@ -258,25 +324,27 @@ public final class SymbioteHostManager {
 		dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : dir.normalize();
 		float fxScale = 0.72f;
 
-		if (v == SymbiotePlayerManager.VAR_BLACK) {
+		if (v == SymbioteSpecies.VAR_BLACK) {
 			int mode = sl.getRandom().nextFloat() < 0.60f ? VenomHandEntity.MODE_CRUSH : VenomHandEntity.MODE_SPIN_THROW;
 			float handScale = Mth.clamp(host.getBbHeight() * 0.58f, 0.72f, 1.35f);
 			VenomHandEntity.spawn(sl, host, target, dir, mode, v, handScale, true);
 			return;
 		}
-		if (v == SymbiotePlayerManager.VAR_RED) {
-			host.setDeltaMovement(dir.scale(0.85).add(0.0, 0.24, 0.0));
+		if (v == SymbioteSpecies.VAR_RED || v == SymbioteSpecies.VAR_TOXIN) {
+			boolean toxin = (v == SymbioteSpecies.VAR_TOXIN);
+			host.setDeltaMovement(dir.scale(toxin ? 1.02 : 0.85).add(0.0, 0.24, 0.0));
 			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, host,
-					host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 26, fxScale, 0);
-			sl.playSound(null, host.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, 0.72f);
-			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(4.2), LivingEntity::isAlive)) {
+					host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 26, toxin ? 0.96f : fxScale, 0);
+			sl.playSound(null, host.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, toxin ? 0.6f : 0.72f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(toxin ? 4.8 : 4.2), LivingEntity::isAlive)) {
 				if (hit == host || !VenomHandEntity.canGrab(host, hit, v)) continue;
-				hit.hurtServer(sl, sl.damageSources().mobAttack(host), 11.0f);
-				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+				hit.hurtServer(sl, sl.damageSources().mobAttack(host), toxin ? 15.0f : 11.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, toxin ? 2 : 1));
+				if (toxin) hit.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 1));
 			}
 			return;
 		}
-		if (v == SymbiotePlayerManager.VAR_GREEN) {
+		if (v == SymbioteSpecies.VAR_GREEN) {
 			Vec3 right = new Vec3(-dir.z, 0.0, dir.x);
 			right = right.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
 			Vec3 origin = eye.add(dir.scale(0.7));
@@ -287,21 +355,73 @@ public final class SymbioteHostManager {
 			}
 			return;
 		}
-		if (v == SymbiotePlayerManager.VAR_WHITE) {
+		if (v == SymbioteSpecies.VAR_WHITE) {
 			host.heal(8.0f);
 			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_WHITE_PURIFY_NOVA, host,
 					host.position().add(0.0, 0.1, 0.0), new Vec3(0.0, 1.0, 0.0), 36, fxScale, 0);
 			sl.playSound(null, host.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.2f, 1.4f);
 			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(5.5), LivingEntity::isAlive)) {
 				if (hit == host) continue;
-				if ((hit instanceof SymbioteEntity s && s.getVariant() != SymbiotePlayerManager.VAR_WHITE)
-						|| (getHostVariant(hit) >= 0 && getHostVariant(hit) != SymbiotePlayerManager.VAR_WHITE)) {
+				if ((hit instanceof SymbioteEntity s && s.getVariant() != SymbioteSpecies.VAR_WHITE)
+						|| (getHostVariant(hit) >= 0 && getHostVariant(hit) != SymbioteSpecies.VAR_WHITE)) {
 					hit.hurtServer(sl, sl.damageSources().magic(), 24.0f);
 				}
 			}
 			return;
 		}
-		// PURPLE (PHANTOM)
+		if (v == SymbioteSpecies.VAR_SCREAM) {
+			host.setDeltaMovement(dir.scale(1.12).add(0.0, 0.22, 0.0));
+			host.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, false, false, false));
+			sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(v), 1.4f),
+					host.getX(), host.getY() + host.getBbHeight() * 0.6, host.getZ(), 18, 0.6, 0.5, 0.6, 0.16);
+			target.hurtServer(sl, sl.damageSources().mobAttack(host), 10.0f);
+			target.push(dir.x * 0.85, 0.28, dir.z * 0.85);
+			sl.playSound(null, host.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.3f, 1.45f);
+			return;
+		}
+		if (v == SymbioteSpecies.VAR_RIOT) {
+			host.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1, false, false, false));
+			sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(v), 1.8f),
+					host.getX(), host.getY() + 0.35, host.getZ(), 24, 1.8, 0.4, 1.8, 0.12);
+			sl.playSound(null, host.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.2f, 0.72f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(4.4), LivingEntity::isAlive)) {
+				if (hit == host || !VenomHandEntity.canGrab(host, hit, v)) continue;
+				hit.hurtServer(sl, sl.damageSources().mobAttack(host), 12.0f);
+				hit.push((hit.getX() - host.getX()) * 0.32, 0.42, (hit.getZ() - host.getZ()) * 0.32);
+			}
+			return;
+		}
+		if (v == SymbioteSpecies.VAR_PHAGE) {
+			sl.sendParticles(new DustParticleOptions(SymbioteSpecies.colorHex(v), 1.5f),
+					target.getX(), target.getY() + 0.9, target.getZ(), 18, 0.45, 0.5, 0.45, 0.14);
+			sl.playSound(null, host.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.HOSTILE, 1.3f, 1.3f);
+			target.hurtServer(sl, sl.damageSources().magic(), 9.5f);
+			target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
+			return;
+		}
+		if (v == SymbioteSpecies.VAR_SCORN) {
+			int hitTech = SymbioteHiveManager.hijackNearbyTech(sl, host, 14.0);
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 0.9, target.getZ(), 10, 0.35, 0.45, 0.35, 0.12);
+			if (hitTech == 0) {
+				target.hurtServer(sl, sl.damageSources().lightningBolt(), 9.0f);
+				sl.playSound(null, host.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.2f, 1.35f);
+			}
+			return;
+		}
+		if (v == SymbioteSpecies.VAR_HYBRID) {
+			SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_RED_BLADE_STORM, host,
+					host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 22, 1.0f, 0);
+			SymbioteFxEntity.spawnAcidGlob(sl, host, eye.add(dir.scale(0.7)), dir.scale(0.95).add(0.0, 0.24, 0.0), 0.92f, true, 10.0f, 2);
+			sl.playSound(null, host.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.2f, 0.95f);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(5.0), LivingEntity::isAlive)) {
+				if (hit == host || !VenomHandEntity.canGrab(host, hit, v)) continue;
+				hit.hurtServer(sl, sl.damageSources().mobAttack(host), 15.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+				hit.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 1));
+			}
+			return;
+		}
+		// PURPLE (AGONY)
 		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, host,
 				host.position().add(0.0, host.getBbHeight() * 0.55, 0.0), dir, 30, fxScale, 0);
 		Vec3 tLook = target.getLookAngle();
@@ -312,6 +432,7 @@ public final class SymbioteHostManager {
 		SymbioteFxEntity.spawnFx(sl, SymbioteFxEntity.KIND_PURPLE_VOID_RIFT, host,
 				back.add(0.0, host.getBbHeight() * 0.55, 0.0), flatBack, 30, fxScale * 1.05f, 1);
 		target.hurtServer(sl, sl.damageSources().mobAttack(host), 12.0f);
+		target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 1));
 		sl.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.3f, 1.2f);
 	}
 
@@ -322,9 +443,9 @@ public final class SymbioteHostManager {
 			if (le == host) continue;
 			if (le instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
 			int otherV = getHostVariant(le);
-			if (v == SymbiotePlayerManager.VAR_WHITE) {
-				if (otherV < 0 && !(le instanceof SymbioteEntity s && s.getVariant() != SymbiotePlayerManager.VAR_WHITE)) continue;
-				if (otherV == SymbiotePlayerManager.VAR_WHITE) continue;
+			if (v == SymbioteSpecies.VAR_WHITE) {
+				if (otherV < 0 && !(le instanceof SymbioteEntity s && s.getVariant() != SymbioteSpecies.VAR_WHITE)) continue;
+				if (otherV == SymbioteSpecies.VAR_WHITE) continue;
 			} else {
 				if (otherV == v || (le instanceof SymbioteEntity s && s.getVariant() == v)) continue;
 			}

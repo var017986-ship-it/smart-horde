@@ -38,7 +38,11 @@ import com.smarthorde.client.renderer.CreepyTrapperRenderer;
 import com.smarthorde.client.renderer.CustomVehicleRenderer;
 import com.smarthorde.client.renderer.CyborgWolfRenderer;
 import com.smarthorde.client.renderer.GigachadZombieRenderer;
+import com.smarthorde.client.renderer.GrendelRenderer;
 import com.smarthorde.client.renderer.HalfInfectedVillagerRenderer;
+import com.smarthorde.client.renderer.HybridBossRenderer;
+import com.smarthorde.client.renderer.KnullRenderer;
+import com.smarthorde.client.renderer.MegaScornRenderer;
 import com.smarthorde.client.renderer.JohnCenaCreeperRenderer;
 import com.smarthorde.client.renderer.KrakenRenderer;
 import com.smarthorde.client.renderer.LavaCruiserRenderer;
@@ -162,6 +166,10 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.VENOM_HAND, VenomHandRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE_FX, SymbioteFxRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SYMBIOTE_LIMB, SymbioteLimbRenderer::new);
+		EntityRendererRegistry.register(ModEntities.HYBRID_BOSS, HybridBossRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MEGA_SCORN, MegaScornRenderer::new);
+		EntityRendererRegistry.register(ModEntities.GRENDEL, GrendelRenderer::new);
+		EntityRendererRegistry.register(ModEntities.KNULL, KnullRenderer::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk(), payload.suitActive()))

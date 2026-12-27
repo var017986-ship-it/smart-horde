@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * Colossal Sculpted 3D Renderer for ALL 8 SymbioteLimbEntity constructs across ALL 5 Symbiote variants!
+ * Colossal Sculpted 3D Renderer for ALL 8 SymbioteLimbEntity constructs across ALL 11 Symbiote variants!
  * Uses pure veined muscle UV regions (60,24), (0,52), (18,52) + scrolling energySwirl + lightning glow veins/blades!
  * First-person aware so local players see dramatic shoulder/side weapons without blocking the center crosshair.
  */
@@ -37,14 +37,26 @@ public class SymbioteLimbRenderer extends EntityRenderer<SymbioteLimbEntity, Sym
 			SmartHordeMod.id("textures/entity/symbiote_red.png"),
 			SmartHordeMod.id("textures/entity/symbiote_white.png"),
 			SmartHordeMod.id("textures/entity/symbiote_green.png"),
-			SmartHordeMod.id("textures/entity/symbiote_purple.png")
+			SmartHordeMod.id("textures/entity/symbiote_purple.png"),
+			SmartHordeMod.id("textures/entity/symbiote_toxin.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scream.png"),
+			SmartHordeMod.id("textures/entity/symbiote_riot.png"),
+			SmartHordeMod.id("textures/entity/symbiote_phage.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scorn.png"),
+			SmartHordeMod.id("textures/entity/symbiote_hybrid.png")
 	};
 	private static final Identifier[] SWIRL = {
 			SmartHordeMod.id("textures/entity/symbiote_swirl_black.png"),
 			SmartHordeMod.id("textures/entity/symbiote_swirl_red.png"),
 			SmartHordeMod.id("textures/entity/symbiote_swirl_white.png"),
 			SmartHordeMod.id("textures/entity/symbiote_swirl_green.png"),
-			SmartHordeMod.id("textures/entity/symbiote_swirl_purple.png")
+			SmartHordeMod.id("textures/entity/symbiote_swirl_purple.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_toxin.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_scream.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_riot.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_phage.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_scorn.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_hybrid.png")
 	};
 
 	// Variant glow palettes: {primaryR,G,B, coreR,G,B, darkR,G,B}
@@ -52,8 +64,14 @@ public class SymbioteLimbRenderer extends EntityRenderer<SymbioteLimbEntity, Sym
 			{0.22f, 0.88f, 1.00f,  0.90f, 0.98f, 1.00f,  0.06f, 0.09f, 0.18f}, // 0 Black (Venom cyan-blue)
 			{1.00f, 0.14f, 0.20f,  1.00f, 0.90f, 0.92f,  0.34f, 0.02f, 0.06f}, // 1 Red (Carnage crimson)
 			{1.00f, 0.88f, 0.42f,  1.00f, 1.00f, 0.98f,  0.80f, 0.84f, 0.92f}, // 2 White (Anti-Venom gold-pearl)
-			{0.24f, 1.00f, 0.30f,  0.86f, 1.00f, 0.42f,  0.05f, 0.28f, 0.08f}, // 3 Green (Toxin neon acid)
-			{0.78f, 0.24f, 1.00f,  0.96f, 0.82f, 1.00f,  0.12f, 0.02f, 0.20f}  // 4 Purple (Phantom violet)
+			{0.24f, 1.00f, 0.30f,  0.86f, 1.00f, 0.42f,  0.05f, 0.28f, 0.08f}, // 3 Green (Lasher neon acid)
+			{0.78f, 0.24f, 1.00f,  0.96f, 0.82f, 1.00f,  0.12f, 0.02f, 0.20f}, // 4 Purple (Agony violet)
+			{1.00f, 0.32f, 0.14f,  1.00f, 0.86f, 0.46f,  0.08f, 0.04f, 0.06f}, // 5 Toxin (crimson-red & jet-black)
+			{1.00f, 0.84f, 0.16f,  1.00f, 0.96f, 0.86f,  0.38f, 0.14f, 0.03f}, // 6 Scream (golden-yellow & amber)
+			{0.72f, 0.88f, 1.00f,  0.98f, 1.00f, 1.00f,  0.16f, 0.19f, 0.24f}, // 7 Riot (gunmetal silver & ice-white)
+			{1.00f, 0.56f, 0.12f,  1.00f, 0.94f, 0.62f,  0.22f, 0.08f, 0.02f}, // 8 Phage (fiery orange-gold & bronze)
+			{0.05f, 0.92f, 1.00f,  0.82f, 0.42f, 1.00f,  0.08f, 0.04f, 0.18f}, // 9 Scorn (cyber violet-black & neon cyan)
+			{0.96f, 0.62f, 0.18f,  1.00f, 0.92f, 0.58f,  0.26f, 0.05f, 0.10f}  // 10 Hybrid (burgundy 4-in-1 & blazing amber)
 	};
 
 	// Reusable sculpted ModelParts — pure muscle UV regions (60,24), (0,52), (18,52) ONLY!
@@ -226,7 +244,7 @@ public class SymbioteLimbRenderer extends EntityRenderer<SymbioteLimbEntity, Sym
 		super.extractRenderState(entity, state, partialTick);
 		Entity caster = entity.level().getEntity(entity.getCasterId());
 		state.kind = entity.getKind();
-		state.variant = Mth.clamp(entity.getVariant(), 0, 4);
+		state.variant = Mth.clamp(entity.getVariant(), 0, TEX.length - 1);
 		state.flag = entity.getFlag();
 		state.age = entity.getLimbAge() + partialTick;
 		state.life = Math.max(1.0f, entity.getLife());

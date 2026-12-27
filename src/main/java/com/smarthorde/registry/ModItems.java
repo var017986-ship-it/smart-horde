@@ -2,6 +2,7 @@ package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.item.AbyssalTentacleItem;
+import com.smarthorde.item.AbyssCrownItem;
 import com.smarthorde.item.AutoTurretItem;
 import com.smarthorde.item.BioSerumItem;
 import com.smarthorde.item.BlackHoleGrenadeItem;
@@ -18,6 +19,7 @@ import com.smarthorde.item.LavaCruiserItem;
 import com.smarthorde.item.MeteorSwordItem;
 import com.smarthorde.item.MinerBoomerangItem;
 import com.smarthorde.item.MobileBaseItem;
+import com.smarthorde.item.NecroswordItem;
 import com.smarthorde.item.ObsidianCleaverItem;
 import com.smarthorde.item.OrbitalDesignatorItem;
 import com.smarthorde.item.OrbitalSatelliteItem;
@@ -26,9 +28,11 @@ import com.smarthorde.item.SculkSpearItem;
 import com.smarthorde.item.SeismicShieldItem;
 import com.smarthorde.item.ShadowBladeItem;
 import com.smarthorde.item.SilverBoardItem;
+import com.smarthorde.item.SymbioteSporeItem;
 import com.smarthorde.item.TurretDroneItem;
 import com.smarthorde.item.VoidHarpoonItem;
 import com.smarthorde.item.WebShooterItem;
+import com.smarthorde.system.SymbioteSpecies;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -415,6 +419,43 @@ public final class ModItems {
 			new BioSerumItem(baseProps("anti_venom_serum").stacksTo(8).rarity(Rarity.RARE), 0)
 	);
 
+	// Symbiote Universe v2.0.0: Spores, Synthesis Catalysts & Boss Relics
+	public static final Item SPORE_BLACK = register("spore_black",
+			new SymbioteSporeItem(baseProps("spore_black").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_BLACK));
+	public static final Item SPORE_RED = register("spore_red",
+			new SymbioteSporeItem(baseProps("spore_red").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_RED));
+	public static final Item SPORE_GREEN = register("spore_green",
+			new SymbioteSporeItem(baseProps("spore_green").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_GREEN));
+	public static final Item SPORE_PURPLE = register("spore_purple",
+			new SymbioteSporeItem(baseProps("spore_purple").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_PURPLE));
+	public static final Item SPORE_TOXIN = register("spore_toxin",
+			new SymbioteSporeItem(baseProps("spore_toxin").stacksTo(16).rarity(Rarity.EPIC), SymbioteSpecies.VAR_TOXIN));
+	public static final Item SPORE_SCREAM = register("spore_scream",
+			new SymbioteSporeItem(baseProps("spore_scream").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_SCREAM));
+	public static final Item SPORE_RIOT = register("spore_riot",
+			new SymbioteSporeItem(baseProps("spore_riot").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_RIOT));
+	public static final Item SPORE_PHAGE = register("spore_phage",
+			new SymbioteSporeItem(baseProps("spore_phage").stacksTo(16).rarity(Rarity.RARE), SymbioteSpecies.VAR_PHAGE));
+	public static final Item SPORE_SCORN = register("spore_scorn",
+			new SymbioteSporeItem(baseProps("spore_scorn").stacksTo(16).rarity(Rarity.EPIC), SymbioteSpecies.VAR_SCORN));
+	public static final Item SPORE_HYBRID = register("spore_hybrid",
+			new SymbioteSporeItem(baseProps("spore_hybrid").stacksTo(16).rarity(Rarity.EPIC), SymbioteSpecies.VAR_HYBRID));
+
+	public static final Item FEAST_SERUM = register("feast_serum",
+			new Item(baseProps("feast_serum").stacksTo(8).rarity(Rarity.EPIC)));
+	public static final Item BLOOD_SPORE = register("blood_spore",
+			new Item(baseProps("blood_spore").stacksTo(16).rarity(Rarity.EPIC)));
+	public static final Item CYBER_CORE = register("cyber_core",
+			new Item(baseProps("cyber_core").stacksTo(16).rarity(Rarity.EPIC).fireResistant()));
+	public static final Item ABYSS_SEAL = register("abyss_seal",
+			new Item(baseProps("abyss_seal").stacksTo(4).rarity(Rarity.EPIC).fireResistant()));
+	public static final Item HYBRID_HEART = register("hybrid_heart",
+			new Item(baseProps("hybrid_heart").stacksTo(4).rarity(Rarity.EPIC).fireResistant()));
+	public static final Item NECROSWORD = register("necrosword",
+			new NecroswordItem(baseProps("necrosword").sword(OBSIDIAN_TOOL, 18.0f, -2.1f).rarity(Rarity.EPIC).fireResistant()));
+	public static final Item ABYSS_CROWN = register("abyss_crown",
+			new AbyssCrownItem(baseProps("abyss_crown").stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -499,6 +540,25 @@ public final class ModItems {
 							output.accept(SPIDER_GLAND);
 							output.accept(ORGANIC_GLAND);
 							output.accept(ANTI_VENOM_SERUM);
+							// Symbiote Universe v2.0.0
+							output.accept(ModBlocks.BIO_INCUBATOR_ITEM);
+							output.accept(SPORE_BLACK);
+							output.accept(SPORE_RED);
+							output.accept(SPORE_GREEN);
+							output.accept(SPORE_PURPLE);
+							output.accept(SPORE_TOXIN);
+							output.accept(SPORE_SCREAM);
+							output.accept(SPORE_RIOT);
+							output.accept(SPORE_PHAGE);
+							output.accept(SPORE_SCORN);
+							output.accept(SPORE_HYBRID);
+							output.accept(FEAST_SERUM);
+							output.accept(BLOOD_SPORE);
+							output.accept(CYBER_CORE);
+							output.accept(HYBRID_HEART);
+							output.accept(ABYSS_SEAL);
+							output.accept(NECROSWORD);
+							output.accept(ABYSS_CROWN);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

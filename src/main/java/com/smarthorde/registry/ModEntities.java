@@ -39,7 +39,11 @@ import com.smarthorde.entity.ZombieScientistEntity;
 import com.smarthorde.entity.boss.AncientBuilderEntity;
 import com.smarthorde.entity.boss.BuilderCloneEntity;
 import com.smarthorde.entity.boss.BuilderShardEntity;
+import com.smarthorde.entity.boss.GrendelEntity;
+import com.smarthorde.entity.boss.HybridBossEntity;
+import com.smarthorde.entity.boss.KnullEntity;
 import com.smarthorde.entity.boss.KrakenEntity;
+import com.smarthorde.entity.boss.MegaScornEntity;
 import com.smarthorde.entity.boss.ObsidianGolemEntity;
 import com.smarthorde.entity.boss.PurpurGolemEntity;
 import com.smarthorde.entity.boss.SilverSurferEntity;
@@ -508,6 +512,38 @@ public final class ModEntities {
 					.clientTrackingRange(24)
 	);
 
+	// Symbiote Universe Bosses (v2.0.0)
+	public static final EntityType<HybridBossEntity> HYBRID_BOSS = register(
+			"hybrid_boss",
+			EntityType.Builder.of(HybridBossEntity::new, MobCategory.MONSTER)
+					.sized(1.2f, 2.85f)
+					.eyeHeight(2.4f)
+					.clientTrackingRange(20)
+	);
+	public static final EntityType<MegaScornEntity> MEGA_SCORN = register(
+			"mega_scorn",
+			EntityType.Builder.of(MegaScornEntity::new, MobCategory.MONSTER)
+					.sized(1.25f, 2.9f)
+					.eyeHeight(2.45f)
+					.clientTrackingRange(20)
+	);
+	public static final EntityType<GrendelEntity> GRENDEL = register(
+			"grendel",
+			EntityType.Builder.of(GrendelEntity::new, MobCategory.MONSTER)
+					.sized(4.6f, 3.2f)
+					.eyeHeight(2.2f)
+					.fireImmune()
+					.clientTrackingRange(32)
+	);
+	public static final EntityType<KnullEntity> KNULL = register(
+			"knull",
+			EntityType.Builder.of(KnullEntity::new, MobCategory.MONSTER)
+					.sized(1.35f, 3.3f)
+					.eyeHeight(2.85f)
+					.fireImmune()
+					.clientTrackingRange(24)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -562,5 +598,9 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(SKELETON_SHIELDER, SkeletonShielderEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SYMBIOTE, SymbioteEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MUTATED_SPIDER, MutatedSpiderEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(HYBRID_BOSS, HybridBossEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MEGA_SCORN, MegaScornEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(GRENDEL, GrendelEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(KNULL, KnullEntity.createAttributes());
 	}
 }

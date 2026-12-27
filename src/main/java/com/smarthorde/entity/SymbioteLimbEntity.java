@@ -172,6 +172,10 @@ public class SymbioteLimbEntity extends Entity {
 				|| le instanceof ObsidianGolemEntity
 				|| le instanceof SilverSurferEntity
 				|| le instanceof WarCommanderEntity
+				|| le instanceof com.smarthorde.entity.boss.HybridBossEntity
+				|| le instanceof com.smarthorde.entity.boss.MegaScornEntity
+				|| le instanceof com.smarthorde.entity.boss.GrendelEntity
+				|| le instanceof com.smarthorde.entity.boss.KnullEntity
 				|| le instanceof ZombieScientistEntity
 				|| le instanceof LimbMechEntity
 				|| le instanceof CustomVehicleEntity
@@ -259,7 +263,7 @@ public class SymbioteLimbEntity extends Entity {
 		SymbioteLimbEntity limb = ModEntities.SYMBIOTE_LIMB.create(sl, EntitySpawnReason.EVENT);
 		if (limb == null) return null;
 
-		int clampedVariant = Mth.clamp(variant, 0, 4);
+		int clampedVariant = com.smarthorde.system.SymbioteSpecies.clamp(variant);
 		int life = lifeTicks > 0 ? lifeTicks : defaultLifeForKind(kind);
 		float s = Mth.clamp(scale <= 0.0f ? 1.0f : scale, 0.55f, 1.85f);
 

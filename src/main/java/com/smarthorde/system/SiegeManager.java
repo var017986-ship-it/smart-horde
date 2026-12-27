@@ -64,6 +64,8 @@ public final class SiegeManager {
 		VillageWarManager.tick(level);
 		SymbiotePlayerManager.tick(level);
 		SymbioteHostManager.tick(level);
+		SymbioteLabsBuilder.tickNaturalGeneration(level);
+		EnderDragonPossessionManager.tick(level);
 		com.smarthorde.entity.LimbMechEntity.tickThrownVictims(level);
 		AbyssalTentacleManager.tick(level);
 		KrakenDungeonBuilder.tickNaturalGeneration(level);

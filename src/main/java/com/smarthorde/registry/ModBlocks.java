@@ -1,6 +1,7 @@
 package com.smarthorde.registry;
 
 import com.smarthorde.SmartHordeMod;
+import com.smarthorde.block.BioIncubatorBlock;
 import com.smarthorde.block.LimbBenchBlock;
 import com.smarthorde.block.LimbBlock;
 import com.smarthorde.block.VehicleSeatBlock;
@@ -75,6 +76,15 @@ public final class ModBlocks {
 					.noOcclusion())
 	);
 
+	public static final Block BIO_INCUBATOR = register(
+			"bio_incubator",
+			new BioIncubatorBlock(BlockBehaviour.Properties.of()
+					.setId(ResourceKey.create(Registries.BLOCK, SmartHordeMod.id("bio_incubator")))
+					.strength(3.5f, 9.0f)
+					.sound(SoundType.GLASS)
+					.noOcclusion())
+	);
+
 	public static final Item LIMB_BLOCK_ITEM = registerBlockItem("limb_block", LIMB_BLOCK);
 	public static final Item LIMB_BENCH_ITEM = registerBlockItem("limb_bench", LIMB_BENCH);
 	public static final Item VEHICLE_SEAT_BLOCK_ITEM = registerBlockItem("vehicle_seat_block", VEHICLE_SEAT_BLOCK);
@@ -82,6 +92,7 @@ public final class ModBlocks {
 	public static final Item DRILL_BLOCK_ITEM = registerBlockItem("drill_block", DRILL_BLOCK);
 	public static final Item PONTOON_BLOCK_ITEM = registerBlockItem("pontoon_block", PONTOON_BLOCK);
 	public static final Item ENGINE_BLOCK_ITEM = registerBlockItem("engine_block", ENGINE_BLOCK);
+	public static final Item BIO_INCUBATOR_ITEM = registerBlockItem("bio_incubator", BIO_INCUBATOR);
 
 	private static Block register(String name, Block block) {
 		Identifier id = SmartHordeMod.id(name);

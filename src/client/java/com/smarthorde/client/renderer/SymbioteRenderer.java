@@ -18,14 +18,26 @@ public class SymbioteRenderer extends MobRenderer<SymbioteEntity, SymbioteModel.
 			SmartHordeMod.id("textures/entity/symbiote_red.png"),
 			SmartHordeMod.id("textures/entity/symbiote_white.png"),
 			SmartHordeMod.id("textures/entity/symbiote_green.png"),
-			SmartHordeMod.id("textures/entity/symbiote_purple.png")
+			SmartHordeMod.id("textures/entity/symbiote_purple.png"),
+			SmartHordeMod.id("textures/entity/symbiote_toxin.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scream.png"),
+			SmartHordeMod.id("textures/entity/symbiote_riot.png"),
+			SmartHordeMod.id("textures/entity/symbiote_phage.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scorn.png"),
+			SmartHordeMod.id("textures/entity/symbiote_hybrid.png")
 	};
 	private static final Identifier[] EYES = {
 			SmartHordeMod.id("textures/entity/symbiote_black_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_red_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_white_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_green_eyes.png"),
-			SmartHordeMod.id("textures/entity/symbiote_purple_eyes.png")
+			SmartHordeMod.id("textures/entity/symbiote_purple_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_toxin_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scream_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_riot_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_phage_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_scorn_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_hybrid_eyes.png")
 	};
 
 	public SymbioteRenderer(EntityRendererProvider.Context ctx) {

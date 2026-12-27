@@ -44,21 +44,39 @@ public class SymbioteMobLayer<S extends LivingEntityRenderState, M extends Entit
 			SmartHordeMod.id("textures/entity/symbiote_swirl_red.png"),
 			SmartHordeMod.id("textures/entity/symbiote_swirl_white.png"),
 			SmartHordeMod.id("textures/entity/symbiote_swirl_green.png"),
-			SmartHordeMod.id("textures/entity/symbiote_swirl_purple.png")
+			SmartHordeMod.id("textures/entity/symbiote_swirl_purple.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_toxin.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_scream.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_riot.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_phage.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_scorn.png"),
+			SmartHordeMod.id("textures/entity/symbiote_swirl_hybrid.png")
 	};
 	private static final Identifier[] TEX = {
 			SmartHordeMod.id("textures/entity/symbiote_mob_black.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_red.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_white.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_green.png"),
-			SmartHordeMod.id("textures/entity/symbiote_mob_purple.png")
+			SmartHordeMod.id("textures/entity/symbiote_mob_purple.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_toxin.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_scream.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_riot.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_phage.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_scorn.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_hybrid.png")
 	};
 	private static final Identifier[] EYES = {
 			SmartHordeMod.id("textures/entity/symbiote_mob_black_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_red_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_white_eyes.png"),
 			SmartHordeMod.id("textures/entity/symbiote_mob_green_eyes.png"),
-			SmartHordeMod.id("textures/entity/symbiote_mob_purple_eyes.png")
+			SmartHordeMod.id("textures/entity/symbiote_mob_purple_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_toxin_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_scream_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_riot_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_phage_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_scorn_eyes.png"),
+			SmartHordeMod.id("textures/entity/symbiote_mob_hybrid_eyes.png")
 	};
 
 	public enum Archetype {

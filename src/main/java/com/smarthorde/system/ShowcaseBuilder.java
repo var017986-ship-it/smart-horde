@@ -521,13 +521,67 @@ public final class ShowcaseBuilder {
 							.then(Commands.literal("red").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 1)))
 							.then(Commands.literal("white").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 2)))
 							.then(Commands.literal("green").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 3)))
-							.then(Commands.literal("purple").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 4))))
+							.then(Commands.literal("purple").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 4)))
+							.then(Commands.literal("toxin").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 5)))
+							.then(Commands.literal("scream").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 6)))
+							.then(Commands.literal("riot").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 7)))
+							.then(Commands.literal("phage").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 8)))
+							.then(Commands.literal("scorn").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 9)))
+							.then(Commands.literal("hybrid").executes(ctx -> spawnOneSymbiote(ctx.getSource().getPlayerOrException(), 10))))
 					.then(Commands.literal("bond")
 							.then(Commands.literal("black").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 0)))
 							.then(Commands.literal("red").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 1)))
 							.then(Commands.literal("white").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 2)))
 							.then(Commands.literal("green").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 3)))
-							.then(Commands.literal("purple").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 4))))
+							.then(Commands.literal("purple").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 4)))
+							.then(Commands.literal("toxin").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 5)))
+							.then(Commands.literal("scream").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 6)))
+							.then(Commands.literal("riot").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 7)))
+							.then(Commands.literal("phage").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 8)))
+							.then(Commands.literal("scorn").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 9)))
+							.then(Commands.literal("hybrid").executes(ctx -> bondOneSymbiote(ctx.getSource().getPlayerOrException(), 10))))
+					.then(Commands.literal("spores").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						for (int v = 0; v < com.smarthorde.system.SymbioteSpecies.COUNT; v++) {
+							if (v == com.smarthorde.system.SymbioteSpecies.VAR_WHITE) continue;
+							player.getInventory().add(new ItemStack(com.smarthorde.system.SymbioteHiveManager.getSporeItem(v), 2));
+						}
+						player.getInventory().add(new ItemStack(ModItems.FEAST_SERUM, 2));
+						player.getInventory().add(new ItemStack(ModItems.BLOOD_SPORE, 2));
+						player.getInventory().add(new ItemStack(ModItems.CYBER_CORE, 2));
+						player.getInventory().add(new ItemStack(com.smarthorde.registry.ModBlocks.BIO_INCUBATOR_ITEM, 1));
+						player.sendSystemMessage(Component.literal("§d[Симбиоты] §fВыданы все 10 спор, катализаторы (FEAST/Кровавая/Кибер-Ядро) и Био-Инкубатор!"));
+						return 1;
+					}))
+					.then(Commands.literal("hivestage")
+							.then(Commands.argument("stage", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 4))
+									.executes(ctx -> {
+										ServerPlayer player = ctx.getSource().getPlayerOrException();
+										int stage = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "stage");
+										com.smarthorde.system.SymbioteHiveManager.setHiveStage(player.level(), stage);
+										player.sendSystemMessage(Component.literal("§5[Улей] §fСтадия установлена: §e" + stage + "/4"));
+										return 1;
+									})))
+					.then(Commands.literal("lab")
+							.then(Commands.literal("life").executes(ctx -> spawnLabCmd(ctx.getSource().getPlayerOrException(), com.smarthorde.system.SymbioteLabsBuilder.LAB_LIFE, "Life Foundation")))
+							.then(Commands.literal("ravencroft").executes(ctx -> spawnLabCmd(ctx.getSource().getPlayerOrException(), com.smarthorde.system.SymbioteLabsBuilder.LAB_RAVENCROFT, "Рейвенкрофт")))
+							.then(Commands.literal("feast").executes(ctx -> spawnLabCmd(ctx.getSource().getPlayerOrException(), com.smarthorde.system.SymbioteLabsBuilder.LAB_FEAST, "FEAST")))
+							.then(Commands.literal("sectorx").executes(ctx -> spawnLabCmd(ctx.getSource().getPlayerOrException(), com.smarthorde.system.SymbioteLabsBuilder.LAB_SECTOR_X, "Сектор-X")))
+							.then(Commands.literal("abyss").executes(ctx -> spawnLabCmd(ctx.getSource().getPlayerOrException(), com.smarthorde.system.SymbioteLabsBuilder.LAB_ABYSS, "Гнездо Живой Бездны"))))
+					.then(Commands.literal("boss")
+							.then(Commands.literal("hybrid").executes(ctx -> spawnSymbioteBossCmd(ctx.getSource().getPlayerOrException(), 0)))
+							.then(Commands.literal("scorn").executes(ctx -> spawnSymbioteBossCmd(ctx.getSource().getPlayerOrException(), 1)))
+							.then(Commands.literal("grendel").executes(ctx -> spawnSymbioteBossCmd(ctx.getSource().getPlayerOrException(), 2)))
+							.then(Commands.literal("knull").executes(ctx -> spawnSymbioteBossCmd(ctx.getSource().getPlayerOrException(), 3))))
+					.then(Commands.literal("abyssgear").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.NECROSWORD));
+						player.getInventory().add(new ItemStack(ModItems.ABYSS_CROWN));
+						player.getInventory().add(new ItemStack(ModItems.ABYSS_SEAL));
+						player.getInventory().add(new ItemStack(ModItems.HYBRID_HEART));
+						player.sendSystemMessage(Component.literal("§4§l[Бездна] §fВыданы Некромеч Налла, Корона Бездны, Печать Бездны и Сердце Гибрида!"));
+						return 1;
+					}))
 					.then(Commands.literal("berserk").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						if (player.level() instanceof ServerLevel sl) {
@@ -1004,6 +1058,44 @@ public final class ShowcaseBuilder {
 	private static int bondOneSymbiote(ServerPlayer player, int variant) {
 		if (player.level() instanceof ServerLevel sl) {
 			com.smarthorde.system.SymbiotePlayerManager.bondSymbiote(sl, player, variant);
+		}
+		return 1;
+	}
+
+	private static int spawnLabCmd(ServerPlayer player, int labType, String label) {
+		if (player.level() instanceof ServerLevel sl) {
+			Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z);
+			if (flat.lengthSqr() < 1.0E-4) flat = new Vec3(0.0, 0.0, 1.0);
+			flat = flat.normalize();
+			BlockPos origin = BlockPos.containing(player.getX() + flat.x * 16.0, player.getY(), player.getZ() + flat.z * 16.0);
+			SymbioteLabsBuilder.buildLab(sl, origin, labType);
+			player.sendSystemMessage(Component.literal("§d§l[Лаборатория] §fПостроен комплекс: §e" + label + " §7(" + origin.getX() + ", " + origin.getY() + ", " + origin.getZ() + ")"));
+		}
+		return 1;
+	}
+
+	private static int spawnSymbioteBossCmd(ServerPlayer player, int idx) {
+		if (player.level() instanceof ServerLevel sl) {
+			Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z);
+			if (flat.lengthSqr() < 1.0E-4) flat = new Vec3(0.0, 0.0, 1.0);
+			flat = flat.normalize();
+			Vec3 pos = new Vec3(player.getX() + flat.x * 9.0, player.getY(), player.getZ() + flat.z * 9.0);
+			if (idx == 2) {
+				EnderDragonPossessionManager.spawnGrendelDirect(sl, pos.add(0.0, 10.0, 0.0));
+				player.sendSystemMessage(Component.literal("§4§l[ГРЕНДЕЛЬ] §cДревний симбиот-дракон призван в небе!"));
+				return 1;
+			}
+			Mob boss = switch (idx) {
+				case 0 -> ModEntities.HYBRID_BOSS.create(sl, EntitySpawnReason.COMMAND);
+				case 1 -> ModEntities.MEGA_SCORN.create(sl, EntitySpawnReason.COMMAND);
+				default -> ModEntities.KNULL.create(sl, EntitySpawnReason.COMMAND);
+			};
+			if (boss != null) {
+				boss.setPos(pos.x, pos.y, pos.z);
+				sl.addFreshEntity(boss);
+				String label = idx == 0 ? "§5ГИБРИД (4-в-1)" : (idx == 1 ? "§dМЕГА-СКОРН" : "§4НАЛЛ, Бог Симбиотов");
+				player.sendSystemMessage(Component.literal("§l[БОСС] §fПризван: " + label));
+			}
 		}
 		return 1;
 	}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "smarthorde:block/bio_incubator_top",
+    "side": "smarthorde:block/bio_incubator_side",
+    "bottom": "smarthorde:block/bio_incubator_bottom"
+  }
+}
