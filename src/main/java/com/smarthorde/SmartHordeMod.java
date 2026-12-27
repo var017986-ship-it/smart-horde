@@ -17,6 +17,7 @@ import com.smarthorde.entity.meme.VillageGuardEntity;
 import com.smarthorde.item.BuilderStaffItem;
 import com.smarthorde.network.BlizzardSyncPayload;
 import com.smarthorde.network.DroneSlotPayload;
+import com.smarthorde.network.PlayerPowersSyncPayload;
 import com.smarthorde.network.DroneSyncPayload;
 import com.smarthorde.network.MechDrillPayload;
 import com.smarthorde.network.MechJumpPayload;
@@ -157,6 +158,8 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.system.BlackHoleManager.clear();
 			com.smarthorde.system.DisasterManager.clear();
 			com.smarthorde.system.VillageWarManager.clear();
+			com.smarthorde.system.SymbiotePlayerManager.clear();
+			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			LimbMechEntity.clearThrownVictims();
@@ -172,6 +175,7 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(DroneSlotPayload.TYPE, DroneSlotPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BlizzardSyncPayload.TYPE, BlizzardSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PlayerPowersSyncPayload.TYPE, PlayerPowersSyncPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
@@ -192,6 +196,10 @@ public class SmartHordeMod implements ModInitializer {
 				int code = payload.dummy();
 				if (code == 5) {
 					com.smarthorde.system.StarkArmorManager.fireMissiles(sl, player);
+				} else if (code == 14) {
+					com.smarthorde.system.SymbiotePlayerManager.triggerSymbioteWhip(sl, player);
+				} else if (code == 15) {
+					com.smarthorde.system.SymbiotePlayerManager.triggerWebShoot(sl, player, true);
 				} else if (code == 6) {
 					com.smarthorde.system.StarkArmorManager.launchNuke(sl, player);
 				} else if (code == 7 && player.getVehicle() instanceof com.smarthorde.entity.LavaCruiserEntity cruiser) {
@@ -544,6 +552,10 @@ public class SmartHordeMod implements ModInitializer {
 						&& !player.isCrouching() && !player.isSteppingCarefully()) {
 					NoiseManager.emit(serverLevel, hitResult.getBlockPos(), ModConfig.INSTANCE.noiseInteractRadius);
 				}
+				// Ringing a Bell purges non-White Symbiotes nearby!
+				if (world.getBlockState(hitResult.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BELL)) {
+					com.smarthorde.system.SymbiotePlayerManager.onBellRungNear(serverLevel, hitResult.getBlockPos());
+				}
 				// Allow right-clicking an already-built 6-block Limb Mech cross to assemble it too!
 				if (world.getBlockState(hitResult.getBlockPos()).is(ModBlocks.LIMB_BLOCK)) {
 					if (LimbBlockRitual.tryAssembleAt(serverLevel, hitResult.getBlockPos())) {
@@ -614,6 +626,32 @@ public class SmartHordeMod implements ModInitializer {
 				zv.addTag(TAG_PROCESSED);
 				if (serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.halfInfectedVillagerSpawnChance) {
 					swapEntity(serverLevel, zv, ModEntities.HALF_INFECTED_VILLAGER);
+				}
+			} else if (entity instanceof Spider sp && sp.getType() == EntityTypes.SPIDER) {
+				sp.addTag(TAG_PROCESSED);
+				double roll = serverLevel.getRandom().nextDouble();
+				if (roll < 0.001) { // 0.1% ULTRA-RARE Organic Web Spider!
+					serverLevel.getServer().execute(() -> {
+						if (!sp.isAlive() || sp.isRemoved()) return;
+						var os = ModEntities.MUTATED_SPIDER.create(serverLevel, EntitySpawnReason.NATURAL);
+						if (os == null) return;
+						os.addTag(TAG_PROCESSED);
+						os.setOrganic(true);
+						os.setPos(sp.getX(), sp.getY(), sp.getZ());
+						sp.discard();
+						serverLevel.addFreshEntity(os);
+					});
+				} else if (roll < 0.011) { // 1.0% Rare Red Radioactive Spider!
+					serverLevel.getServer().execute(() -> {
+						if (!sp.isAlive() || sp.isRemoved()) return;
+						var rs = ModEntities.MUTATED_SPIDER.create(serverLevel, EntitySpawnReason.NATURAL);
+						if (rs == null) return;
+						rs.addTag(TAG_PROCESSED);
+						rs.setOrganic(false);
+						rs.setPos(sp.getX(), sp.getY(), sp.getZ());
+						sp.discard();
+						serverLevel.addFreshEntity(rs);
+					});
 				}
 			} else if ((entity instanceof Pig || entity instanceof Chicken)
 					&& (entity.getType() == EntityTypes.PIG || entity.getType() == EntityTypes.CHICKEN)) {

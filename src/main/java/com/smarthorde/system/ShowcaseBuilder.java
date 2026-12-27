@@ -500,6 +500,59 @@ public final class ShowcaseBuilder {
 						player.sendSystemMessage(Component.literal("§6§l[Smart Horde] Выданы Метеоритная броня, Метеоритный клинок, 8 осколков и 2 ядра!"));
 						return 1;
 					}))
+					.then(Commands.literal("symbiotes").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						Vec3 right = new Vec3(-flat.z, 0.0, flat.x);
+						for (int v = 0; v < 5; v++) {
+							var s = ModEntities.SYMBIOTE.create(player.level(), EntitySpawnReason.COMMAND);
+							if (s != null) {
+								s.setVariant(v);
+								double off = (v - 2) * 2.1;
+								s.setPos(player.getX() + flat.x * 7.0 + right.x * off, player.getY(), player.getZ() + flat.z * 7.0 + right.z * off);
+								player.level().addFreshEntity(s);
+							}
+						}
+						player.sendSystemMessage(Component.literal("§d§l[Симбиоты] §fЗаспавнены все 5 видов: Чёрный, Красный, Белый (Анти-Веном), Зелёный, Фиолетовый! §7(ПКМ или подойди к свободному для слияния!)"));
+						return 1;
+					}))
+					.then(Commands.literal("redspider").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						var sp = ModEntities.MUTATED_SPIDER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sp != null) {
+							sp.setOrganic(false);
+							sp.setPos(player.getX() + flat.x * 5.0, player.getY(), player.getZ() + flat.z * 5.0);
+							player.level().addFreshEntity(sp);
+						}
+						player.sendSystemMessage(Component.literal("§c§l[Красный Паук 1%] §fЗаспавнен! Пусть укусит или выбей Радиоактивную железу!"));
+						return 1;
+					}))
+					.then(Commands.literal("organicspider").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						Vec3 flat = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z).normalize();
+						var sp = ModEntities.MUTATED_SPIDER.create(player.level(), EntitySpawnReason.COMMAND);
+						if (sp != null) {
+							sp.setOrganic(true);
+							sp.setPos(player.getX() + flat.x * 5.0, player.getY(), player.getZ() + flat.z * 5.0);
+							player.level().addFreshEntity(sp);
+						}
+						player.sendSystemMessage(Component.literal("§6§l[Органический Паук 0.1%] §fСверхредкий паук заспавнен! Даёт бесконечную органическую паутину на Z!"));
+						return 1;
+					}))
+					.then(Commands.literal("webshooter").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						player.getInventory().add(new ItemStack(ModItems.WEB_SHOOTER));
+						player.getInventory().add(new ItemStack(ModItems.RADIOACTIVE_SILK, 16));
+						player.getInventory().add(new ItemStack(ModItems.ANTI_VENOM_SERUM, 2));
+						player.sendSystemMessage(Component.literal("§c[Smart Horde] Выданы Веб-Шутер (ПКМ — раскачка, Shift+ПКМ — притянуть/связать), Алая паутина и Сыворотка Анти-Веном!"));
+						return 1;
+					}))
+					.then(Commands.literal("clearpowers").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						com.smarthorde.system.SymbiotePlayerManager.clearAll(player.level(), player);
+						return 1;
+					}))
 					.then(Commands.literal("garrison").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						VillageFortressManager.spawn25WarriorSquad(player.level(), player, player.blockPosition());

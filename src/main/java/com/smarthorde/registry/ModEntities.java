@@ -22,11 +22,13 @@ import com.smarthorde.entity.MimicEntity;
 import com.smarthorde.entity.MinerZombieEntity;
 import com.smarthorde.entity.MiniSkeletonEntity;
 import com.smarthorde.entity.MobileBaseEntity;
+import com.smarthorde.entity.MutatedSpiderEntity;
 import com.smarthorde.entity.OrbitalBeamEntity;
 import com.smarthorde.entity.OrbitalSatelliteEntity;
 import com.smarthorde.entity.SiegeSapperEntity;
 import com.smarthorde.entity.SilverBoardEntity;
 import com.smarthorde.entity.SkeletonShielderEntity;
+import com.smarthorde.entity.SymbioteEntity;
 import com.smarthorde.entity.TornadoEntity;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.entity.WarCommanderEntity;
@@ -468,6 +470,20 @@ public final class ModEntities {
 					.clientTrackingRange(14)
 	);
 
+	// Symbiotes & Mutated Spiders (v1.6.0)
+	public static final EntityType<SymbioteEntity> SYMBIOTE = register(
+			"symbiote",
+			EntityType.Builder.of(SymbioteEntity::new, MobCategory.MONSTER)
+					.sized(0.85f, 0.7f)
+					.clientTrackingRange(16)
+	);
+	public static final EntityType<MutatedSpiderEntity> MUTATED_SPIDER = register(
+			"mutated_spider",
+			EntityType.Builder.of(MutatedSpiderEntity::new, MobCategory.MONSTER)
+					.sized(1.4f, 0.9f)
+					.clientTrackingRange(14)
+	);
+
 	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
 		Identifier id = SmartHordeMod.id(name);
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
@@ -520,5 +536,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(WAR_COMMANDER, WarCommanderEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SIEGE_SAPPER, SiegeSapperEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SKELETON_SHIELDER, SkeletonShielderEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SYMBIOTE, SymbioteEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MUTATED_SPIDER, MutatedSpiderEntity.createAttributes());
 	}
 }

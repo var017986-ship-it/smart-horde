@@ -1,0 +1,24 @@
+package com.smarthorde.client;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class ClientPowersState {
+	private static final Map<Integer, Integer> SYMBIOTE = new ConcurrentHashMap<>();
+	private static final Map<Integer, Integer> SPIDER = new ConcurrentHashMap<>();
+	private static final Map<Integer, Boolean> BERSERK = new ConcurrentHashMap<>();
+
+	private ClientPowersState() {}
+
+	public static void update(int entityId, int symbioteVariant, int spiderPower, boolean berserk) {
+		if (symbioteVariant < 0) SYMBIOTE.remove(entityId);
+		else SYMBIOTE.put(entityId, symbioteVariant);
+		if (spiderPower <= 0) SPIDER.remove(entityId);
+		else SPIDER.put(entityId, spiderPower);
+		BERSERK.put(entityId, berserk);
+	}
+
+	public static int getSymbiote(int entityId) { return SYMBIOTE.getOrDefault(entityId, -1); }
+	public static int getSpider(int entityId) { return SPIDER.getOrDefault(entityId, 0); }
+	public static boolean isBerserk(int entityId) { return BERSERK.getOrDefault(entityId, false); }
+}

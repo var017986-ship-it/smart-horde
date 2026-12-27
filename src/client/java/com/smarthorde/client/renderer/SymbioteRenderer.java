@@ -1,0 +1,54 @@
+package com.smarthorde.client.renderer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.smarthorde.SmartHordeMod;
+import com.smarthorde.client.model.SymbioteModel;
+import com.smarthorde.entity.SymbioteEntity;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+
+public class SymbioteRenderer extends MobRenderer<SymbioteEntity, SymbioteModel.State, SymbioteModel> {
+	private static final Identifier[] TEX = {
+			SmartHordeMod.id("textures/entity/symbiote_black.png"),
+			SmartHordeMod.id("textures/entity/symbiote_red.png"),
+			SmartHordeMod.id("textures/entity/symbiote_white.png"),
+			SmartHordeMod.id("textures/entity/symbiote_green.png"),
+			SmartHordeMod.id("textures/entity/symbiote_purple.png")
+	};
+	private static final Identifier EYES = SmartHordeMod.id("textures/entity/symbiote_eyes.png");
+
+	public SymbioteRenderer(EntityRendererProvider.Context ctx) {
+		super(ctx, new SymbioteModel(SymbioteModel.createBodyLayer().bakeRoot()), 0.7f);
+		this.addLayer(new RenderLayer<>(this) {
+			@Override
+			public void submit(PoseStack ps, SubmitNodeCollector col, int light, SymbioteModel.State st, float yRot, float xRot) {
+				if (!st.hosted || st.variant == 2) return;
+				col.order(1).submitModel(getParentModel(), st, ps, RenderTypes.eyes(EYES), 0x00F000F0, OverlayTexture.NO_OVERLAY, st.outlineColor);
+			}
+		});
+	}
+
+	@Override
+	public SymbioteModel.State createRenderState() {
+		return new SymbioteModel.State();
+	}
+
+	@Override
+	public void extractRenderState(SymbioteEntity entity, SymbioteModel.State state, float partialTick) {
+		super.extractRenderState(entity, state, partialTick);
+		state.variant = entity.getVariant();
+		state.hosted = entity.isHosted();
+		state.age = entity.tickCount + partialTick;
+	}
+
+	@Override
+	public Identifier getTextureLocation(SymbioteModel.State state) {
+		int idx = Math.max(0, Math.min(TEX.length - 1, state.variant));
+		return TEX[idx];
+	}
+}

@@ -3,6 +3,7 @@ package com.smarthorde.registry;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.item.AbyssalTentacleItem;
 import com.smarthorde.item.AutoTurretItem;
+import com.smarthorde.item.BioSerumItem;
 import com.smarthorde.item.BlackHoleGrenadeItem;
 import com.smarthorde.item.BoneDaggerItem;
 import com.smarthorde.item.BoneShotgunItem;
@@ -27,6 +28,7 @@ import com.smarthorde.item.ShadowBladeItem;
 import com.smarthorde.item.SilverBoardItem;
 import com.smarthorde.item.TurretDroneItem;
 import com.smarthorde.item.VoidHarpoonItem;
+import com.smarthorde.item.WebShooterItem;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -391,6 +393,28 @@ public final class ModItems {
 			new Item(baseProps("meteor_boots").humanoidArmor(ModArmorMaterials.METEOR, ArmorType.BOOTS).rarity(Rarity.EPIC).fireResistant())
 	);
 
+	// Symbiotes, Radioactive & Organic Spiders, Web Shooters (v1.6.0)
+	public static final Item WEB_SHOOTER = register(
+			"web_shooter",
+			new WebShooterItem(baseProps("web_shooter").stacksTo(1).durability(800).rarity(Rarity.EPIC))
+	);
+	public static final Item RADIOACTIVE_SILK = register(
+			"radioactive_silk",
+			new Item(baseProps("radioactive_silk").stacksTo(64).rarity(Rarity.RARE))
+	);
+	public static final Item SPIDER_GLAND = register(
+			"spider_gland",
+			new BioSerumItem(baseProps("spider_gland").stacksTo(8).rarity(Rarity.EPIC), 1)
+	);
+	public static final Item ORGANIC_GLAND = register(
+			"organic_gland",
+			new BioSerumItem(baseProps("organic_gland").stacksTo(8).rarity(Rarity.EPIC), 2)
+	);
+	public static final Item ANTI_VENOM_SERUM = register(
+			"anti_venom_serum",
+			new BioSerumItem(baseProps("anti_venom_serum").stacksTo(8).rarity(Rarity.RARE), 0)
+	);
+
 	private static Item.Properties baseProps(String name) {
 		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SmartHordeMod.id(name)));
 	}
@@ -470,6 +494,11 @@ public final class ModItems {
 							output.accept(METEOR_CHESTPLATE);
 							output.accept(METEOR_LEGGINGS);
 							output.accept(METEOR_BOOTS);
+							output.accept(WEB_SHOOTER);
+							output.accept(RADIOACTIVE_SILK);
+							output.accept(SPIDER_GLAND);
+							output.accept(ORGANIC_GLAND);
+							output.accept(ANTI_VENOM_SERUM);
 							// Obsidian Armor
 							output.accept(OBSIDIAN_HELMET);
 							output.accept(OBSIDIAN_CHESTPLATE);

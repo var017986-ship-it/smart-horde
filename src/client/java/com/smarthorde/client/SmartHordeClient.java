@@ -15,11 +15,17 @@ import com.smarthorde.client.renderer.FrostArcherRenderer;
 import com.smarthorde.client.renderer.FrostSpiderRenderer;
 import com.smarthorde.client.renderer.FrostZombieRenderer;
 import com.smarthorde.client.renderer.MeteorRenderer;
+import com.smarthorde.client.renderer.MutatedSpiderRenderer;
 import com.smarthorde.client.renderer.SiegeSapperRenderer;
 import com.smarthorde.client.renderer.SkeletonShielderRenderer;
+import com.smarthorde.client.renderer.SymbiotePlayerLayer;
+import com.smarthorde.client.renderer.SymbioteRenderer;
 import com.smarthorde.client.renderer.TornadoRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
+import com.smarthorde.network.PlayerPowersSyncPayload;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
+import net.minecraft.world.entity.EntityTypes;
 import com.smarthorde.client.renderer.BuilderCloneRenderer;
 import com.smarthorde.client.renderer.BuilderShardRenderer;
 import com.smarthorde.client.renderer.CarrierSkeletonRenderer;
@@ -79,6 +85,8 @@ public class SmartHordeClient implements ClientModInitializer {
 	private static KeyMapping openWorkbenchKey;
 	private static KeyMapping mechDrillKey;
 	private static KeyMapping mechSkyBarrageKey;
+	private static KeyMapping symbioteWhipKey;
+	private static KeyMapping organicWebKey;
 	private static int mechJumpHeldTicks = 0;
 	private static boolean mechAttackWasDown = false;
 	private static boolean qWasDown = false;
@@ -142,6 +150,20 @@ public class SmartHordeClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.WAR_COMMANDER, WarCommanderRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SIEGE_SAPPER, SiegeSapperRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SKELETON_SHIELDER, SkeletonShielderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.SYMBIOTE, SymbioteRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MUTATED_SPIDER, MutatedSpiderRenderer::new);
+
+		ClientPlayNetworking.registerGlobalReceiver(PlayerPowersSyncPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> ClientPowersState.update(payload.entityId(), payload.symbioteVariant(), payload.spiderPower(), payload.berserk()))
+		);
+
+		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
+			if (entityType == EntityTypes.PLAYER) {
+				@SuppressWarnings("unchecked")
+				var parent = (net.minecraft.client.renderer.entity.RenderLayerParent<net.minecraft.client.renderer.entity.state.AvatarRenderState, net.minecraft.client.model.EntityModel<net.minecraft.client.renderer.entity.state.AvatarRenderState>>) renderer;
+				helper.register(new SymbiotePlayerLayer(parent));
+			}
+		});
 
 		ClientPlayNetworking.registerGlobalReceiver(BlizzardSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> DisasterClient.setBlizzardState(payload.active(), payload.windX(), payload.windZ(), payload.intensity()))
@@ -170,6 +192,16 @@ public class SmartHordeClient implements ClientModInitializer {
 		mechSkyBarrageKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.smarthorde.mech_barrage",
 				InputConstants.KEY_M,
+				category
+		));
+		symbioteWhipKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.symbiote_whip",
+				InputConstants.KEY_X,
+				category
+		));
+		organicWebKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.organic_web",
+				InputConstants.KEY_Z,
 				category
 		));
 
@@ -224,6 +256,12 @@ public class SmartHordeClient implements ClientModInitializer {
 				} else if (ridingMech) {
 					ClientPlayNetworking.send(new MechDrillPayload(4)); // M = GIANT ENERGY SWORD (20s active, huge 10.5-blk reach, 34 DMG!)
 				}
+			}
+			while (symbioteWhipKey.consumeClick()) {
+				ClientPlayNetworking.send(new MechDrillPayload(14)); // X = Symbiote Whip Strike!
+			}
+			while (organicWebKey.consumeClick()) {
+				ClientPlayNetworking.send(new MechDrillPayload(15)); // Z = Organic Spider Web Shoot (0.1% Spider)!
 			}
 			qWasDown = false;
 			if ((ridingRv || ridingCustom) && mechDrillKey.consumeClick()) {

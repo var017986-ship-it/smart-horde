@@ -156,6 +156,19 @@ public class MeteorEntity extends Entity {
 		coreDrop.setUnlimitedLifetime();
 		coreDrop.setPermanentlyInvulnerable(true);
 		sl.addFreshEntity(coreDrop);
+
+		// Spawn 1-2 alien Symbiotes directly out of the freshly carved Meteor crater!
+		int symCount = 1 + (rng.nextFloat() < 0.55f ? 1 : 0);
+		for (int i = 0; i < symCount; i++) {
+			SymbioteEntity sym = com.smarthorde.registry.ModEntities.SYMBIOTE.create(sl, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+			if (sym != null) {
+				double roll = rng.nextDouble();
+				int var = roll < 0.40 ? 0 : (roll < 0.62 ? 1 : (roll < 0.78 ? 3 : (roll < 0.91 ? 4 : 2)));
+				sym.setVariant(var);
+				sym.setPos(c.x + (i == 0 ? -1.4 : 1.4), c.y + 1.2, c.z + (rng.nextDouble() - 0.5) * 2.0);
+				sl.addFreshEntity(sym);
+			}
+		}
 	}
 
 	@Override
