@@ -54,7 +54,8 @@ import java.util.UUID;
 public final class SymbioteHiveManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String FILE = "smarthorde_hive.json";
-	private static final int SPORE_HATCH_TICKS = 600;
+	private static final int SPORE_HATCH_TICKS = 3600; // 3 real minutes on ground before hatching
+	private static final int MAX_WILD_SYMBIOTES_NEARBY = 4; // cap per 64-blk radius so world never floods!
 	private static final int TECH_DISABLE_TICKS = 200;
 	private static final double HYBRID_FUSION_RANGE_SQ = 9.0 * 9.0;
 
@@ -64,6 +65,7 @@ public final class SymbioteHiveManager {
 	private static final class HiveState {
 		int totalSplits = 0;
 		int totalKills = 0;
+		long activeTicks = 0L; // increments ONLY while players are online!
 		int hiveStage = 0;
 		boolean knullAwakened = false;
 	}
@@ -249,17 +251,20 @@ public final class SymbioteHiveManager {
 			if (st.hiveStage < 4) {
 				st.hiveStage = 4;
 				save(sl);
-				announceStageAdvance(sl, 4);
 			}
 			return;
 		}
-		if (st.hiveStage >= 4) return;
-		int activity = Math.max(st.totalSplits + st.totalKills, SymbioteEntity.GLOBAL_INFECTION_KILLS);
-		int targetStage = activity >= 40 ? 3 : (activity >= 15 ? 2 : (activity >= 5 ? 1 : 0));
+		if (st.hiveStage >= 3) return; // Stage 4 is ONLY unlocked by Grendel/Knull or /smarthorde hivestage 4!
+		int activity = st.totalSplits + st.totalKills;
+		long days = st.activeTicks / 24000L; // real online in-game days!
+		int targetStage = 0;
+		if (days >= 16 && activity >= 400) targetStage = 3;
+		else if (days >= 8 && activity >= 160) targetStage = 2;
+		else if (days >= 3 && activity >= 50) targetStage = 1;
+		// Silent progression — no unprompted chat/thunder spam!
 		if (targetStage > st.hiveStage) {
 			st.hiveStage = targetStage;
 			save(sl);
-			announceStageAdvance(sl, targetStage);
 		}
 	}
 
@@ -289,9 +294,10 @@ public final class SymbioteHiveManager {
 		lastTickDim = dim;
 
 		HiveState st = getState(sl);
-		if (sl.players().isEmpty()) return;
+		if (sl.players().isEmpty()) return; // NEVER progress hive or hatch spores on an empty server!
 
-		if (gt % 40 == 0) {
+		st.activeTicks++;
+		if (gt % 200 == 0) {
 			checkStageAdvance(sl, st);
 		}
 
@@ -340,6 +346,11 @@ public final class SymbioteHiveManager {
 							item.getX(), item.getY() + 0.25, item.getZ(), 2, 0.14, 0.12, 0.14, 0.02);
 				}
 				if (age >= SPORE_HATCH_TICKS) {
+					int nearbyWild = sl.getEntitiesOfClass(SymbioteEntity.class, AABB.ofSize(item.position(), 128.0, 64.0, 128.0), Entity::isAlive).size();
+					if (nearbyWild >= MAX_WILD_SYMBIOTES_NEARBY) {
+						SPORE_AGES.put(item.getUUID(), SPORE_HATCH_TICKS - 400);
+						continue;
+					}
 					SPORE_AGES.remove(item.getUUID());
 					Vec3 pos = item.position();
 					item.discard();

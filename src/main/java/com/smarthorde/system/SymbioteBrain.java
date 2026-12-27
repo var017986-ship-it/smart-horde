@@ -210,12 +210,7 @@ public final class SymbioteBrain {
 			case SymbioteSpecies.VAR_PURPLE -> 0.70f;
 			default -> 0.60f;
 		};
-		final int cocoonCdMax = switch (variant) {
-			case SymbioteSpecies.VAR_RED, SymbioteSpecies.VAR_PHAGE -> 210;
-			case SymbioteSpecies.VAR_RIOT -> 115;
-			case SymbioteSpecies.VAR_PURPLE, SymbioteSpecies.VAR_HYBRID -> 140;
-			default -> 170;
-		};
+		final int cocoonCdMax = 500; // 25s balance cooldown!
 		final double moveSpeed = switch (variant) {
 			case SymbioteSpecies.VAR_SCREAM -> 0.84;
 			case SymbioteSpecies.VAR_PHAGE -> 0.82;
@@ -295,8 +290,8 @@ public final class SymbioteBrain {
 			// If Black is already choking a non-boss target in VenomHand, combo straight into Devour!
 			if (variant == SymbiotePlayerManager.VAR_BLACK && VenomHandEntity.hasActiveHand(sp.getUUID())) {
 				if (VenomHandEntity.tryDevourHeld(sl, sp)) {
-					s.devourCd = 95;
-					s.handCd = 42;
+					s.devourCd = 1200; // 1 min devour cooldown
+					s.handCd = 500;
 					return;
 				}
 			}
@@ -307,7 +302,7 @@ public final class SymbioteBrain {
 				if (preyDist <= 5.2) {
 					SymbioteLimbEntity.spawn(sl, sp, variant, SymbioteLimbEntity.KIND_DEVOUR_MAW,
 							prey.getEyePosition(), prey, 22, 1.15f);
-					s.devourCd = variant == SymbiotePlayerManager.VAR_RED ? 75 : 105;
+					s.devourCd = 1200; // 1 min devour cooldown!
 					sl.playSound(null, prey.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2.0f, 0.42f);
 					tickHotbar(sl, sp, s, hpFrac, preyDist, enemiesNear);
 					return;
@@ -371,41 +366,41 @@ public final class SymbioteBrain {
 				if (!VenomHandEntity.hasActiveHand(sl, sp) && s.handCd <= 0 && dist <= 13.5) {
 					VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, target, look,
 							VenomHandEntity.MODE_SPIN_THROW, variant, 1.22f, true);
-					if (hand != null) s.handCd = hand.isDry() ? 24 : 58;
+					if (hand != null) s.handCd = hand.isDry() ? 60 : 500;
 				} else if (s.fistCd <= 0 && dist <= 5.8) {
 					spawnVenomFist(sl, sp, variant, crowdCenter, target, 1.25f);
-					s.fistCd = 68;
+					s.fistCd = 500;
 				}
 			} else if (variant == SymbioteSpecies.VAR_RED && s.fxCd <= 0) {
 				castRedCarnageAxes(sl, sp, target, look, 1.2f);
-				s.fxCd = 34;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_GREEN && s.fxCd <= 0) {
 				castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
-				s.fxCd = 34;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_PURPLE && s.fxCd <= 0) {
 				Vec3 cDir = crowdCenter.subtract(eye);
 				cDir = cDir.lengthSqr() < 1.0E-4 ? look : cDir.normalize();
 				castAgonyAcidMortar(sl, sp, target, cDir, 1.18f);
-				s.fxCd = 42;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_TOXIN && s.fxCd <= 0) {
 				castToxinWeaponStrike(sl, sp, target, look, s.weaponMode);
 				s.weaponMode = (s.weaponMode + 1) % 3;
-				s.fxCd = 32;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_SCREAM && s.fxCd <= 0) {
 				castScreamHairSnare(sl, sp, target, look, true);
-				s.fxCd = 32;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_RIOT && s.fistCd <= 0) {
 				castRiotHammerSlam(sl, sp, crowdCenter, target, 1.32f);
-				s.fistCd = 60;
+				s.fistCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_PHAGE && s.fxCd <= 0) {
 				castPhageSawFlurry(sl, sp, look, true);
-				s.fxCd = 28;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_SCORN && s.fxCd <= 0) {
 				castScornCyberShock(sl, sp, look, false);
-				s.fxCd = 40;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_HYBRID && s.fxCd <= 0) {
 				castHybridFourInOne(sl, sp, target, look);
-				s.fxCd = 44;
+				s.fxCd = 500;
 			}
 		}
 
@@ -417,37 +412,37 @@ public final class SymbioteBrain {
 				} else {
 					spawnVenomFist(sl, sp, variant, target.position(), target, 1.2f);
 				}
-				s.fistCd = variant == SymbioteSpecies.VAR_RIOT ? 58 : 70;
+				s.fistCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_RED && s.fxCd <= 0) {
 				castRedCarnageAxes(sl, sp, target, look, 1.15f);
-				s.fxCd = 32;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_GREEN && s.fxCd <= 0) {
 				castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
-				s.fxCd = 32;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_PURPLE) {
 				if (s.fxCd <= 0) {
 					castAgonyAcidMortar(sl, sp, target, look, 1.15f);
-					s.fxCd = 40;
+					s.fxCd = 500;
 				}
 				if (enemiesNear >= 2 && s.shieldCd <= 0) {
 					SymbiotePlayerManager.buildTempWall(sl, sp, flatDir, Blocks.SLIME_BLOCK.defaultBlockState(), 100);
-					s.shieldCd = 120;
+					s.shieldCd = 500;
 				}
 			} else if (variant == SymbioteSpecies.VAR_PHAGE && s.fxCd <= 0) {
 				castPhageSawFlurry(sl, sp, look, false);
-				s.fxCd = 26;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_TOXIN && s.fxCd <= 0) {
 				castToxinWeaponStrike(sl, sp, target, look, 2);
-				s.fxCd = 40;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_SCORN && s.fxCd <= 0) {
 				castScornCyberShock(sl, sp, look, false);
-				s.fxCd = 40;
+				s.fxCd = 500;
 			} else if (variant == SymbioteSpecies.VAR_HYBRID && s.fxCd <= 0) {
 				castHybridFourInOne(sl, sp, target, look);
-				s.fxCd = 44;
+				s.fxCd = 500;
 			} else if (s.fistCd <= 0 && sl.getRandom().nextFloat() < 0.08f) {
 				spawnVenomFist(sl, sp, variant, target.position(), target, 1.1f);
-				s.fistCd = 150;
+				s.fistCd = 500;
 			}
 		}
 
@@ -484,7 +479,7 @@ public final class SymbioteBrain {
 		// 9. SMART HOTBAR WEAPON & HEAL SELECTION
 		tickHotbar(sl, sp, s, hpFrac, dist, enemiesNear);
 
-		// 10. VARIANT COMBAT ABILITIES, GRAB->DEVOUR COMBO & MOVEMENT
+		// 10. VARIANT COMBAT ABILITIES, GRAB->DEVOUR COMBO & MOVEMENT (25s balance cooldown!)
 		switch (variant) {
 			case SymbioteSpecies.VAR_BLACK -> {
 				if (s.handCd <= 0 && dist <= 13.5 && !VenomHandEntity.hasActiveHand(sl, sp)) {
@@ -492,67 +487,67 @@ public final class SymbioteBrain {
 					VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, target, look,
 							useThrow ? VenomHandEntity.MODE_SPIN_THROW : VenomHandEntity.MODE_CRUSH,
 							variant, 1.15f, true);
-					if (hand != null) s.handCd = hand.isDry() ? 24 : (useThrow ? 56 : 62);
+					if (hand != null) s.handCd = hand.isDry() ? 60 : 500;
 				}
 			}
 			case SymbioteSpecies.VAR_RED -> {
 				if (s.fxCd <= 0) {
 					if (dist <= 7.5) {
 						castRedCarnageAxes(sl, sp, target, look, 1.12f);
-						s.fxCd = 30;
+						s.fxCd = 500;
 					} else if (dist <= 18.0) {
 						castRedDartVolley(sl, sp, look);
-						s.fxCd = 34;
+						s.fxCd = 500;
 					}
 				}
 			}
 			case SymbioteSpecies.VAR_GREEN -> {
 				if (s.fxCd <= 0 && dist <= 7.0) {
 					castLasherMultiWhip(sl, sp, variant, 7.0, 18.0f);
-					s.fxCd = 32;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_PURPLE -> {
 				if (s.fxCd <= 0 && dist <= 18.0) {
 					castAgonyAcidMortar(sl, sp, target, look, 1.1f);
-					s.fxCd = 42;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_TOXIN -> {
 				if (s.fxCd <= 0 && dist <= 11.0) {
 					castToxinWeaponStrike(sl, sp, target, look, s.weaponMode);
 					s.weaponMode = (s.weaponMode + 1) % 3;
-					s.fxCd = 30;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_SCREAM -> {
 				if (s.fxCd <= 0 && dist <= 16.0) {
 					castScreamHairSnare(sl, sp, target, look, false);
-					s.fxCd = 32;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_RIOT -> {
 				if (s.fistCd <= 0 && dist <= 6.2) {
 					castRiotHammerSlam(sl, sp, target.position(), target, 1.28f);
-					s.fistCd = 58;
+					s.fistCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_PHAGE -> {
 				if (s.fxCd <= 0 && dist <= 6.0) {
 					castPhageSawFlurry(sl, sp, look, false);
-					s.fxCd = 26;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_SCORN -> {
 				if (s.fxCd <= 0 && dist <= 22.0) {
 					castScornCyberShock(sl, sp, look, dist > 9.5);
-					s.fxCd = 42;
+					s.fxCd = 500;
 				}
 			}
 			case SymbioteSpecies.VAR_HYBRID -> {
 				if (s.fxCd <= 0 && dist <= 16.0) {
 					castHybridFourInOne(sl, sp, target, look);
-					s.fxCd = 44;
+					s.fxCd = 500;
 				}
 			}
 			default -> {}

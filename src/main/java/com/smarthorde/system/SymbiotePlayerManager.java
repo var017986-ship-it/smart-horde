@@ -95,10 +95,13 @@ public final class SymbiotePlayerManager {
 		boolean suitActive = true;
 		int spider = 0;
 		int weaponMode = 0; // Toxin weapon forge cycle: 0=Sword, 1=Spear, 2=Hammer
+		public static final int ABILITY_CD_TICKS = 500; // 25s cooldown for ALL active abilities
+		public static final int DEVOUR_CD_TICKS = 1200; // 60s (1 min) cooldown for Devour / Bite-to-heal
 		transient int berserkTicks = 0;
 		transient boolean berserkForced = false;
 		transient int berserkCd = 0;
 		transient int whipCd = 0;
+		transient int devourCd = 0;
 		transient int webCd = 0;
 		transient int senseCd = 0;
 		transient int scentCd = 0;
@@ -415,6 +418,7 @@ public final class SymbiotePlayerManager {
 			PowerData d = getData(sl, sp.getUUID());
 			if (d.berserkCd > 0) d.berserkCd--;
 			if (d.whipCd > 0) d.whipCd--;
+			if (d.devourCd > 0) d.devourCd--;
 			if (d.webCd > 0) d.webCd--;
 			if (d.senseCd > 0) d.senseCd--;
 			if (d.scentCd > 0) d.scentCd--;
@@ -719,14 +723,24 @@ public final class SymbiotePlayerManager {
 	public static void triggerSymbioteAbility(ServerLevel sl, ServerPlayer sp, boolean alt) {
 		PowerData d = getData(sl, sp.getUUID());
 		if (d.symbiote < 0 || !d.suitActive) return;
-		// Combo Grab -> DEVOUR/BITE for Black Venom even during whipCd!
+		// Combo Grab -> DEVOUR/BITE for Black Venom (requires 60s devourCd!)
 		if (!alt && d.symbiote == VAR_BLACK && VenomHandEntity.hasActiveHand(sl, sp)) {
+			if (d.devourCd > 0) {
+				int sec = (d.devourCd + 19) / 20;
+				sp.sendOverlayMessage(Component.literal("§7Поглощение перезаряжается: §e" + sec + "с"));
+				return;
+			}
 			if (VenomHandEntity.tryDevourHeld(sl, sp)) {
-				d.whipCd = 36;
+				d.devourCd = PowerData.DEVOUR_CD_TICKS;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 			}
 			return;
 		}
-		if (d.whipCd > 0) return;
+		if (d.whipCd > 0) {
+			int sec = (d.whipCd + 19) / 20;
+			sp.sendOverlayMessage(Component.literal("§7Способность перезаряжается: §e" + sec + "с"));
+			return;
+		}
 		executeAbility(sl, sp, d, null, alt);
 	}
 
@@ -760,17 +774,23 @@ public final class SymbiotePlayerManager {
 				if (alt && !aiCaster) {
 					LivingEntity prey = findTargetInCone(sl, sp, eye, look, 6.2, 0.55);
 					if (prey != null && !SymbioteLimbEntity.isBossExcluded(prey)) {
-						d.whipCd = 38;
+						if (d.devourCd > 0) {
+							int sec = (d.devourCd + 19) / 20;
+							sp.sendOverlayMessage(Component.literal("§7Поглощение перезаряжается: §e" + sec + "с"));
+							return;
+						}
+						d.devourCd = PowerData.DEVOUR_CD_TICKS;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						SymbioteLimbEntity.spawn(sl, sp, VAR_RED, SymbioteLimbEntity.KIND_DEVOUR_MAW,
 								prey.getEyePosition(), prey, 22, 1.2f);
 						sl.playSound(null, prey.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2.0f, 0.42f);
 						return;
 					}
-					d.whipCd = 30;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					SymbioteBrain.castRedDartVolley(sl, sp, look);
 					return;
 				}
-				d.whipCd = 28;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				LivingEntity tgt = forcedTarget != null ? forcedTarget : findTargetInCone(sl, sp, eye, look, 8.0, 0.5);
 				SymbioteBrain.castRedCarnageAxes(sl, sp, tgt, look, 1.2f);
 			}
@@ -780,7 +800,7 @@ public final class SymbiotePlayerManager {
 				sp.removeEffect(MobEffects.WITHER);
 				sp.clearFire();
 				if (alt) {
-					d.whipCd = 46;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					sp.heal(8.0f);
 					SymbioteLimbEntity.spawn(sl, sp, VAR_WHITE, SymbioteLimbEntity.KIND_ARMOR_COCOON,
 							sp.position().add(0.0, 1.0, 0.0), null, 56, 1.12f);
@@ -788,7 +808,7 @@ public final class SymbiotePlayerManager {
 					sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.5f, 1.55f);
 					return;
 				}
-				d.whipCd = 42;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				sp.heal(12.0f);
 				SymbioteLimbEntity.spawn(sl, sp, VAR_WHITE, SymbioteLimbEntity.KIND_ANTI_VENOM_WINGS,
 						sp.getEyePosition(), null, 48, 1.15f);
@@ -818,14 +838,14 @@ public final class SymbiotePlayerManager {
 			case VAR_GREEN -> {
 				// GREEN (LASHER): 12+ whip crowd control (7 blk radius); Shift+X -> Cocoon + Slime wall!
 				if (alt) {
-					d.whipCd = 46;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					SymbioteLimbEntity.spawn(sl, sp, VAR_GREEN, SymbioteLimbEntity.KIND_ARMOR_COCOON,
 							sp.position().add(0.0, 1.0, 0.0), null, 56, 1.12f);
 					buildTempWall(sl, sp, look, Blocks.SLIME_BLOCK.defaultBlockState(), 100);
 					sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.6f, 0.5f);
 					return;
 				}
-				d.whipCd = 32;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				if (sp.isCrouching()) {
 					buildTempWall(sl, sp, look, Blocks.SLIME_BLOCK.defaultBlockState(), 100);
 				}
@@ -837,7 +857,7 @@ public final class SymbiotePlayerManager {
 				if (alt && tgt == null && !aiCaster) {
 					BlockHitResult hit = sl.clip(new ClipContext(eye, eye.add(look.scale(22.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp));
 					if (hit.getType() == HitResult.Type.BLOCK && hit.getLocation().distanceTo(eye) >= 3.0) {
-						d.whipCd = 24;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						Vec3 anchor = hit.getLocation();
 						SymbioteLimbEntity.spawn(sl, sp, VAR_PURPLE, SymbioteLimbEntity.KIND_GRAPPLE_TENDRIL, anchor, null, 24, 1.1f);
 						Vec3 zip = anchor.subtract(sp.position()).normalize().scale(1.45).add(0.0, 0.42, 0.0);
@@ -849,12 +869,12 @@ public final class SymbiotePlayerManager {
 					}
 				}
 				if (alt && sp.isCrouching()) {
-					d.whipCd = 46;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					SymbioteLimbEntity.spawn(sl, sp, VAR_PURPLE, SymbioteLimbEntity.KIND_ARMOR_COCOON,
 							sp.position().add(0.0, 1.0, 0.0), null, 56, 1.12f);
 					return;
 				}
-				d.whipCd = 40;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				SymbioteBrain.castAgonyAcidMortar(sl, sp, tgt, look, 1.18f);
 			}
 			case VAR_TOXIN -> {
@@ -862,7 +882,13 @@ public final class SymbiotePlayerManager {
 				if (alt) {
 					LivingEntity prey = findTargetInCone(sl, sp, eye, look, 6.2, 0.55);
 					if (prey != null && !SymbioteLimbEntity.isBossExcluded(prey)) {
-						d.whipCd = 36;
+						if (d.devourCd > 0) {
+							int sec = (d.devourCd + 19) / 20;
+							sp.sendOverlayMessage(Component.literal("§7Поглощение перезаряжается: §e" + sec + "с"));
+							return;
+						}
+						d.devourCd = PowerData.DEVOUR_CD_TICKS;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						SymbioteLimbEntity.spawn(sl, sp, VAR_TOXIN, SymbioteLimbEntity.KIND_DEVOUR_MAW,
 								prey.getEyePosition(), prey, 22, 1.28f);
 						sl.playSound(null, prey.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2.0f, 0.42f);
@@ -883,18 +909,18 @@ public final class SymbiotePlayerManager {
 				int usedMode = d.weaponMode;
 				d.weaponMode = (d.weaponMode + 1) % 3;
 				SymbioteBrain.castToxinWeaponStrike(sl, sp, tgt, look, usedMode);
-				d.whipCd = usedMode == 2 ? 38 : 28;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 			}
 			case VAR_SCREAM -> {
 				// SCREAM: golden hair-whip snare at up to 16 blks (Slowness V + pull + 18 dmg)!
 				LivingEntity tgt = forcedTarget != null ? forcedTarget : findTargetInCone(sl, sp, eye, look, 16.0, 0.65);
-				d.whipCd = 30;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				SymbioteBrain.castScreamHairSnare(sl, sp, tgt, look, alt);
 			}
 			case VAR_RIOT -> {
 				// RIOT: heavy hammer fist slam (46 dmg) & iron-grey armor shield cocoon!
 				if (alt) {
-					d.whipCd = 46;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1, false, false, false));
 					sp.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1, false, false, false));
 					SymbioteLimbEntity.spawn(sl, sp, VAR_RIOT, SymbioteLimbEntity.KIND_ARMOR_COCOON,
@@ -902,32 +928,32 @@ public final class SymbiotePlayerManager {
 					sl.playSound(null, sp.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 1.35f, 0.75f);
 					return;
 				}
-				d.whipCd = 36;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				LivingEntity tgt = forcedTarget != null ? forcedTarget : findTargetInCone(sl, sp, eye, look, 7.0, 0.45);
 				Vec3 slamPt = tgt != null ? tgt.position() : sp.position().add(look.scale(3.4));
 				SymbioteBrain.castRiotHammerSlam(sl, sp, slamPt, tgt, 1.32f);
 			}
 			case VAR_PHAGE -> {
 				// PHAGE: serrated saw-claw flurry (3 visual slashes, 50% armor pierce!)
-				d.whipCd = 26;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				SymbioteBrain.castPhageSawFlurry(sl, sp, look, alt);
 			}
 			case VAR_SCORN -> {
 				// SCORN: hijacks nearby AutoTurret/TurretDrone (24 blks) + cyber-lightning!
-				d.whipCd = 38;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				SymbioteBrain.castScornCyberShock(sl, sp, look, alt);
 			}
 			case VAR_HYBRID -> {
 				// HYBRID (4-in-1): acid mortar + carnage axes + 7-blk Lasher pull; Shift+X -> heavy Riot cocoon!
 				if (alt) {
-					d.whipCd = 48;
+					d.whipCd = PowerData.ABILITY_CD_TICKS;
 					sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1, false, false, false));
 					SymbioteLimbEntity.spawn(sl, sp, VAR_HYBRID, SymbioteLimbEntity.KIND_ARMOR_COCOON,
 							sp.position().add(0.0, 1.0, 0.0), null, 60, 1.18f);
 					sl.playSound(null, sp.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 1.25f, 0.85f);
 					return;
 				}
-				d.whipCd = 42;
+				d.whipCd = PowerData.ABILITY_CD_TICKS;
 				LivingEntity tgt = forcedTarget != null ? forcedTarget : findTargetInCone(sl, sp, eye, look, 18.0, 0.55);
 				SymbioteBrain.castHybridFourInOne(sl, sp, tgt, look);
 			}
@@ -937,12 +963,12 @@ public final class SymbiotePlayerManager {
 				// - Shift+X / Shift+RMB: crouch looking down -> 3D Armor Cocoon; target -> SPIN_THROW; aimed wall -> GRAPPLE_TENDRIL!
 				if (!aiCaster && sp.isCrouching() && sp.getXRot() > 50.0f) {
 					if (alt) {
-						d.whipCd = 48;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						SymbioteLimbEntity.spawn(sl, sp, VAR_BLACK, SymbioteLimbEntity.KIND_ARMOR_COCOON,
 								sp.position().add(0.0, 1.0, 0.0), null, 56, 1.12f);
 						sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.6f, 0.45f);
 					} else {
-						d.whipCd = 42;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						buildTempWall(sl, sp, look, Blocks.OBSIDIAN.defaultBlockState(), 100);
 						sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.5f, 0.55f);
 						sl.sendParticles(dust, sp.getX() + look.x * 2.0, sp.getY() + 0.6, sp.getZ() + look.z * 2.0, 20, 1.2, 0.6, 1.2, 0.12);
@@ -955,7 +981,7 @@ public final class SymbiotePlayerManager {
 				if (alt && !aiCaster && VenomHandEntity.findBestTarget(sl, sp, look, VenomHandEntity.MAX_RANGE, VAR_BLACK) == null) {
 					BlockHitResult hit = sl.clip(new ClipContext(eye, eye.add(look.scale(24.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp));
 					if (hit.getType() == HitResult.Type.BLOCK && hit.getLocation().distanceTo(eye) >= 3.5) {
-						d.whipCd = 24;
+						d.whipCd = PowerData.ABILITY_CD_TICKS;
 						Vec3 anchor = hit.getLocation();
 						SymbioteLimbEntity.spawn(sl, sp, VAR_BLACK, SymbioteLimbEntity.KIND_GRAPPLE_TENDRIL, anchor, null, 24, 1.1f);
 						Vec3 zip = anchor.subtract(sp.position()).normalize().scale(1.45).add(0.0, 0.42, 0.0);
@@ -969,7 +995,7 @@ public final class SymbiotePlayerManager {
 				int mode = alt ? VenomHandEntity.MODE_SPIN_THROW : VenomHandEntity.MODE_CRUSH;
 				VenomHandEntity hand = VenomHandEntity.spawn(sl, sp, forcedTarget, look, mode, VAR_BLACK, 1.15f, aiCaster);
 				if (hand != null) {
-					d.whipCd = hand.isDry() ? 26 : (alt ? 54 : 62);
+					d.whipCd = hand.isDry() ? 60 : PowerData.ABILITY_CD_TICKS;
 				}
 			}
 		}

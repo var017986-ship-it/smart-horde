@@ -181,17 +181,10 @@ public final class SymbioteHostManager {
 		LEAP_CDS.remove(dead.getUUID());
 		ABILITY_CDS.remove(dead.getUUID());
 		BIOMASS.remove(dead.getUUID());
-		// 55% chance the living Symbiote crawls out of the slain host looking for a new victim!
-		if (sl.getRandom().nextFloat() < 0.55f) {
-			SymbioteEntity free = ModEntities.SYMBIOTE.create(sl, EntitySpawnReason.CONVERSION);
-			if (free != null) {
-				free.setVariant(v);
-				free.setPos(dead.getX(), dead.getY() + 0.4, dead.getZ());
-				sl.addFreshEntity(free);
-			}
-		}
+		// Drop a MUTATED spore (NO automatic clone spam!)
 		if (sl.getRandom().nextFloat() < 0.40f) {
-			SymbioteHiveManager.spawnSporeDrop(sl, dead.position(), v, false);
+			int dropVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(sl), sl.getRandom());
+			SymbioteHiveManager.spawnSporeDrop(sl, dead.position(), dropVar, false);
 		}
 		if (v == SymbioteSpecies.VAR_RED && sl.getRandom().nextFloat() < 0.18f) {
 			SymbioteHiveManager.spawnBloodSpore(sl, dead.position());
@@ -240,10 +233,10 @@ public final class SymbioteHostManager {
 					if (gt % 6 == 0 && dist > 2.2 && !handActive) {
 						host.getNavigation().moveTo(target, 1.32);
 					}
-					int abCd = ABILITY_CDS.getOrDefault(host.getUUID(), 80) - 1;
+					int abCd = ABILITY_CDS.getOrDefault(host.getUUID(), 240) - 1;
 					if (abCd <= 0 && dist >= 3.5 && dist <= 13.0 && !handActive) {
 						castHostAbility(sl, host, target, v);
-						abCd = 130 + sl.getRandom().nextInt(51);
+						abCd = 500; // 25s cooldown matching player balance!
 					}
 					ABILITY_CDS.put(host.getUUID(), Math.max(0, abCd));
 
@@ -272,7 +265,7 @@ public final class SymbioteHostManager {
 						if (!target.isAlive() && v != SymbioteSpecies.VAR_WHITE) {
 							SymbioteEntity.GLOBAL_INFECTION_KILLS++;
 							SymbioteHiveManager.recordKill(sl);
-							int bio = BIOMASS.getOrDefault(host.getUUID(), 0) + 35;
+							int bio = BIOMASS.getOrDefault(host.getUUID(), 0) + 20;
 							if (bio >= 100) {
 								BIOMASS.put(host.getUUID(), 0);
 								int childVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(sl), sl.getRandom());

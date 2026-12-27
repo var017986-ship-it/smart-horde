@@ -69,8 +69,9 @@ public class SymbioteEntity extends Monster {
 
 	private BlockPos origin = null;
 	private int leapCd = 50;
-	private int abilityCd = 90;
+	private int abilityCd = 240;
 	private int biomass = 0;
+	private int splitCd = 0;
 
 	public SymbioteEntity(EntityType<? extends SymbioteEntity> type, Level level) {
 		super(type, level);
@@ -192,6 +193,8 @@ public class SymbioteEntity extends Monster {
 	public void tick() {
 		super.tick();
 		if (!(this.level() instanceof ServerLevel sl) || !this.isAlive()) return;
+		if (sl.players().isEmpty()) return; // Freeze symbiote AI/infection/breeding when nobody is online!
+		if (this.splitCd > 0) this.splitCd--;
 		if (this.origin == null) this.origin = this.blockPosition();
 
 		int v = getVariant();
@@ -257,7 +260,7 @@ public class SymbioteEntity extends Monster {
 			double d = this.distanceTo(target);
 			if (isHosted() && !handActive && this.abilityCd <= 0 && d >= 3.5 && d <= 13.0) {
 				castHostedAbility(sl, target, v);
-				this.abilityCd = 130 + sl.getRandom().nextInt(51);
+				this.abilityCd = 500; // 25s cooldown matching player balance!
 			}
 			if (this.onGround() && !handActive && this.leapCd <= 0 && d >= 4.0 && d <= 11.0) {
 				this.leapCd = (v == SymbioteSpecies.VAR_PURPLE || v == SymbioteSpecies.VAR_SCREAM || v == SymbioteSpecies.VAR_HYBRID) ? 38 : 60;
@@ -451,25 +454,16 @@ public class SymbioteEntity extends Monster {
 				le.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, v == SymbioteSpecies.VAR_TOXIN ? 1 : 0));
 			}
 			if (v != SymbioteSpecies.VAR_WHITE) {
-				this.biomass += 8;
+				this.biomass += 4;
 			}
 			if (!le.isAlive() && v != SymbioteSpecies.VAR_WHITE) {
 				GLOBAL_INFECTION_KILLS++;
 				SymbioteHiveManager.recordKill(level);
-				this.biomass += 30;
-				// High infection spawns a spreading daughter Symbiote on kill!
-				if (GLOBAL_INFECTION_KILLS >= 12 && level.getRandom().nextFloat() < Math.min(0.65f, 0.15f + GLOBAL_INFECTION_KILLS * 0.015f)) {
-					SymbioteEntity spawn = com.smarthorde.registry.ModEntities.SYMBIOTE.create(level, net.minecraft.world.entity.EntitySpawnReason.CONVERSION);
-					if (spawn != null) {
-						int childVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(level), level.getRandom());
-						spawn.setVariant(childVar);
-						spawn.setPos(le.getX(), le.getY() + 0.3, le.getZ());
-						level.addFreshEntity(spawn);
-					}
-				}
+				this.biomass += 18;
 			}
-			if (v != SymbioteSpecies.VAR_WHITE && this.biomass >= 100) {
+			if (v != SymbioteSpecies.VAR_WHITE && this.biomass >= 100 && this.splitCd <= 0) {
 				this.biomass = 0;
+				this.splitCd = 1800; // 90s split cooldown so they never flood the world!
 				int childVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(level), level.getRandom());
 				SymbioteHiveManager.spawnSporeDrop(level, this.position(), childVar, true);
 			}
@@ -486,9 +480,10 @@ public class SymbioteEntity extends Monster {
 				this.spawnAtLocation(sl, new ItemStack(Items.OBSIDIAN, 1 + sl.getRandom().nextInt(2)));
 			}
 			int v = getVariant();
-			float sporeChance = isHosted() ? 0.45f : 0.25f;
+			float sporeChance = isHosted() ? 0.45f : 0.30f;
 			if (sl.getRandom().nextFloat() < sporeChance) {
-				SymbioteHiveManager.spawnSporeDrop(sl, this.position(), v, false);
+				int dropVar = SymbioteSpecies.rollSplitVariant(v, SymbioteHiveManager.getHiveStage(sl), sl.getRandom());
+				SymbioteHiveManager.spawnSporeDrop(sl, this.position(), dropVar, false);
 			}
 			if (v == SymbioteSpecies.VAR_RED && sl.getRandom().nextFloat() < 0.20f) {
 				SymbioteHiveManager.spawnBloodSpore(sl, this.position());

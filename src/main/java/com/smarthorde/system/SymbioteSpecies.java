@@ -242,36 +242,43 @@ public final class SymbioteSpecies {
 
 		if (p == VAR_RED) {
 			if (hiveStage >= 3) {
-				if (rng.nextFloat() < 0.06f) return VAR_TOXIN;
+				if (rng.nextFloat() < 0.05f) return VAR_TOXIN;
 			} else if (kills >= 40) {
 				if (rng.nextFloat() < 0.015f) return VAR_TOXIN;
 			}
-			return rng.nextFloat() < 0.82f ? VAR_RED : LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
+			// Strongly mutate into a different offspring (75% different strain, 25% same Red)
+			if (rng.nextFloat() < 0.25f) return VAR_RED;
+			return rng.nextFloat() < 0.30f ? VAR_BLACK : LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
 		}
 
 		if (p == VAR_BLACK) {
-			if (kills >= 15 || hiveStage >= 2) {
-				float roll = rng.nextFloat();
-				if (roll < 0.58f) return VAR_BLACK;
-				if (roll < 0.75f) return VAR_RED;
-				return LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
-			}
-			return rng.nextFloat() < 0.85f ? VAR_BLACK : VAR_RED;
+			// Venom strongly mutates into Carnage or one of the 5 Life Foundation descendants (85% different!)
+			float roll = rng.nextFloat();
+			if (roll < 0.15f) return VAR_BLACK;
+			if (roll < 0.38f) return VAR_RED;
+			return LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
 		}
 
 		if (p == VAR_TOXIN) {
-			return rng.nextFloat() < 0.80f ? VAR_TOXIN : VAR_RED;
+			return rng.nextFloat() < 0.20f ? VAR_TOXIN : (rng.nextFloat() < 0.55f ? VAR_RED : LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)]);
 		}
 
 		if (p == VAR_SCORN) {
-			return rng.nextFloat() < 0.85f ? VAR_SCORN : (rng.nextBoolean() ? VAR_BLACK : VAR_PURPLE);
+			return rng.nextFloat() < 0.20f ? VAR_SCORN : (rng.nextBoolean() ? VAR_BLACK : VAR_PURPLE);
 		}
 
 		if (p == VAR_HYBRID) {
 			return HYBRID_COMPONENTS[rng.nextInt(HYBRID_COMPONENTS.length)];
 		}
 
-		// Life Foundation strains (Green/Lasher, Purple/Agony, Scream, Riot, Phage)
-		return rng.nextFloat() < 0.80f ? p : LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
+		// Life Foundation strains: 80% mutate into a DIFFERENT sibling strain (or rare Black/Red)!
+		if (rng.nextFloat() < 0.20f) return p;
+		if (rng.nextFloat() < 0.18f) return rng.nextBoolean() ? VAR_BLACK : VAR_RED;
+		int pick = LIFE_FOUNDATION[rng.nextInt(LIFE_FOUNDATION.length)];
+		if (pick == p) {
+			pick = LIFE_FOUNDATION[(rng.nextInt(LIFE_FOUNDATION.length - 1) + 1) % LIFE_FOUNDATION.length];
+			if (pick == p) pick = VAR_BLACK;
+		}
+		return pick;
 	}
 }
