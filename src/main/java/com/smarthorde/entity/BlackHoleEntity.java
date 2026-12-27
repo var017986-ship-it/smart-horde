@@ -19,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,6 +28,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -54,6 +57,8 @@ public class BlackHoleEntity extends Entity {
 	private UUID ownerId;
 	private double totalMass = 64.0; // seed mass -> starts ~4 blocks core radius
 	private long blocksEaten = 0L;
+	private final Set<Long> forcedChunks = new HashSet<>();
+	private boolean chunksInitialized = false;
 
 	public BlackHoleEntity(EntityType<? extends BlackHoleEntity> type, Level level) {
 		super(type, level);
@@ -84,6 +89,30 @@ public class BlackHoleEntity extends Entity {
 		return false;
 	}
 
+	private void updateForcedChunks(ServerLevel level, float coreR) {
+		int chunkRad = Mth.clamp((int) Math.ceil((coreR * 1.35 + 16.0) / 16.0), 1, 4);
+		int ccx = this.blockPosition().getX() >> 4;
+		int ccz = this.blockPosition().getZ() >> 4;
+		for (int dx = -chunkRad; dx <= chunkRad; dx++) {
+			for (int dz = -chunkRad; dz <= chunkRad; dz++) {
+				int cx = ccx + dx;
+				int cz = ccz + dz;
+				long packed = ChunkPos.pack(cx, cz);
+				if (this.forcedChunks.add(packed)) {
+					level.setChunkForced(cx, cz, true);
+				}
+			}
+		}
+		this.chunksInitialized = true;
+	}
+
+	private void releaseForcedChunks(ServerLevel level) {
+		for (long packed : this.forcedChunks) {
+			level.setChunkForced(ChunkPos.getX(packed), ChunkPos.getZ(packed), false);
+		}
+		this.forcedChunks.clear();
+	}
+
 	@Override
 	public void tick() {
 		super.tick();
@@ -94,6 +123,11 @@ public class BlackHoleEntity extends Entity {
 		this.entityData.set(DATA_AGE, age);
 
 		float coreR = getCoreRadius();
+		if (!this.chunksInitialized || age % 40 == 0) {
+			updateForcedChunks(level, coreR);
+		}
+		// Steady ambient spacetime growth even over caves/air/ocean!
+		this.totalMass += 0.8;
 		double pullR = Math.max(55.0, coreR * 6.5);
 
 		ServerPlayer owner = this.ownerId != null ? level.getServer().getPlayerList().getPlayer(this.ownerId) : null;
@@ -195,13 +229,14 @@ public class BlackHoleEntity extends Entity {
 		int cz = (int) Math.floor(this.getZ());
 		double eatOuter = coreR * 1.18 + 1.5;
 
+		int maxEat = Math.min(160, BLOCKS_PER_TICK + (int) (coreR * 2.0));
 		int eatenThisTick = 0;
-		// Sample inside the growing event-horizon sphere (all the way down to bedrock!)
-		for (int attempt = 0; attempt < 240 && eatenThisTick < BLOCKS_PER_TICK; attempt++) {
+		// Bias sampling toward the growing outer shell & ground/side hemisphere so eating never stalls in hollow air!
+		for (int attempt = 0; attempt < 420 && eatenThisTick < maxEat; attempt++) {
 			double theta = rng.nextDouble() * Math.PI * 2.0;
-			double cosPhi = rng.nextDouble() * 2.0 - 1.0;
+			double cosPhi = rng.nextDouble() < 0.65 ? (-1.0 + rng.nextDouble() * 1.35) : (rng.nextDouble() * 2.0 - 1.0);
 			double sinPhi = Math.sqrt(Math.max(0.0, 1.0 - cosPhi * cosPhi));
-			double dist = Math.cbrt(rng.nextDouble()) * eatOuter;
+			double dist = (rng.nextDouble() < 0.80 ? (0.76 + rng.nextDouble() * 0.34) : Math.cbrt(rng.nextDouble())) * eatOuter;
 
 			int bx = cx + (int) Math.round(sinPhi * Math.cos(theta) * dist);
 			int by = cy + (int) Math.round(cosPhi * dist);
@@ -218,8 +253,8 @@ public class BlackHoleEntity extends Entity {
 			if (hard < 0.0f || st.is(Blocks.END_PORTAL_FRAME) || st.is(Blocks.END_PORTAL) || st.is(Blocks.NETHER_PORTAL)) {
 				continue;
 			}
-			level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
-			this.totalMass += 1.0;
+			level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+			this.totalMass += 1.25;
 			this.blocksEaten++;
 			eatenThisTick++;
 		}
@@ -258,7 +293,16 @@ public class BlackHoleEntity extends Entity {
 				sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), victim.getDeltaMovement()));
 			}
 		}
+		releaseForcedChunks(level);
 		this.discard();
+	}
+
+	@Override
+	public void remove(RemovalReason reason) {
+		super.remove(reason);
+		if (reason.shouldDestroy() && this.level() instanceof ServerLevel sl) {
+			releaseForcedChunks(sl);
+		}
 	}
 
 	@Override

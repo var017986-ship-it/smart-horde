@@ -355,7 +355,7 @@ public final class ModEntities {
 			EntityType.Builder.of(BlackHoleEntity::new, MobCategory.MISC)
 					.sized(1.5f, 1.5f)
 					.fireImmune()
-					.clientTrackingRange(20)
+					.clientTrackingRange(32)
 	);
 
 	public static final EntityType<MobileBaseEntity> MOBILE_BASE = register(

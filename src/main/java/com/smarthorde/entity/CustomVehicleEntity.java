@@ -52,6 +52,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -79,10 +80,20 @@ public class CustomVehicleEntity extends PathfinderMob {
 			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> DATA_SEAT_Y =
 			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.FLOAT);
+	private static final EntityDataAccessor<Integer> DATA_TIRE_COUNT =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_PONTOON_COUNT =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_ENGINE_COUNT =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_NITRO_TICKS =
+			SynchedEntityData.defineId(CustomVehicleEntity.class, EntityDataSerializers.INT);
 
 	private final List<VehiclePart> parts = new ArrayList<>();
 	private final List<StoredContainer> containers = new ArrayList<>();
 	private final Map<Long, Integer> burningParts = new HashMap<>();
+	private String cachedOffsetSync = "";
+	private final List<int[]> cachedPartOffsets = new ArrayList<>();
 	private int tireCount = 0;
 	private int drillCount = 0;
 	private int pontoonCount = 0;
@@ -117,6 +128,10 @@ public class CustomVehicleEntity extends PathfinderMob {
 		builder.define(DATA_DRILL_ON, false);
 		builder.define(DATA_BOAT_MODE, false);
 		builder.define(DATA_SEAT_Y, 0.0f);
+		builder.define(DATA_TIRE_COUNT, 0);
+		builder.define(DATA_PONTOON_COUNT, 0);
+		builder.define(DATA_ENGINE_COUNT, 0);
+		builder.define(DATA_NITRO_TICKS, 0);
 	}
 
 	public String getPartsSync() { return this.entityData.get(DATA_PARTS_SYNC); }
@@ -147,6 +162,9 @@ public class CustomVehicleEntity extends PathfinderMob {
 			else if (st.is(ModBlocks.PONTOON_BLOCK)) this.pontoonCount++;
 			else if (st.is(ModBlocks.ENGINE_BLOCK)) this.engineCount++;
 		}
+		this.entityData.set(DATA_TIRE_COUNT, this.tireCount);
+		this.entityData.set(DATA_PONTOON_COUNT, this.pontoonCount);
+		this.entityData.set(DATA_ENGINE_COUNT, this.engineCount);
 		var stepAttr = this.getAttribute(Attributes.STEP_HEIGHT);
 		if (stepAttr != null) {
 			stepAttr.setBaseValue(this.tireCount > 0 ? 1.45 : 0.6);
@@ -211,7 +229,8 @@ public class CustomVehicleEntity extends PathfinderMob {
 	}
 
 	public void triggerNitroBoost(ServerLevel sl, ServerPlayer pilot) {
-		if (this.engineCount == 0) {
+		int engines = getEngineCount();
+		if (engines == 0) {
 			if (this.nitroCd <= 0) {
 				this.nitroCd = 40;
 				pilot.sendOverlayMessage(Component.literal("§c[Нитро] §fПрикрепи к транспорту §6Турбо-Двигатель§f чтобы ускоряться на Пробел!"));
@@ -219,22 +238,25 @@ public class CustomVehicleEntity extends PathfinderMob {
 			return;
 		}
 		if (this.nitroCd > 0) return;
-		this.nitroTicks = 28;
-		this.nitroCd = 80;
+		this.nitroTicks = 34;
+		this.entityData.set(DATA_NITRO_TICKS, 34);
+		this.nitroCd = 70;
 		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
 		Vec3 stern = this.position().subtract(fwd.scale(2.1)).add(0.0, 0.5, 0.0);
 		sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.4f, 1.15f);
 		sl.playSound(null, this.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.1f, 0.85f);
-		sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y, stern.z, 18, 0.55, 0.25, 0.55, 0.14);
+		sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y, stern.z, 22, 0.55, 0.25, 0.55, 0.16);
 		sl.sendParticles(ParticleTypes.GUST_EMITTER_SMALL, stern.x, stern.y, stern.z, 2, 0.4, 0.2, 0.4, 0.0);
-		pilot.sendOverlayMessage(Component.literal("§6§l[НИТРО ×" + this.engineCount + "] §eТУРБО-УСКОРЕНИЕ!"));
+		pilot.sendOverlayMessage(Component.literal("§6§l[НИТРО ×" + engines + "] §eТУРБО-УСКОРЕНИЕ!"));
 	}
 
 	@Override
 	protected float getRiddenSpeed(Player player) {
-		double engineBonus = Math.min(this.engineCount, 8) * 0.14;
-		double base = (this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.05) : 0.18) + engineBonus;
-		return (float) (player.isSprinting() ? base * 1.5 : base);
+		int tires = getTireCount();
+		int engines = getEngineCount();
+		double engineBonus = Math.min(engines, 8) * 0.26;
+		double base = (tires > 0 ? (0.44 + Math.min(tires, 6) * 0.06) : 0.18) + engineBonus;
+		return (float) (player.isSprinting() ? base * 1.35 : base);
 	}
 
 	private boolean isFluidAt(BlockPos pos) {
@@ -276,12 +298,17 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.yBodyRot = this.getYRot();
 		this.yHeadRot = this.getYRot();
 
-		double surfY = this.pontoonCount > 0 ? findFluidSurfaceY() : Double.NaN;
+		int tires = getTireCount();
+		int pontoons = getPontoonCount();
+		int engines = getEngineCount();
+		int nitro = getNitroTicks();
+
+		double surfY = pontoons > 0 ? findFluidSurfaceY() : Double.NaN;
 		boolean onFluid = !Double.isNaN(surfY);
 		this.setNoGravity(onFluid);
 		if (!this.level().isClientSide()) {
 			this.entityData.set(DATA_BOAT_MODE, onFluid);
-			if (this.pontoonCount > 0) {
+			if (pontoons > 0) {
 				player.clearFire();
 				for (Entity pass : this.getPassengers()) {
 					if (pass instanceof LivingEntity le) {
@@ -293,17 +320,17 @@ public class CustomVehicleEntity extends PathfinderMob {
 
 		Vec3 fwd = Vec3.directionFromRotation(0.0f, this.getYRot());
 		boolean turbo = player.isSprinting();
-		double engineBonus = Math.min(this.engineCount, 8) * 0.16;
+		double engineBonus = Math.min(engines, 8) * 0.26;
 		double maxFwd;
 		if (onFluid) {
-			double boatBase = 0.65 + Math.min(this.pontoonCount, 6) * 0.06 + engineBonus;
-			maxFwd = turbo ? Math.min(2.35, boatBase * 1.45) : Math.min(2.0, boatBase);
+			double boatBase = 0.65 + Math.min(pontoons, 6) * 0.07 + engineBonus;
+			maxFwd = turbo ? Math.min(2.7, boatBase * 1.35) : Math.min(2.3, boatBase);
 		} else {
-			double landBase = (this.tireCount > 0 ? (0.44 + Math.min(this.tireCount, 6) * 0.05) : 0.18) + engineBonus;
-			maxFwd = turbo ? Math.min(2.25, landBase * 1.5) : Math.min(1.9, landBase);
+			double landBase = (tires > 0 ? (0.44 + Math.min(tires, 6) * 0.06) : 0.18) + engineBonus;
+			maxFwd = turbo ? Math.min(2.6, landBase * 1.35) : Math.min(2.2, landBase);
 		}
 		double maxRev = maxFwd * 0.45;
-		double accel = 0.055 + Math.min(this.engineCount, 8) * 0.015;
+		double accel = 0.07 + Math.min(engines, 8) * 0.03;
 
 		// Smooth W/S throttle, braking, coasting & reverse!
 		if (travelVector.z > 0.01) {
@@ -319,14 +346,15 @@ public class CustomVehicleEntity extends PathfinderMob {
 			if (Math.abs(this.currentSpeed) < 0.015) this.currentSpeed = 0.0;
 		}
 
-		double totalSpd = this.currentSpeed + (this.nitroTicks > 0 ? (0.55 + Math.min(this.engineCount, 6) * 0.12) : 0.0);
+		double nitroExtra = nitro > 0 ? (0.85 + Math.min(engines, 6) * 0.18) : 0.0;
+		double totalSpd = this.currentSpeed + nitroExtra;
 		Vec3 horiz = fwd.scale(totalSpd);
 
 		double vy;
 		if (onFluid) {
 			double desiredY = surfY + 0.05 + Mth.sin(this.tickCount * 0.14f) * 0.03;
 			vy = Mth.clamp((desiredY - this.getY()) * 0.45, -0.35, 0.45);
-		} else if (this.pontoonCount == 0 && (this.isInWater() || this.isInLava())) {
+		} else if (pontoons == 0 && (this.isInWater() || this.isInLava())) {
 			vy = Math.max(-0.45, this.getDeltaMovement().y - 0.06);
 		} else {
 			vy = this.onGround() ? -0.05 : Math.max(-0.85, this.getDeltaMovement().y - 0.08);
@@ -340,15 +368,15 @@ public class CustomVehicleEntity extends PathfinderMob {
 			}
 			if (horiz.horizontalDistanceSqr() > 0.03 && this.tickCount % 2 == 0) {
 				Vec3 stern = this.position().subtract(fwd.scale(2.1)).add(0.0, 0.4, 0.0);
-				if (this.nitroTicks > 0) {
-					sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, stern.x, stern.y + 0.15, stern.z, 5, 0.4, 0.15, 0.4, 0.08);
-					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, stern.x, stern.y + 0.15, stern.z, 4, 0.45, 0.2, 0.45, 0.12);
-				} else if (this.engineCount > 0) {
-					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.15, stern.z, Math.min(4, this.engineCount), 0.35, 0.1, 0.35, 0.04);
+				if (nitro > 0) {
+					sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, stern.x, stern.y + 0.15, stern.z, 6, 0.45, 0.15, 0.45, 0.09);
+					sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, stern.x, stern.y + 0.15, stern.z, 5, 0.45, 0.2, 0.45, 0.14);
+				} else if (engines > 0) {
+					sl.sendParticles(ParticleTypes.FLAME, stern.x, stern.y + 0.15, stern.z, Math.min(5, engines + 1), 0.35, 0.1, 0.35, 0.04);
 				}
 				if (onFluid) {
 					sl.sendParticles(ParticleTypes.SPLASH, stern.x, stern.y, stern.z, 5, 0.65, 0.1, 0.65, 0.08);
-				} else if (this.tireCount > 0 && this.tickCount % 4 == 0) {
+				} else if (tires > 0 && this.tickCount % 4 == 0) {
 					sl.sendParticles(ParticleTypes.CLOUD, stern.x, stern.y, stern.z, 2, 0.45, 0.1, 0.45, 0.02);
 				}
 			}
@@ -586,11 +614,19 @@ public class CustomVehicleEntity extends PathfinderMob {
 		this.setHealth(this.getMaxHealth());
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.ramCd > 0) this.ramCd--;
-		if (this.nitroTicks > 0) this.nitroTicks--;
 		if (this.nitroCd > 0) this.nitroCd--;
+
+		// Run push-out on BOTH client AND server so the car visibly slides out of walls/hillsides when stopping!
+		if (Math.abs(this.currentSpeed) < 0.22) {
+			pushOutOfBlocks(this.level());
+		}
 
 		if (!(this.level() instanceof ServerLevel sl)) {
 			return;
+		}
+		if (this.nitroTicks > 0) {
+			this.nitroTicks--;
+			this.entityData.set(DATA_NITRO_TICKS, this.nitroTicks);
 		}
 		if (this.tickCount % 5 == 0) {
 			tickBlockHazards(sl);
@@ -705,6 +741,103 @@ public class CustomVehicleEntity extends PathfinderMob {
 		}
 	}
 
+	private List<int[]> getPartOffsets() {
+		String sync = getPartsSync();
+		if (!sync.equals(this.cachedOffsetSync)) {
+			this.cachedOffsetSync = sync;
+			this.cachedPartOffsets.clear();
+			if (!sync.isEmpty()) {
+				for (String entry : sync.split(";")) {
+					String[] f = entry.split(",");
+					if (f.length < 3) continue;
+					try {
+						this.cachedPartOffsets.add(new int[]{
+								Integer.parseInt(f[0]),
+								Integer.parseInt(f[1]),
+								Integer.parseInt(f[2])
+						});
+					} catch (Exception ignored) {}
+				}
+			}
+		}
+		return this.cachedPartOffsets;
+	}
+
+	private void pushOutOfBlocks(Level lvl) {
+		List<int[]> offsets = getPartOffsets();
+		if (offsets.isEmpty()) return;
+		double rad = Math.toRadians(this.getYRot());
+		double cos = Math.cos(rad);
+		double sin = Math.sin(rad);
+		int blockedCount = 0;
+		double pushX = 0.0;
+		double pushZ = 0.0;
+		boolean needsStepUp = false;
+
+		for (int[] off : offsets) {
+			double rx = off[0] * cos - off[2] * sin;
+			double rz = off[0] * sin + off[2] * cos;
+			BlockPos wp = BlockPos.containing(this.getX() + rx, this.getY() + off[1] + 0.5, this.getZ() + rz);
+			if (!lvl.getBlockState(wp).getCollisionShape(lvl, wp).isEmpty()) {
+				blockedCount++;
+				pushX -= rx;
+				pushZ -= rz;
+				if (off[1] == 0 && lvl.getBlockState(wp.above()).getCollisionShape(lvl, wp.above()).isEmpty()) {
+					needsStepUp = true;
+				}
+			}
+		}
+
+		if (blockedCount > 0) {
+			double len = Math.hypot(pushX, pushZ);
+			double mx = len > 0.05 ? (pushX / len) * 0.34 : 0.0;
+			double mz = len > 0.05 ? (pushZ / len) * 0.34 : 0.0;
+			double my = (needsStepUp && len <= 0.05) ? 0.35 : (needsStepUp ? 0.12 : 0.0);
+			this.move(MoverType.SELF, new Vec3(mx, my, mz));
+		}
+	}
+
+	private BlockPos findBestParkBase(ServerLevel sl, BlockPos start, int cos, int sin) {
+		int[] ys = {0, 1, 2, -1, 3};
+		List<int[]> offsets = new ArrayList<>();
+		for (int oy : ys) {
+			for (int ox = -4; ox <= 4; ox++) {
+				for (int oz = -4; oz <= 4; oz++) {
+					if (ox * ox + oz * oz <= 16) {
+						offsets.add(new int[]{ox, oy, oz});
+					}
+				}
+			}
+		}
+		offsets.sort(Comparator.comparingInt(o -> Math.abs(o[1]) * 6 + (o[1] < 0 ? 4 : 0) + (o[0] * o[0] + o[2] * o[2])));
+
+		BlockPos bestBase = start;
+		int bestConflicts = Integer.MAX_VALUE;
+		for (int[] off : offsets) {
+			BlockPos cand = start.offset(off[0], off[1], off[2]);
+			int conflicts = 0;
+			for (VehiclePart p : this.parts) {
+				int dx = p.lx() * cos - p.lz() * sin;
+				int dz = p.lx() * sin + p.lz() * cos;
+				BlockPos tp = cand.offset(dx, p.ly(), dz);
+				BlockState existing = sl.getBlockState(tp);
+				if (existing.getDestroySpeed(sl, tp) < 0.0f
+						|| (!existing.isAir() && !existing.canBeReplaced() && existing.getFluidState().isEmpty())) {
+					conflicts++;
+					if (conflicts >= bestConflicts) break;
+				}
+			}
+			if (conflicts == 0) {
+				return cand;
+			}
+			if (conflicts < bestConflicts) {
+				bestConflicts = conflicts;
+				bestBase = cand;
+			}
+		}
+		return bestBase;
+	}
+
 	private boolean parkAndUnpack(ServerLevel sl, ServerPlayer sp) {
 		if (this.parts.isEmpty()) {
 			return false;
@@ -717,20 +850,12 @@ public class CustomVehicleEntity extends PathfinderMob {
 		int cos = (int) Math.round(Math.cos(rad));
 		int sin = (int) Math.round(Math.sin(rad));
 
-		BlockPos base = this.blockPosition();
-		// Pick first vertical offset (0..2) where core seat slot isn't buried in unbreakable blocks
-		int bestOffsetY = 0;
-		for (int oy = 0; oy <= 2; oy++) {
-			BlockPos test = base.above(oy);
-			if (sl.getBlockState(test).canBeReplaced() || sl.getBlockState(test).isAir()) {
-				bestOffsetY = oy;
-				break;
-			}
-		}
-		base = base.above(bestOffsetY);
+		BlockPos base = findBestParkBase(sl, this.blockPosition(), cos, sin);
 
-		// Place all blocks cleanly without neighbor break pops (flag 18 = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)
-		for (VehiclePart part : this.parts) {
+		// Place supporting blocks first (ascending local Y) so lanterns/torches/beds stay intact!
+		List<VehiclePart> sortedParts = new ArrayList<>(this.parts);
+		sortedParts.sort(Comparator.comparingInt(VehiclePart::ly));
+		for (VehiclePart part : sortedParts) {
 			int dx = part.lx() * cos - part.lz() * sin;
 			int dz = part.lx() * sin + part.lz() * cos;
 			BlockPos tp = base.offset(dx, part.ly(), dz);
@@ -797,9 +922,10 @@ public class CustomVehicleEntity extends PathfinderMob {
 		return true;
 	}
 
-	public int getTireCount() { return this.tireCount; }
-	public int getPontoonCount() { return this.pontoonCount; }
-	public int getEngineCount() { return this.engineCount; }
+	public int getTireCount() { return this.entityData.get(DATA_TIRE_COUNT); }
+	public int getPontoonCount() { return this.entityData.get(DATA_PONTOON_COUNT); }
+	public int getEngineCount() { return this.entityData.get(DATA_ENGINE_COUNT); }
+	public int getNitroTicks() { return this.entityData.get(DATA_NITRO_TICKS); }
 	public int getDrillCount() { return this.drillCount; }
 
 	@Override
