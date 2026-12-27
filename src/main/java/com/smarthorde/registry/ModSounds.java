@@ -11,6 +11,8 @@ public final class ModSounds {
 	public static final SoundEvent STEALTH_FUSE = register("entity.creeper.stealth_fuse");
 	public static final SoundEvent GIGACHAD_THEME = register("entity.gigachad_zombie.theme");
 	public static final SoundEvent BONK = register("entity.bonk_doge.bonk");
+	public static final SoundEvent MIMIC_EMERGE = register("entity.mimic.emerge");
+	public static final SoundEvent MIMIC_CHASE = register("entity.mimic.chase");
 
 	private static SoundEvent register(String path) {
 		Identifier id = SmartHordeMod.id(path);

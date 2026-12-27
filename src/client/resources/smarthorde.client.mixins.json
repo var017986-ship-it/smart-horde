@@ -3,7 +3,8 @@
 	"package": "com.smarthorde.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"BossEscapeBlockMixin"
+		"BossEscapeBlockMixin",
+		"MimicCameraShakeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

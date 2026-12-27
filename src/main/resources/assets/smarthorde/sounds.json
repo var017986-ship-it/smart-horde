@@ -26,5 +26,23 @@
 			"smarthorde:bonk"
 		],
 		"subtitle": "subtitles.smarthorde.bonk"
+	},
+	"entity.mimic.emerge": {
+		"sounds": [
+			{
+				"name": "smarthorde:mimic_emerge",
+				"stream": true,
+				"attenuation_distance": 40
+			}
+		]
+	},
+	"entity.mimic.chase": {
+		"sounds": [
+			{
+				"name": "smarthorde:mimic_chase",
+				"stream": true,
+				"attenuation_distance": 32
+			}
+		]
 	}
 }

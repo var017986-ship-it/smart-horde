@@ -153,6 +153,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			MimicHorrorClient.tick(client);
 			if (client.player == null) {
 				return;
 			}
