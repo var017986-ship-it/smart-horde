@@ -128,6 +128,7 @@ public final class GameModeManager {
 
 	private static final Map<String, Map<String, PlayerRecord>> WORLD_RECORDS = new HashMap<>();
 	private static final Map<UUID, Long> PORTAL_COOLDOWNS = new HashMap<>();
+	private static final Map<UUID, Long> PENDING_HUB_JOIN = new HashMap<>();
 	private static final Map<UUID, Long> PENDING_MENU_TICK = new HashMap<>();
 	private static final Map<UUID, Boolean> PENDING_MENU_FIRST = new HashMap<>();
 
@@ -136,6 +137,7 @@ public final class GameModeManager {
 	public static void clear() {
 		WORLD_RECORDS.clear();
 		PORTAL_COOLDOWNS.clear();
+		PENDING_HUB_JOIN.clear();
 		PENDING_MENU_TICK.clear();
 		PENDING_MENU_FIRST.clear();
 	}
@@ -191,6 +193,7 @@ public final class GameModeManager {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer sp = handler.getPlayer();
 			PORTAL_COOLDOWNS.remove(sp.getUUID());
+			PENDING_HUB_JOIN.remove(sp.getUUID());
 			PENDING_MENU_TICK.remove(sp.getUUID());
 			PENDING_MENU_FIRST.remove(sp.getUUID());
 			Mode active = getMode(sp.level());
@@ -282,8 +285,9 @@ public final class GameModeManager {
 			rec.currentMode = Mode.HUB.id;
 			saveRecords(server);
 
-			sendToHubRaw(server, sp);
-			PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 18L);
+			// NEVER cross-dimension teleport synchronously inside JOIN (prevents DistanceManager chunkPlayers NPE + phantom chunks!)
+			PENDING_HUB_JOIN.put(sp.getUUID(), server.overworld().getGameTime() + 4L);
+			PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 26L);
 			PENDING_MENU_FIRST.put(sp.getUUID(), true);
 			sp.sendSystemMessage(Component.literal("§b§l[Smart Horde] §fДобро пожаловать! Выбери режим игры: §aОбычный / Приколы §fили §dС дополнениями §7(порталы перед тобой или §f/mode§7)."));
 			return;
@@ -291,8 +295,8 @@ public final class GameModeManager {
 
 		Mode saved = Mode.byId(rec.currentMode);
 		if (saved == Mode.HUB || isHub(sp.level())) {
-			sendToHubRaw(server, sp);
-			PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 18L);
+			PENDING_HUB_JOIN.put(sp.getUUID(), server.overworld().getGameTime() + 4L);
+			PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 26L);
 			PENDING_MENU_FIRST.put(sp.getUUID(), !rec.everChoseMode);
 		} else if (saved == Mode.FUN) {
 			SymbiotePlayerManager.neutralizeForNonFull(sp);
@@ -305,6 +309,22 @@ public final class GameModeManager {
 
 	private static void tickServer(MinecraftServer server) {
 		long gt = server.overworld().getGameTime();
+
+		// Execute deferred login teleports cleanly AFTER MC finishes registering player chunk tracking!
+		if (!PENDING_HUB_JOIN.isEmpty()) {
+			var jit = PENDING_HUB_JOIN.entrySet().iterator();
+			while (jit.hasNext()) {
+				var e = jit.next();
+				if (gt >= e.getValue()) {
+					UUID uuid = e.getKey();
+					jit.remove();
+					ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
+					if (sp != null && sp.isAlive() && !sp.hasDisconnected() && !sp.isRemoved()) {
+						sendToHubRaw(server, sp);
+					}
+				}
+			}
+		}
 
 		// Open delayed GUI choice popup smoothly after client finishes loading terrain
 		if (!PENDING_MENU_TICK.isEmpty()) {
@@ -331,7 +351,9 @@ public final class GameModeManager {
 		HubWorldBuilder.ensureBuilt(hub);
 		HubWorldBuilder.tickParticles(hub);
 
+		List<java.util.AbstractMap.SimpleEntry<ServerPlayer, Mode>> pendingSwitches = null;
 		for (ServerPlayer sp : List.copyOf(hub.players())) {
+			if (sp.isRemoved() || sp.hasDisconnected()) continue;
 			// Keep Hub comfy, safe, fed, and inside the arena
 			sp.clearFire();
 			sp.fallDistance = 0.0f;
@@ -353,15 +375,23 @@ public final class GameModeManager {
 			Vec3 pos = sp.position();
 			if (HubWorldBuilder.FUN_PORTAL_BOX.contains(pos)) {
 				PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
-				switchMode(server, sp, Mode.FUN, true);
+				if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
+				pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FUN));
 			} else if (HubWorldBuilder.FULL_PORTAL_BOX.contains(pos)) {
 				PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
-				switchMode(server, sp, Mode.FULL, true);
+				if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
+				pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FULL));
+			}
+		}
+		if (pendingSwitches != null) {
+			for (var sw : pendingSwitches) {
+				switchMode(server, sw.getKey(), sw.getValue(), true);
 			}
 		}
 	}
 
 	public static void switchMode(MinecraftServer server, ServerPlayer sp, Mode target, boolean saveCurrent) {
+		if (sp == null || sp.isRemoved() || sp.hasDisconnected()) return;
 		PlayerRecord rec = getRecord(server, sp.getUUID());
 		Mode current = getMode(sp.level());
 		if (current == target && rec.currentMode.equals(target.id)) {
