@@ -21,10 +21,10 @@ public final class ArcadeRadioClient {
 	public record Track(String id, String titleRu, String styleRu, SoundEvent sound) {}
 
 	public static final List<Track> TRACKS = List.of(
-			new Track("plaza", "Неоновая Площадь", "Synthwave • 112 BPM", ModSounds.MUSIC_ARCADE_PLAZA),
-			new Track("race", "Турбо-Гонка", "Eurobeat • 152 BPM", ModSounds.MUSIC_ARCADE_RACE),
-			new Track("battle", "Арена Гладиаторов", "Боевой Synth-Rock • 134 BPM", ModSounds.MUSIC_ARCADE_BATTLE),
-			new Track("tnt", "Тротиловый Драйв", "Chiptune Rush • 160 BPM", ModSounds.MUSIC_ARCADE_TNT)
+			new Track("plaza", "Newer Wave", "Synthwave • Площадь", ModSounds.MUSIC_ARCADE_PLAZA),
+			new Track("race", "Cloud Dancer", "EDM • Турбо-Гонка", ModSounds.MUSIC_ARCADE_RACE),
+			new Track("battle", "Volatile Reaction", "Эпичный бой • Арена", ModSounds.MUSIC_ARCADE_BATTLE),
+			new Track("tnt", "Laser Groove", "Groove • TNT Run", ModSounds.MUSIC_ARCADE_TNT)
 	);
 
 	private static final float[] VOLUME_STEPS = {0.25f, 0.50f, 0.75f, 1.00f};

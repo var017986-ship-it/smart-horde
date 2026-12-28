@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 /** Sleek Neon Arcade Radio player GUI (opened anytime via hotkey N or /radio). */
 public class ArcadeRadioScreen extends Screen {
 	private int panelW = 340;
-	private int panelH = 224;
+	private int panelH = 238;
 	private int leftX;
 	private int topY;
 
@@ -100,6 +100,7 @@ public class ArcadeRadioScreen extends Screen {
 				? "§cНа паузе — выбери любой трек ниже"
 				: (cur == null ? "§7Не играет — выбери трек ниже" : "§aСейчас играет: §f" + cur.titleRu());
 		gg.centeredText(this.font, nowText, this.width / 2, topY + 24, 0xFFD4E2FF);
+		gg.centeredText(this.font, "§8Music: Kevin MacLeod (incompetech.com) • CC-BY 4.0", this.width / 2, topY + panelH - 13, 0xFF8896B5);
 
 		super.extractRenderState(gg, mouseX, mouseY, delta);
 	}
