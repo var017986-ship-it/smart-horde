@@ -313,5 +313,10 @@
   "tooltip.smarthorde.chain_launcher": "§7Стреляет железными цепями-зиплайнами до 64 бл.",
   "tooltip.smarthorde.chain_trolley": "§7Каретка для быстрого спуска по цепи",
   "tooltip.smarthorde.flashlight": "§eДинамический свет 15 уровня в руке (и под водой)",
-  "tooltip.smarthorde.miner_helmet": "§eПостоянный налобный фонарь (воздух и вода)"
+  "tooltip.smarthorde.miner_helmet": "§eПостоянный налобный фонарь (воздух и вода)",
+  "key.smarthorde.arcade_radio": "Радио Аркады: Плеер и треки",
+  "subtitles.smarthorde.music_plaza": "Играет музыка Неоновой Площади",
+  "subtitles.smarthorde.music_race": "Играет музыка Турбо-Гонки",
+  "subtitles.smarthorde.music_battle": "Играет боевая музыка Арены",
+  "subtitles.smarthorde.music_tnt": "Играет музыка TNT Run"
 }

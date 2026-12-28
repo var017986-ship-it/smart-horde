@@ -125,5 +125,41 @@
 			}
 		],
 		"subtitle": "subtitles.smarthorde.knull_awakening"
+	},
+	"music.arcade.plaza": {
+		"sounds": [
+			{
+				"name": "smarthorde:arcade_plaza_chill",
+				"stream": true
+			}
+		],
+		"subtitle": "subtitles.smarthorde.music_plaza"
+	},
+	"music.arcade.race": {
+		"sounds": [
+			{
+				"name": "smarthorde:arcade_race_turbo",
+				"stream": true
+			}
+		],
+		"subtitle": "subtitles.smarthorde.music_race"
+	},
+	"music.arcade.battle": {
+		"sounds": [
+			{
+				"name": "smarthorde:arcade_battle_epic",
+				"stream": true
+			}
+		],
+		"subtitle": "subtitles.smarthorde.music_battle"
+	},
+	"music.arcade.tnt": {
+		"sounds": [
+			{
+				"name": "smarthorde:arcade_tnt_rush",
+				"stream": true
+			}
+		],
+		"subtitle": "subtitles.smarthorde.music_tnt"
 	}
 }

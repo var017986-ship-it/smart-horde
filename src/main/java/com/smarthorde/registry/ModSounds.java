@@ -21,6 +21,10 @@ public final class ModSounds {
 	public static final SoundEvent SYMBIOTE_BOSS_ROAR = register("entity.symbiote.boss_roar");
 	public static final SoundEvent SCORN_RAILGUN = register("ability.scorn.railgun");
 	public static final SoundEvent KNULL_AWAKENING = register("event.knull.awakening");
+	public static final SoundEvent MUSIC_ARCADE_PLAZA = register("music.arcade.plaza");
+	public static final SoundEvent MUSIC_ARCADE_RACE = register("music.arcade.race");
+	public static final SoundEvent MUSIC_ARCADE_BATTLE = register("music.arcade.battle");
+	public static final SoundEvent MUSIC_ARCADE_TNT = register("music.arcade.tnt");
 
 	private static SoundEvent register(String path) {
 		Identifier id = SmartHordeMod.id(path);

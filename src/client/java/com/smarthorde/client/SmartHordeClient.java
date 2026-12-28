@@ -101,6 +101,7 @@ public class SmartHordeClient implements ClientModInitializer {
 	private static KeyMapping symbioteWhipKey;
 	private static KeyMapping organicWebKey;
 	private static KeyMapping toggleSuitKey;
+	private static KeyMapping arcadeRadioKey;
 	private static boolean emptyRmbWasDown = false;
 	private static int mechJumpHeldTicks = 0;
 	private static boolean mechAttackWasDown = false;
@@ -205,10 +206,50 @@ public class SmartHordeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(com.smarthorde.network.OpenConfigPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ctx.client().gui.setScreen(new SmartHordeConfigScreen(payload)))
 		);
+		ClientPlayNetworking.registerGlobalReceiver(com.smarthorde.network.OpenDuelSetupPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> ctx.client().gui.setScreen(new com.smarthorde.client.arcade.DuelSetupScreen()))
+		);
+		ClientPlayNetworking.registerGlobalReceiver(com.smarthorde.network.OpenSiegeShopPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> {
+					var client = ctx.client();
+					if (client.gui.screen() instanceof com.smarthorde.client.arcade.SiegeShopScreen shop) {
+						shop.update(payload);
+					} else {
+						client.gui.setScreen(new com.smarthorde.client.arcade.SiegeShopScreen(payload));
+					}
+				})
+		);
+		ClientPlayNetworking.registerGlobalReceiver(com.smarthorde.network.ArcadeMusicPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> com.smarthorde.client.arcade.ArcadeRadioClient.onContextTrack(payload.trackId()))
+		);
 		ClientPlayNetworking.registerGlobalReceiver(ArcadeStatePayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> {
 					var client = ctx.client();
-					if ("reject".equals(payload.view())) {
+					String view = payload.view() == null ? "" : payload.view();
+					// Auto-close modal GUI when TNT Run starts/runs so controls are NEVER blocked!
+					if ("waiting".equals(view) || "running".equals(view)) {
+						if (client.gui.screen() instanceof ArcadeScreen) {
+							client.gui.setScreen(null);
+						}
+						com.smarthorde.client.arcade.ArcadeRadioClient.onContextTrack("tnt");
+						if (client.player != null) {
+							if ("waiting".equals(view)) {
+								Component txt = payload.countdownSeconds() < 0
+										? Component.translatable("arcade.waiting.building")
+										: Component.translatable("arcade.waiting.countdown", payload.countdownSeconds());
+								client.player.sendOverlayMessage(Component.literal("§e§l[TNT Run] §f").append(txt));
+							} else {
+								client.player.sendOverlayMessage(Component.literal("§c§l[TNT Run] §f")
+										.append(Component.translatable("arcade.running.time_left", payload.timeLeftSeconds()))
+										.append(Component.literal(" §8| §d♪ [N]")));
+							}
+						}
+						return;
+					}
+					if ("result".equals(view)) {
+						com.smarthorde.client.arcade.ArcadeRadioClient.onContextTrack("plaza");
+					}
+					if ("reject".equals(view)) {
 						if (client.gui.screen() instanceof ArcadeScreen screen) {
 							screen.update(payload);
 						} else if (client.player != null && payload.messageKey() != null && !payload.messageKey().isBlank()) {
@@ -265,12 +306,23 @@ public class SmartHordeClient implements ClientModInitializer {
 				InputConstants.KEY_K,
 				category
 		));
+		arcadeRadioKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.smarthorde.arcade_radio",
+				InputConstants.KEY_N,
+				category
+		));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			MimicHorrorClient.tick(client);
 			DisasterClient.tick(client);
 			if (client.player == null) {
+				com.smarthorde.client.arcade.ArcadeRadioClient.stopAll();
 				return;
+			}
+			while (arcadeRadioKey.consumeClick()) {
+				if (client.gui.screen() == null) {
+					client.gui.setScreen(new com.smarthorde.client.arcade.ArcadeRadioScreen());
+				}
 			}
 			boolean ridingMech = client.player.getVehicle() instanceof LimbMechEntity;
 			boolean ridingRv = client.player.getVehicle() instanceof com.smarthorde.entity.MobileBaseEntity;

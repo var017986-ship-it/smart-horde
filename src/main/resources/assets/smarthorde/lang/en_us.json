@@ -313,5 +313,10 @@
   "tooltip.smarthorde.chain_launcher": "§7Shoots iron-chain ziplines up to 64 blocks",
   "tooltip.smarthorde.chain_trolley": "§7Fast trolley for riding chain ziplines",
   "tooltip.smarthorde.flashlight": "§eDynamic level-15 handheld light (air & water)",
-  "tooltip.smarthorde.miner_helmet": "§eHands-free level-15 headlamp (air & water)"
+  "tooltip.smarthorde.miner_helmet": "§eHands-free level-15 headlamp (air & water)",
+  "key.smarthorde.arcade_radio": "Arcade Radio: Open Player",
+  "subtitles.smarthorde.music_plaza": "Neon Plaza Synthwave plays",
+  "subtitles.smarthorde.music_race": "Turbo Pig Race Eurobeat plays",
+  "subtitles.smarthorde.music_battle": "Colosseum Battle theme plays",
+  "subtitles.smarthorde.music_tnt": "TNT Rush Chiptune plays"
 }

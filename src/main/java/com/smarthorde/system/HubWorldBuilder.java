@@ -45,9 +45,7 @@ public final class HubWorldBuilder {
 	public static void ensureBuilt(ServerLevel hub) {
 		BlockPos marker = new BlockPos(0, FLOOR_Y - 1, -7);
 		if (hub.getBlockState(marker).is(Blocks.CHISELED_POLISHED_BLACKSTONE)) {
-			if (hub.getEntitiesOfClass(Display.TextDisplay.class, new AABB(-18, 60, -14, 18, 82, 16)).isEmpty()) {
-				spawnHolograms(hub);
-			}
+			deduplicateHolograms(hub);
 			return;
 		}
 
@@ -431,6 +429,23 @@ public final class HubWorldBuilder {
 		}
 	}
 
+	private static final String HUB_LABEL_TAG = "smarthorde_hub_label";
+
+	private static void deduplicateHolograms(ServerLevel hub) {
+		var list = hub.getEntitiesOfClass(Display.TextDisplay.class, new AABB(-18, 60, -14, 18, 84, 16),
+				td -> !td.entityTags().contains(ARCADE_LABEL_TAG));
+		int tagged = 0;
+		for (var td : list) {
+			if (td.entityTags().contains(HUB_LABEL_TAG)) tagged++;
+		}
+		if (list.size() != 3 || tagged != 3) {
+			for (var td : list) {
+				td.discard();
+			}
+			spawnHolograms(hub);
+		}
+	}
+
 	private static void spawnHolograms(ServerLevel hub) {
 		spawnLabel(hub, 0.5, FLOOR_Y + 5.1, 2.5, Component.literal(
 				"§b§lSMART HORDE\n§7Выбери режим игры — войди в портал\n§8или введи §f/mode §8• §f/hub"
@@ -454,11 +469,15 @@ public final class HubWorldBuilder {
 		td.setLineWidth(260);
 		td.setBackgroundColor(bgColor);
 		td.setFlags(Display.TextDisplay.FLAG_SHADOW);
+		td.addTag(HUB_LABEL_TAG);
 		hub.addFreshEntity(td);
 	}
 
 	public static void tickParticles(ServerLevel hub) {
 		long gt = hub.getGameTime();
+		if (gt % 100 == 0) {
+			deduplicateHolograms(hub);
+		}
 		if (gt % 4 != 0) return;
 
 		double t = gt * 0.14;

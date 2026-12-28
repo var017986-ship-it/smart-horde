@@ -187,8 +187,12 @@ public final class GameModeManager {
 		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> !isProtectedLobby(world));
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) ->
 				isProtectedLobby(world) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseBlockCallback.EVENT.register((player, world, hand, hit) ->
-				isArcade(world) || (isHub(world) && !player.isCreative()) ? InteractionResult.FAIL : InteractionResult.PASS);
+		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (isArcade(world) && player.getItemInHand(hand).is(com.smarthorde.registry.ModItems.AUTO_TURRET_ITEM)) {
+				return InteractionResult.PASS;
+			}
+			return isArcade(world) || (isHub(world) && !player.isCreative()) ? InteractionResult.FAIL : InteractionResult.PASS;
+		});
 
 		// Networking: Client selected mode from GUI
 		ServerPlayNetworking.registerGlobalReceiver(SelectModePayload.TYPE, (payload, ctx) -> {
@@ -235,7 +239,9 @@ public final class GameModeManager {
 			MinecraftServer server = newPlayer.level().getServer();
 			PlayerRecord rec = getRecord(server, newPlayer.getUUID());
 			Mode intended = Mode.byId(rec.currentMode);
-			if (intended == Mode.ARCADE || ArcadeManager.hasUnfinishedSession(server, newPlayer.getUUID())) {
+			if (com.smarthorde.arcade.ArcadeExpansionManager.isPendingRespawnRestore(newPlayer.getUUID())) {
+				com.smarthorde.arcade.ArcadeExpansionManager.handlePlayerRespawn(server, newPlayer);
+			} else if (intended == Mode.ARCADE || ArcadeManager.hasUnfinishedSession(server, newPlayer.getUUID())) {
 				ArcadeManager.onPlayerRespawn(server, oldPlayer, newPlayer);
 			} else if (intended == Mode.HUB) {
 				sendToHubRaw(server, newPlayer);
@@ -436,18 +442,23 @@ public final class GameModeManager {
 					com.smarthorde.arcade.ArcadeExpansionManager.sendToPlaza(server, sp);
 				} else if (ArcadePlazaBuilder.RETURN_TO_HUB_BOX.contains(pos)) {
 					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 50L);
+					com.smarthorde.arcade.ArcadeExpansionManager.sendMusic(sp, "stop");
 					sp.teleportTo(hub, HubWorldBuilder.SPAWN_X, HubWorldBuilder.SPAWN_Y, HubWorldBuilder.SPAWN_Z, Set.of(), 0.0f, 4.0f, false);
 				} else if (ArcadePlazaBuilder.PORTAL_TNT_BOX.contains(pos)) {
-					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 40L);
+					// Nudge player cleanly outside the portal box so the menu NEVER re-opens or resets selection!
+					sp.teleportTo(hub, 6.5, ArcadePlazaBuilder.SPAWN_Y, 200.5, Set.of(), -90.0f, 4.0f, false);
 					ArcadeManager.openMenuRequest(server, sp);
 				} else if (ArcadePlazaBuilder.PORTAL_DUEL_BOX.contains(pos)) {
-					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
-					com.smarthorde.arcade.ArcadeExpansionManager.startDuel(server, sp, "normal", null, 0, null);
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 40L);
+					// Nudge player cleanly outside the portal box and open Fighter / PvP Style setup GUI!
+					sp.teleportTo(hub, 5.2, ArcadePlazaBuilder.SPAWN_Y, 207.2, Set.of(), -45.0f, 4.0f, false);
+					com.smarthorde.arcade.ArcadeExpansionManager.openDuelSetup(sp);
 				} else if (ArcadePlazaBuilder.PORTAL_RACE_BOX.contains(pos)) {
-					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 60L);
 					com.smarthorde.arcade.ArcadeExpansionManager.startRace(server, List.of(sp), "normal");
 				} else if (ArcadePlazaBuilder.PORTAL_SIEGE_BOX.contains(pos)) {
-					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 60L);
 					com.smarthorde.arcade.ArcadeExpansionManager.startSiege(server, List.of(sp));
 				}
 			}
@@ -848,6 +859,15 @@ public final class GameModeManager {
 		sp.resetFallDistance();
 		sp.teleportTo(arcade, x, y, z, Set.of(), 0.0f, 0.0f, false);
 		sp.inventoryMenu.broadcastChanges();
+	}
+
+	public static void saveLiveProfileIfInLiveMode(MinecraftServer server, ServerPlayer sp) {
+		Mode m = getMode(sp.level());
+		if (m == Mode.FUN || m == Mode.FULL) {
+			PlayerRecord rec = getRecord(server, sp.getUUID());
+			saveLiveSnapshot(server, sp, rec, m);
+			saveRecords(server);
+		}
 	}
 
 	/** Returns an online arcade player to the Hub with a clean Hub profile. */
