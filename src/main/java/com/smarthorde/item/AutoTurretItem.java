@@ -29,6 +29,13 @@ public class AutoTurretItem extends Item {
 			return InteractionResult.SUCCESS;
 		}
 		Player player = ctx.getPlayer();
+		if (com.smarthorde.system.GameModeManager.isArcade(sl)
+				&& !(player instanceof ServerPlayer sp && com.smarthorde.arcade.ArcadeExpansionManager.isSiegeActiveFor(sp.getUUID()))) {
+			if (player instanceof ServerPlayer sp) {
+				sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fВ аркаде турель можно ставить только в Осаде Арены!"));
+			}
+			return InteractionResult.FAIL;
+		}
 		BlockPos place = ctx.getClickedPos().relative(ctx.getClickedFace());
 		Vec3 spawnPos = new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
 
@@ -40,6 +47,10 @@ public class AutoTurretItem extends Item {
 		if (player != null) {
 			turret.setOwner(player);
 			turret.setBaseYaw(player.getYRot());
+		}
+		if (com.smarthorde.system.GameModeManager.isArcade(sl)) {
+			turret.addTag(com.smarthorde.arcade.ArcadeExpansionManager.TAG_MINIGAME_ENTITY);
+			com.smarthorde.arcade.ArcadeExpansionManager.registerSiegeTurret(turret.getUUID());
 		}
 		sl.addFreshEntity(turret);
 		sl.playSound(null, place, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 1.0f, 1.1f);

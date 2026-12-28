@@ -16,29 +16,29 @@ public class SiegeShopScreen extends Screen {
 	private record ShopOffer(String key, String name, int cost, String hint) {}
 
 	private static final ShopOffer[] TAB_GEAR = {
-			new ShopOffer("food", "Стейки ×8", 15, "Сытная еда"),
-			new ShopOffer("potion", "Мгновенное лечение", 25, "Полный хил"),
-			new ShopOffer("buff", "Зелье Силы+Скорости", 35, "60 сек бафф"),
-			new ShopOffer("gapple", "Золотые яблоки ×3", 40, "Реген + щит"),
-			new ShopOffer("egapple", "Чар-яблоко ×1", 95, "Экстренное спасение"),
-			new ShopOffer("shield", "Боевой щит", 20, "Блок урона"),
-			new ShopOffer("iron", "Железный меч", 35, "Базовое оружие"),
-			new ShopOffer("bow", "Лук + 32 стрелы", 45, "Дальний бой"),
-			new ShopOffer("diamond", "Алмазный меч", 80, "Высокий урон"),
-			new ShopOffer("netherite", "Незеритовый меч", 140, "Топовый клинок")
+			new ShopOffer("food", "Стейки ×6", 20, "Сытная еда"),
+			new ShopOffer("potion", "Лечение + Реген", 30, "Полный хил"),
+			new ShopOffer("buff", "Сила + Скорость", 45, "60 сек бафф"),
+			new ShopOffer("gapple", "Золотые яблоки ×2", 50, "Реген + щит"),
+			new ShopOffer("egapple", "Чар-яблоко ×1", 150, "Экстренное спасение"),
+			new ShopOffer("shield", "Боевой щит", 25, "Блок урона"),
+			new ShopOffer("iron", "Железный меч", 40, "Базовое оружие"),
+			new ShopOffer("bow", "Лук + 32 стрелы", 55, "Дальний бой"),
+			new ShopOffer("diamond", "Алмазный меч", 110, "Высокий урон"),
+			new ShopOffer("netherite", "Незеритовый меч", 220, "Топовый клинок")
 	};
 
 	private static final ShopOffer[] TAB_SPECIAL = {
-			new ShopOffer("armor_iron", "Железная броня", 50, "Полный сет"),
-			new ShopOffer("armor_diamond", "Алмазная броня", 110, "Полный сет"),
-			new ShopOffer("armor_netherite", "Незеритовая броня", 180, "Макс. защита"),
-			new ShopOffer("turret", "Авто-Турель (360°)", 90, "Ставь на арену!"),
-			new ShopOffer("shadow", "Клинок Тени", 130, "Рывок и удар x2"),
-			new ShopOffer("scythe", "Коса Заражения", 160, "15 HP урона"),
-			new ShopOffer("venom", "Симбиот: Веном", 120, "Сила на матч"),
-			new ShopOffer("carnage", "Симбиот: Карнаж", 170, "Мощный урон"),
-			new ShopOffer("scorn", "Симбиот: Скорн", 220, "Кибер-сила"),
-			new ShopOffer("hybrid", "Симбиот: Гибрид", 300, "Убер-режим 4-в-1")
+			new ShopOffer("armor_iron", "Железная броня", 65, "Полный сет"),
+			new ShopOffer("armor_diamond", "Алмазная броня", 160, "Полный сет"),
+			new ShopOffer("armor_netherite", "Незеритовая броня", 280, "Макс. защита"),
+			new ShopOffer("turret", "Авто-Турель (360°)", 120, "Ставь на арену!"),
+			new ShopOffer("shadow", "Клинок Тени", 180, "Рывок и удар x2"),
+			new ShopOffer("scythe", "Коса Заражения", 220, "15 HP урона"),
+			new ShopOffer("venom", "Симбиот: Веном", 180, "Сила на матч"),
+			new ShopOffer("carnage", "Симбиот: Карнаж", 260, "Мощный урон"),
+			new ShopOffer("scorn", "Симбиот: Скорн", 340, "Кибер-сила"),
+			new ShopOffer("hybrid", "Симбиот: Гибрид", 480, "Убер-режим 4-в-1")
 	};
 
 	private int coins;

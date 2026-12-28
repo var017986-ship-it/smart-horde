@@ -55,13 +55,21 @@ public final class TntRunMode implements ArcadeMode {
 		final UUID entityId;
 		int bx;
 		int bz;
+		double y;
+		double vy;
+		float yaw;
 		long nextMoveTick;
+		int jumpTicks;
+		int jumpDuration;
+		double jumpStartX, jumpStartY, jumpStartZ;
+		double jumpEndX, jumpEndY, jumpEndZ;
 
-		BotState(String botId, UUID entityId, int bx, int bz, long nextMoveTick) {
+		BotState(String botId, UUID entityId, int bx, int bz, double y, long nextMoveTick) {
 			this.botId = botId;
 			this.entityId = entityId;
 			this.bx = bx;
 			this.bz = bz;
+			this.y = y;
 			this.nextMoveTick = nextMoveTick;
 		}
 	}
@@ -194,15 +202,20 @@ public final class TntRunMode implements ArcadeMode {
 				}
 				continue;
 			}
-			if (entity.getY() < ArcadeArenaLayout.ELIMINATION_Y) {
+			if (entity.getY() < ArcadeArenaLayout.ELIMINATION_Y || bot.y < ArcadeArenaLayout.ELIMINATION_Y) {
 				deadBots.add(botId);
 				entity.discard();
 				continue;
 			}
-			if (now >= bot.nextMoveTick) {
-				moveBot(rt, bot, entity, now);
+			tickBot(rt, bot, entity, now);
+			if (bot.y < ArcadeArenaLayout.ELIMINATION_Y) {
+				deadBots.add(botId);
+				entity.discard();
+				continue;
 			}
-			scheduleStanding(rt, entity.getX(), entity.getY(), entity.getZ());
+			if (bot.jumpTicks <= 0) {
+				scheduleStanding(rt, entity.getX(), entity.getY(), entity.getZ());
+			}
 		}
 		if (!deadBots.isEmpty()) {
 			for (String id : deadBots) rt.alive.remove(id);
@@ -303,7 +316,7 @@ public final class TntRunMode implements ArcadeMode {
 			}
 			arenas.trackEntity(rt.sessionId, husk.getUUID());
 			String botId = "bot:" + i;
-			rt.bots.put(botId, new BotState(botId, husk.getUUID(), bx, bz, now + 8L + i * 2L));
+			rt.bots.put(botId, new BotState(botId, husk.getUUID(), bx, bz, hy, now + 4L + i * 2L));
 			rt.alive.add(botId);
 		}
 	}
@@ -317,28 +330,147 @@ public final class TntRunMode implements ArcadeMode {
 		human.teleportTo(level, sx, ArcadeArenaLayout.SPECTATOR_Y, sz, Set.of(), 0.0f, 35.0f, false);
 	}
 
-	private void moveBot(Runtime rt, BotState bot, Entity entity, long now) {
-		bot.nextMoveTick = now + 6L + level.getRandom().nextInt(4);
-		int floorY = standingFloorY(entity.getY());
-		if (floorY == -1) return; // mid-fall: gravity takes over
+	private void tickBot(Runtime rt, BotState bot, Entity entity, long now) {
+		// 1. Active jump arc over collapsed gaps — looks like a real player sprint-jumping!
+		if (bot.jumpTicks > 0) {
+			bot.jumpTicks--;
+			double t = 1.0 - (bot.jumpTicks / (double) Math.max(1, bot.jumpDuration));
+			double px = Mth.lerp(t, bot.jumpStartX, bot.jumpEndX);
+			double pz = Mth.lerp(t, bot.jumpStartZ, bot.jumpEndZ);
+			double py = Mth.lerp(t, bot.jumpStartY, bot.jumpEndY) + Math.sin(t * Math.PI) * 1.15;
+			bot.y = py;
+			entity.snapTo(px, py, pz, bot.yaw, 0.0f);
+			entity.setDeltaMovement(Vec3.ZERO);
+			if (bot.jumpTicks == 0) {
+				bot.bx = Mth.floor(bot.jumpEndX);
+				bot.bz = Mth.floor(bot.jumpEndZ);
+				bot.y = bot.jumpEndY;
+				bot.vy = 0.0;
+				scheduleStanding(rt, bot.jumpEndX, bot.jumpEndY, bot.jumpEndZ);
+			}
+			return;
+		}
+
+		// 2. Manual gravity fall because setNoAi(true) disables Mob.aiStep() gravity in MC 26.3!
+		int standY = standingFloorY(bot.y);
+		boolean supported = standY != -1 && arenas.isSolidFloor(bot.bx, standY, bot.bz);
+		if (!supported) {
+			bot.vy = Math.max(-0.9, bot.vy - 0.08);
+			double prevY = bot.y;
+			double nextY = prevY + bot.vy;
+			for (int layerY : new int[]{ArcadeArenaLayout.TOP_FLOOR_Y, ArcadeArenaLayout.MIDDLE_FLOOR_Y, ArcadeArenaLayout.BOTTOM_FLOOR_Y}) {
+				double surface = layerY + 1.0;
+				if (prevY >= surface - 0.15 && nextY <= surface && arenas.isSolidFloor(bot.bx, layerY, bot.bz)) {
+					bot.y = surface;
+					bot.vy = 0.0;
+					entity.snapTo(bot.bx + 0.5, bot.y, bot.bz + 0.5, bot.yaw, 0.0f);
+					entity.setDeltaMovement(Vec3.ZERO);
+					bot.nextMoveTick = now + 3L;
+					scheduleStanding(rt, bot.bx + 0.5, bot.y, bot.bz + 0.5);
+					return;
+				}
+			}
+			bot.y = nextY;
+			entity.snapTo(bot.bx + 0.5, bot.y, bot.bz + 0.5, bot.yaw, 0.0f);
+			entity.setDeltaMovement(Vec3.ZERO);
+			return;
+		}
+
+		bot.vy = 0.0;
+		if (now < bot.nextMoveTick) return;
+
+		int floorY = standY;
 		int cx = ArcadeArenaLayout.centerX(rt.slot);
 		int cz = ArcadeArenaLayout.centerZ(rt.slot);
 		int floorIndex = floorIndexForY(floorY);
 		int radius = ArcadeArenaLayout.floorRadius(rt.params.topRadius(), floorIndex);
-		// 20% idle keeps bot motion irregular; otherwise pick a random cardinal neighbour.
-		if (level.getRandom().nextInt(5) == 0) return;
-		int dir = level.getRandom().nextInt(4);
-		int nx = bot.bx + (dir == 0 ? 1 : dir == 1 ? -1 : 0);
-		int nz = bot.bz + (dir == 2 ? 1 : dir == 3 ? -1 : 0);
-		int dx = nx - cx;
-		int dz = nz - cz;
-		if (dx * dx + dz * dz > radius * radius) return;
-		if (!arenas.isSolidFloor(nx, floorY, nz)) return;
-		bot.bx = nx;
-		bot.bz = nz;
-		entity.snapTo(nx + 0.5, floorY + 1.0, nz + 0.5, entity.getYRot(), 0.0f);
-		entity.setDeltaMovement(Vec3.ZERO);
-		scheduleStanding(rt, nx + 0.5, floorY + 1.0, nz + 0.5);
+		int rSq = radius * radius;
+		int stepDelay = Math.max(3, 6 - (rt.params.bots() >= 4 ? 1 : 0));
+		bot.nextMoveTick = now + stepDelay + level.getRandom().nextInt(3);
+
+		// 3. Evaluate ALL 8 adjacent neighbors and prefer tiles with more intact floor around them!
+		List<int[]> goodSteps = new ArrayList<>(8);
+		int bestScore = -1;
+		for (int ox = -1; ox <= 1; ox++) {
+			for (int oz = -1; oz <= 1; oz++) {
+				if (ox == 0 && oz == 0) continue;
+				int nx = bot.bx + ox;
+				int nz = bot.bz + oz;
+				int dx = nx - cx, dz = nz - cz;
+				if (dx * dx + dz * dz > rSq) continue;
+				if (!arenas.isSolidFloor(nx, floorY, nz)) continue;
+				int score = countSolidNeighbors(nx, floorY, nz, cx, cz, rSq);
+				if (score > bestScore) {
+					bestScore = score;
+					goodSteps.clear();
+					goodSteps.add(new int[]{nx, nz});
+				} else if (score == bestScore || (bestScore >= 2 && score == bestScore - 1)) {
+					goodSteps.add(new int[]{nx, nz});
+				}
+			}
+		}
+
+		if (!goodSteps.isEmpty()) {
+			int[] pick = goodSteps.get(level.getRandom().nextInt(goodSteps.size()));
+			double dx = pick[0] - bot.bx;
+			double dz = pick[1] - bot.bz;
+			bot.yaw = (float) (Math.atan2(-dx, dz) * Mth.RAD_TO_DEG);
+			bot.bx = pick[0];
+			bot.bz = pick[1];
+			bot.y = floorY + 1.0;
+			entity.snapTo(bot.bx + 0.5, bot.y, bot.bz + 0.5, bot.yaw, 0.0f);
+			entity.setDeltaMovement(Vec3.ZERO);
+			scheduleStanding(rt, bot.bx + 0.5, bot.y, bot.bz + 0.5);
+			return;
+		}
+
+		// 4. Stranded on a 1x1 island -> sprint-jump across a 2-3 block gap to a solid tile!
+		List<int[]> jumpTargets = new ArrayList<>();
+		for (int ox = -3; ox <= 3; ox++) {
+			for (int oz = -3; oz <= 3; oz++) {
+				int distSq = ox * ox + oz * oz;
+				if (distSq < 4 || distSq > 10) continue;
+				int nx = bot.bx + ox;
+				int nz = bot.bz + oz;
+				int dx = nx - cx, dz = nz - cz;
+				if (dx * dx + dz * dz > rSq) continue;
+				if (!arenas.isSolidFloor(nx, floorY, nz)) continue;
+				jumpTargets.add(new int[]{nx, nz, countSolidNeighbors(nx, floorY, nz, cx, cz, rSq)});
+			}
+		}
+		if (!jumpTargets.isEmpty()) {
+			jumpTargets.sort((a, b) -> Integer.compare(b[2], a[2]));
+			int take = Math.min(3, jumpTargets.size());
+			int[] pick = jumpTargets.get(level.getRandom().nextInt(take));
+			bot.yaw = (float) (Math.atan2(-(pick[0] - bot.bx), pick[1] - bot.bz) * Mth.RAD_TO_DEG);
+			bot.jumpStartX = bot.bx + 0.5;
+			bot.jumpStartY = floorY + 1.0;
+			bot.jumpStartZ = bot.bz + 0.5;
+			bot.jumpEndX = pick[0] + 0.5;
+			bot.jumpEndY = floorY + 1.0;
+			bot.jumpEndZ = pick[1] + 0.5;
+			bot.jumpDuration = 6;
+			bot.jumpTicks = 6;
+			scheduleStanding(rt, bot.jumpStartX, bot.jumpStartY, bot.jumpStartZ);
+			return;
+		}
+
+		// 5. Completely isolated -> collapse tile beneath feet so bot drops onto lower layer!
+		arenas.collapseBlock(rt.sessionId, rt.slot, ArenaOwnership.pack(bot.bx, floorY, bot.bz));
+		bot.vy = -0.05;
+	}
+
+	private int countSolidNeighbors(int x, int floorY, int z, int cx, int cz, int rSq) {
+		int n = 0;
+		for (int ox = -1; ox <= 1; ox++) {
+			for (int oz = -1; oz <= 1; oz++) {
+				if (ox == 0 && oz == 0) continue;
+				int nx = x + ox, nz = z + oz;
+				int dx = nx - cx, dz = nz - cz;
+				if (dx * dx + dz * dz <= rSq && arenas.isSolidFloor(nx, floorY, nz)) n++;
+			}
+		}
+		return n;
 	}
 
 	private static int floorIndexForY(int floorY) {

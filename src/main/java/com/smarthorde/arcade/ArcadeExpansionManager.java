@@ -1,16 +1,13 @@
 package com.smarthorde.arcade;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.math.Transformation;
 import com.smarthorde.config.ModConfig;
 import com.smarthorde.entity.AutoTurretEntity;
-import com.smarthorde.entity.SymbioteEntity;
+import com.smarthorde.network.ArcadeMusicPayload;
 import com.smarthorde.entity.boss.GrendelEntity;
 import com.smarthorde.entity.boss.HybridBossEntity;
 import com.smarthorde.entity.boss.MegaScornEntity;
-import com.smarthorde.entity.meme.BuffVillagerEntity;
-import com.smarthorde.entity.meme.GigachadZombieEntity;
-import com.smarthorde.entity.meme.SpartanVillagerEntity;
-import com.smarthorde.network.ArcadeMusicPayload;
 import com.smarthorde.network.BuySiegeItemPayload;
 import com.smarthorde.network.OpenDuelSetupPayload;
 import com.smarthorde.network.OpenSiegeShopPayload;
@@ -43,10 +40,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Brightness;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -58,6 +58,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
@@ -65,9 +66,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -136,7 +141,7 @@ public final class ArcadeExpansionManager {
 			this.wagerCount = wagerCount;
 			this.prizeItem = prizeItem;
 			this.prizeCount = prizeCount;
-			this.botHealCharges = diffLevel >= 4 ? 3 : (diffLevel >= 3 ? 2 : (diffLevel >= 2 ? 1 : 0));
+			this.botHealCharges = diffLevel >= 4 ? 2 : (diffLevel >= 3 ? 1 : 0);
 		}
 	}
 
@@ -147,14 +152,18 @@ public final class ArcadeExpansionManager {
 		final Vec3 startPos;
 		final double baseBotSpeed;
 		UUID pigId;
-		int nextWp = 0;       // index into RACE_WAYPOINTS for smooth AI & anti-shortcut progress
+		int nextWp = 0;
 		int nextCheckpoint = 0;
 		int lap = 1;
 		int totalProgress = 0;
 		long finishTick = -1L;
 		int nitroCd = 0;
 		int starTicks = 0;
+		int shieldTicks = 0;
+		int stunTicks = 0;
 		int rampCd = 0;
+		int giftPower = -1; // 0=speed, 1=stun, 2=swap, 3=lightning, 4=shield_dash
+		int botGiftCd = 0;
 		Vec3 lastSafePos;
 
 		RacerState(UUID id, boolean isBot, String botName, Vec3 start, double baseBotSpeed) {
@@ -174,6 +183,8 @@ public final class ArcadeExpansionManager {
 		final String difficulty;
 		final int diffLevel;
 		final int[] orbCooldowns = new int[RACE_ORBS.length];
+		final UUID[] giftBlockIds = new UUID[RACE_ORBS.length];
+		final UUID[] giftLabelIds = new UUID[RACE_ORBS.length];
 		int countdown = 80; // 4s Mario-Kart grid countdown
 		int elapsed = 0;
 		boolean gateOpen = false;
@@ -192,31 +203,32 @@ public final class ArcadeExpansionManager {
 		final Map<UUID, Integer> coins = new HashMap<>();
 		final Map<UUID, Integer> tempSymbiote = new HashMap<>();
 		final Set<UUID> activeEnemies = new HashSet<>();
+		final Set<UUID> turrets = new HashSet<>();
 		UUID shopkeeperId;
 		int wave = 0;
-		int breakTicks = 200; // 10s prep before wave 1 so player can safely visit Shopkeeper Villager!
+		int breakTicks = 240; // 12s prep before wave 1!
 		boolean inBreak = true;
 		int wavesCleared = 0;
 		boolean finished = false;
 	}
 
 	// =========================================================================
-	// Pig Race v2 Circuit (14 smooth wide waypoints, ~380 blocks/lap, zero overlap!)
+	// Pig Race v2.5 Circuit (flat glass-smooth ice chicane + 6 Gift Boxes right before boosts!)
 	// Format: {x, y, z, type}: 0=road, 1=turbo_strip, 2=sky_bridge_ramp, 3=crystal_tunnel, 4=ice_chicane
 	// =========================================================================
 	private static final int[][] RACE_WAYPOINTS = {
-			{0, 0, 14, 1},     // 0: Start straight + first emerald turbo
-			{0, 0, 34, 0},     // 1: North bend entry
-			{18, 1, 44, 1},    // 2: Northeast wide turn + turbo
-			{42, 3, 40, 2},    // 3: Sky Bridge approach
-			{62, 5, 22, 2},    // 4: Sky Bridge Jump Ramp!
-			{68, 3, 0, 1},     // 5: East straight + turbo
+			{0, 0, 20, 1},     // 0: Start straight + emerald turbo at z=10
+			{0, 0, 38, 0},     // 1: North bend entry
+			{20, 0, 46, 1},    // 2: Northeast wide turn + emerald turbo at (10,42)
+			{44, 2, 40, 2},    // 3: Sky Bridge approach
+			{62, 4, 22, 2},    // 4: Sky Bridge Jump Ramp!
+			{68, 2, 0, 1},     // 5: East straight + emerald turbo at (65,11)
 			{60, 0, -24, 3},   // 6: Crystal Cavern Tunnel entry
 			{38, -2, -40, 3},  // 7: Crystal Cavern mid
-			{12, -1, -44, 1},  // 8: Tunnel exit + turbo
-			{-14, 1, -36, 4},  // 9: Blue-Ice Drift Chicane entry
-			{-30, 1, -18, 4},  // 10: West Ice Drift hairpin
-			{-28, 0, 6, 1},    // 11: Final sprint bend + turbo
+			{12, -1, -44, 1},  // 8: Tunnel exit + emerald turbo at (25,-42)
+			{-14, 0, -36, 4},  // 9: FLAT Blue-Ice Drift Chicane entry (y=0!)
+			{-30, 0, -18, 4},  // 10: FLAT Blue-Ice Drift hairpin (y=0!)
+			{-28, 0, 6, 1},    // 11: Final sprint bend + emerald turbo at (-29,-6)
 			{-14, 0, 18, 0},   // 12: Homestretch merge (back behind start arch!)
 			{0, 0, 0, 0}       // 13: Start / Finish Arch!
 	};
@@ -224,14 +236,14 @@ public final class ArcadeExpansionManager {
 	// 6 ordered anti-shortcut checkpoint indices inside RACE_WAYPOINTS
 	private static final int[] RACE_CP_INDICES = {1, 4, 6, 8, 10, 13};
 
-	// 6 floating Mario-Kart Power-Up Orb positions (relative to RACE_X, BASE_Y, 0)
+	// 6 floating Gift Boxes placed DIRECTLY BEFORE emerald boost strips & ice chicane!
 	private static final int[][] RACE_ORBS = {
-			{0, 1, 24},
-			{30, 3, 42},
-			{65, 4, 10},
-			{48, -1, -33},
-			{-2, 0, -40},
-			{-29, 1, -6}
+			{0, 0, 6},         // Right after start gate, before emerald strip at z=10
+			{5, 0, 40},        // Right before NE emerald strip at (10,42)
+			{63, 3, 16},       // Right before East emerald strip at (65,11)
+			{31, -1, -41},     // Right before Tunnel exit emerald strip at (25,-42)
+			{-10, 0, -37},     // At entry of the flat Blue-Ice chicane
+			{-29, 0, -12}      // Right before final sprint emerald strip at (-29,-6)
 	};
 
 	private static final DustParticleOptions ORB_GOLD = new DustParticleOptions(0xFFFFD028, 1.8f);
@@ -263,6 +275,51 @@ public final class ArcadeExpansionManager {
 		return PLAYER_ACTIVE.containsKey(uuid);
 	}
 
+	public static boolean isSiegeActiveFor(UUID uid) {
+		return activeSiege != null && !activeSiege.finished
+				&& activeSiege.players.contains(uid)
+				&& !activeSiege.eliminated.contains(uid);
+	}
+
+	public static void registerSiegeTurret(UUID turretId) {
+		if (activeSiege != null && !activeSiege.finished && turretId != null) {
+			activeSiege.turrets.add(turretId);
+		}
+	}
+
+	/** Places an Auto-Turret inside Arena Siege directly from UseBlockCallback (bypasses Adventure mayBuild check!). */
+	public static InteractionResult tryPlaceSiegeTurret(ServerLevel sl, ServerPlayer sp, BlockHitResult hit, InteractionHand hand) {
+		if (!isSiegeActiveFor(sp.getUUID())) {
+			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fВ аркаде турель можно ставить только в Осаде Арены!"));
+			return InteractionResult.FAIL;
+		}
+		BlockPos place = hit.getBlockPos().relative(hit.getDirection());
+		double dx = (place.getX() + 0.5) - (SIEGE_X + 0.5);
+		double dz = place.getZ() + 0.5;
+		if (dx * dx + dz * dz > 36.0 * 36.0 || place.getY() < BASE_Y || place.getY() > BASE_Y + 12) {
+			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fСтавь турель на полу или башне внутри арены!"));
+			return InteractionResult.FAIL;
+		}
+		if (!sl.getBlockState(place).canBeReplaced()) {
+			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fЭто место занято блоком!"));
+			return InteractionResult.FAIL;
+		}
+		AutoTurretEntity turret = ModEntities.AUTO_TURRET.create(sl, EntitySpawnReason.EVENT);
+		if (turret == null) return InteractionResult.FAIL;
+		turret.setPos(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
+		turret.setOwner(sp);
+		turret.setBaseYaw(sp.getYRot());
+		turret.addTag(TAG_MINIGAME_ENTITY);
+		registerSiegeTurret(turret.getUUID());
+		sl.addFreshEntity(turret);
+		sl.playSound(null, place, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 1.0f, 1.15f);
+		if (!sp.isCreative()) {
+			sp.getItemInHand(hand).shrink(1);
+		}
+		sp.sendOverlayMessage(Component.literal("§a[Авто-Турель] §fУстановлена! Радиус 32 бл. §7(Shift+ПКМ — забрать)"));
+		return InteractionResult.SUCCESS;
+	}
+
 	/** Strictly validates whether a Mob entity inside smarthorde:arcade belongs to an active Duel/Race/Siege match. */
 	public static boolean isOwnedMinigameEntity(UUID id) {
 		if (id == null) return false;
@@ -273,7 +330,11 @@ public final class ArcadeExpansionManager {
 			}
 		}
 		if (activeSiege != null && !activeSiege.finished) {
-			if (id.equals(activeSiege.shopkeeperId) || activeSiege.activeEnemies.contains(id)) return true;
+			if (id.equals(activeSiege.shopkeeperId)
+					|| activeSiege.activeEnemies.contains(id)
+					|| activeSiege.turrets.contains(id)) {
+				return true;
+			}
 		}
 		return false;
 	}
@@ -372,12 +433,16 @@ public final class ArcadeExpansionManager {
 			return InteractionResult.PASS;
 		});
 
-		// Right-clicking Carrot on a Stick in Pig Race fires NITRO ROCKET BOOST!
+		// Right-clicking Carrot on a Stick fires NITRO; right-clicking any of the 5 Gift Box items uses its ability!
 		UseItemCallback.EVENT.register((player, world, hand) -> {
 			if (world instanceof ServerLevel sl && player instanceof ServerPlayer sp
-					&& GameModeManager.isArcade(sl)
-					&& player.getItemInHand(hand).is(Items.CARROT_ON_A_STICK)) {
-				if (tryTriggerRaceNitro(sl, sp)) {
+					&& GameModeManager.isArcade(sl)) {
+				ItemStack stack = player.getItemInHand(hand);
+				if (stack.is(Items.CARROT_ON_A_STICK)) {
+					if (tryTriggerRaceNitro(sl, sp)) {
+						return InteractionResult.SUCCESS;
+					}
+				} else if (tryUseRaceGift(sl, sp, stack)) {
 					return InteractionResult.SUCCESS;
 				}
 			}
@@ -414,13 +479,13 @@ public final class ArcadeExpansionManager {
 					return;
 				}
 
-				// Handle Siege enemy kill coins
+				// Handle Siege enemy kill coins (rebalanced for 0 starting coins!)
 				if (ss.activeEnemies.remove(entity.getUUID())) {
 					int reward = 15;
 					if (entity instanceof HybridBossEntity || entity instanceof MegaScornEntity || entity instanceof GrendelEntity) {
-						reward = 160;
+						reward = 200;
 					} else if (entity instanceof com.smarthorde.entity.ZombieScientistEntity) {
-						reward = 50;
+						reward = 65;
 					} else if (entity instanceof Skeleton || entity instanceof Spider) {
 						reward = 20;
 					}
@@ -482,11 +547,11 @@ public final class ArcadeExpansionManager {
 							})
 							.then(Commands.argument("difficulty", StringArgumentType.word())
 									.executes(ctx -> startDuelCustom(ctx.getSource().getServer(), ctx.getSource().getPlayerOrException(),
-											"spartan", "classic", StringArgumentType.getString(ctx, "difficulty"), null, 0, null))
+											"knight", "classic", StringArgumentType.getString(ctx, "difficulty"), null, 0, null))
 									.then(Commands.argument("wagerItem", StringArgumentType.word())
 											.then(Commands.argument("prizeItem", StringArgumentType.word())
 													.executes(ctx -> startDuelCustom(ctx.getSource().getServer(), ctx.getSource().getPlayerOrException(),
-															"spartan", "classic", StringArgumentType.getString(ctx, "difficulty"),
+															"knight", "classic", StringArgumentType.getString(ctx, "difficulty"),
 															StringArgumentType.getString(ctx, "wagerItem"), 1,
 															StringArgumentType.getString(ctx, "prizeItem")))))))
 					.then(Commands.literal("race")
@@ -593,7 +658,7 @@ public final class ArcadeExpansionManager {
 			case "pig_race", "race" -> startRace(server, List.of(host, to), inv.difficulty());
 			case "ai_duel", "duel" -> {
 				to.sendSystemMessage(Component.literal("§eПодключаю тебя на трибуны дуэли с ИИ!"));
-				if (activeDuel == null) startDuelCustom(server, host, "spartan", "classic", inv.difficulty(), null, 0, null);
+				if (activeDuel == null) startDuelCustom(server, host, "knight", "classic", inv.difficulty(), null, 0, null);
 				yield spectatePlayer(server, to, host);
 			}
 			default -> {
@@ -779,7 +844,7 @@ public final class ArcadeExpansionManager {
 		sp.setGameMode(GameType.ADVENTURE);
 		equipDuelKit(sp, kit, level);
 
-		Mob opponent = spawnDuelFighter(arcade, fighter, level);
+		Mob opponent = spawnDuelFighter(arcade, fighter, kit, level);
 		if (opponent != null) {
 			opponent.addTag(TAG_MINIGAME_ENTITY);
 			opponent.setPos(DUEL_X + 0.5, BASE_Y + 1.1, 15.5);
@@ -796,68 +861,106 @@ public final class ArcadeExpansionManager {
 		return 1;
 	}
 
-	private static Mob spawnDuelFighter(ServerLevel arcade, String fighter, int level) {
+	/** Spawns a FAIR mirror-gear humanoid opponent wearing the EXACT same armor & weapon as the player! */
+	private static Mob spawnDuelFighter(ServerLevel arcade, String fighter, String kit, int level) {
 		String actual = fighter;
 		if ("random".equals(actual)) {
-			String[] pool = {"spartan", "buff", "scientist", "gigachad", "symbiote"};
+			String[] pool = {"knight", "berserk", "archer", "ninja", "guard"};
 			actual = pool[arcade.getRandom().nextInt(pool.length)];
 		}
-		double hpMult = switch (level) {
-			case 1 -> 0.65;
-			case 3 -> 1.45;
-			case 4 -> 2.10;
-			default -> 1.0;
-		};
+
 		Mob mob;
-		double baseHp;
-		switch (actual) {
-			case "buff" -> {
-				BuffVillagerEntity b = ModEntities.BUFF_VILLAGER.create(arcade, EntitySpawnReason.EVENT);
-				if (b != null) b.setAppeased(false);
-				mob = b;
-				baseHp = 75.0;
-			}
-			case "scientist" -> {
-				mob = ModEntities.ZOMBIE_SCIENTIST.create(arcade, EntitySpawnReason.EVENT);
-				baseHp = 90.0;
-			}
-			case "gigachad" -> {
-				GigachadZombieEntity g = ModEntities.GIGACHAD_ZOMBIE.create(arcade, EntitySpawnReason.EVENT);
-				if (g != null && level >= 4) g.setAscended(true);
-				mob = g;
-				baseHp = 85.0;
-			}
-			case "symbiote" -> {
-				SymbioteEntity s = ModEntities.SYMBIOTE.create(arcade, EntitySpawnReason.EVENT);
-				if (s != null) {
-					int[] vars = {0, 1, 3, 9};
-					s.setVariant(vars[arcade.getRandom().nextInt(vars.length)]);
-				}
-				mob = s;
-				baseHp = 95.0;
-			}
-			default -> {
-				SpartanVillagerEntity sp = ModEntities.SPARTAN_VILLAGER.create(arcade, EntitySpawnReason.EVENT);
-				if (sp != null) sp.setAppeased(false);
-				mob = sp;
-				baseHp = 65.0;
-			}
+		if ("archer".equals(actual)) {
+			mob = EntityTypes.SKELETON.create(arcade, EntitySpawnReason.EVENT);
+		} else if ("ninja".equals(actual) || "berserk".equals(actual)) {
+			mob = EntityTypes.HUSK.create(arcade, EntitySpawnReason.EVENT);
+		} else {
+			mob = EntityTypes.ZOMBIE.create(arcade, EntitySpawnReason.EVENT);
 		}
 		if (mob == null) return null;
 
-		double hp = Math.round(baseHp * hpMult);
+		double baseHp = switch (level) {
+			case 1 -> 20.0;
+			case 3 -> 28.0;
+			case 4 -> 36.0;
+			default -> 20.0; // Pure equal 1v1!
+		};
+		double baseDmg = switch (level) {
+			case 1 -> 3.0;
+			case 3 -> 4.5;
+			case 4 -> 5.0;
+			default -> 4.0;
+		};
+		double baseSpd = switch (level) {
+			case 1 -> 0.21;
+			case 3 -> 0.26;
+			case 4 -> 0.28;
+			default -> 0.24;
+		};
+		if ("ninja".equals(actual)) { baseHp -= 4.0; baseSpd += 0.03; }
+		else if ("guard".equals(actual)) { baseHp += 6.0; baseSpd -= 0.02; }
+		else if ("berserk".equals(actual)) { baseDmg += 0.5; }
+
 		var maxHp = mob.getAttribute(Attributes.MAX_HEALTH);
-		if (maxHp != null) maxHp.setBaseValue(hp);
-		mob.setHealth((float) hp);
+		if (maxHp != null) maxHp.setBaseValue(Math.max(12.0, baseHp));
+		var atk = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+		if (atk != null) atk.setBaseValue(baseDmg);
+		var spd = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+		if (spd != null) spd.setBaseValue(baseSpd);
+		mob.setHealth((float) Math.max(12.0, baseHp));
 		mob.setCustomName(Component.literal("§6§l" + fighterNameRu(actual) + " §7[" + diffRu(level) + "]"));
 		mob.setCustomNameVisible(true);
-		if ("spartan".equals(actual)) {
-			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(level >= 4 ? Items.NETHERITE_HELMET : (level >= 3 ? Items.DIAMOND_HELMET : (level >= 2 ? Items.IRON_HELMET : Items.LEATHER_HELMET))));
-			mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(level >= 4 ? Items.NETHERITE_CHESTPLATE : (level >= 3 ? Items.DIAMOND_CHESTPLATE : (level >= 2 ? Items.IRON_CHESTPLATE : Items.LEATHER_CHESTPLATE))));
-			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(level >= 4 ? Items.NETHERITE_SWORD : (level >= 3 ? Items.DIAMOND_SWORD : (level >= 2 ? Items.IRON_SWORD : Items.STONE_SWORD))));
-			if (level >= 2) mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+		mob.setCanPickUpLoot(false);
+		for (EquipmentSlot slot : EquipmentSlot.values()) {
+			mob.setDropChance(slot, 0.0f);
 		}
+		equipMirrorGear(mob, kit, level, actual);
 		return mob;
+	}
+
+	private static void equipMirrorGear(Mob mob, String kit, int level, String fighter) {
+		int armorTier = switch (kit) {
+			case "netherite" -> 3;
+			case "axe" -> level >= 3 ? 2 : 1;
+			case "iron_pure", "ranged" -> 1;
+			default -> level >= 4 ? 3 : (level >= 3 ? 2 : 1);
+		};
+		if (armorTier >= 3) {
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+			mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+			mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+			mob.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+		} else if (armorTier == 2) {
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+			mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+			mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+			mob.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+		} else {
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+			mob.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+		}
+
+		if ("archer".equals(fighter) || "ranged".equals(kit)) {
+			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+			if ("ranged".equals(kit)) {
+				mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+			}
+		} else if ("axe".equals(kit)) {
+			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(level >= 3 ? Items.NETHERITE_AXE : Items.DIAMOND_AXE));
+			mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+		} else if ("berserk".equals(fighter)) {
+			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(armorTier >= 3 ? Items.NETHERITE_AXE : (armorTier == 2 ? Items.DIAMOND_AXE : Items.IRON_AXE)));
+			mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+		} else if ("netherite".equals(kit)) {
+			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
+			mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+		} else {
+			Item sword = armorTier >= 3 ? Items.NETHERITE_SWORD : (armorTier == 2 ? Items.DIAMOND_SWORD : Items.IRON_SWORD);
+			mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(sword));
+			mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+		}
 	}
 
 	private static void equipDuelKit(ServerPlayer sp, String kit, int level) {
@@ -866,8 +969,8 @@ public final class ArcadeExpansionManager {
 				sp.getInventory().setItem(0, new ItemStack(level >= 3 ? Items.NETHERITE_AXE : Items.DIAMOND_AXE));
 				sp.getInventory().setItem(1, new ItemStack(Items.CROSSBOW));
 				sp.getInventory().setItem(2, new ItemStack(Items.ARROW, 24));
-				sp.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 4));
-				sp.getInventory().setItem(4, new ItemStack(Items.COOKED_BEEF, 12));
+				sp.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 2));
+				sp.getInventory().setItem(4, new ItemStack(Items.COOKED_BEEF, 8));
 				sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 				equipArmor(sp, level >= 3 ? 2 : 1);
 			}
@@ -875,44 +978,34 @@ public final class ArcadeExpansionManager {
 				sp.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD));
 				sp.getInventory().setItem(1, new ItemStack(Items.NETHERITE_AXE));
 				sp.getInventory().setItem(2, new ItemStack(Items.BOW));
-				sp.getInventory().setItem(3, new ItemStack(Items.ARROW, 32));
-				sp.getInventory().setItem(4, new ItemStack(Items.GOLDEN_APPLE, 6));
-				sp.getInventory().setItem(5, new ItemStack(Items.COOKED_BEEF, 16));
+				sp.getInventory().setItem(3, new ItemStack(Items.ARROW, 24));
+				sp.getInventory().setItem(4, new ItemStack(Items.GOLDEN_APPLE, 4));
+				sp.getInventory().setItem(5, new ItemStack(Items.COOKED_BEEF, 12));
 				sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 				equipArmor(sp, 3);
-				sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 180, 1));
-				sp.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 180, 0));
+				sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 180, 0));
 			}
-			case "symbiote" -> {
-				sp.getInventory().setItem(0, new ItemStack(ModItems.SHADOW_BLADE));
-				sp.getInventory().setItem(1, new ItemStack(ModItems.VOID_HARPOON));
-				sp.getInventory().setItem(2, new ItemStack(Items.GOLDEN_APPLE, 5));
-				sp.getInventory().setItem(3, new ItemStack(Items.COOKED_BEEF, 12));
-				equipArmor(sp, 2);
-				sp.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 180, 1));
-				sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 180, 1));
-				sp.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 20 * 180, 1));
-				sp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 180, 1));
-				sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 180, 0));
+			case "iron_pure" -> {
+				sp.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+				sp.getInventory().setItem(1, new ItemStack(Items.COOKED_BEEF, 4));
+				sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+				equipArmor(sp, 1);
 			}
 			case "ranged" -> {
 				sp.getInventory().setItem(0, new ItemStack(Items.BOW));
-				sp.getInventory().setItem(1, new ItemStack(Items.CROSSBOW));
-				sp.getInventory().setItem(2, new ItemStack(Items.TRIDENT));
-				sp.getInventory().setItem(3, new ItemStack(Items.IRON_SWORD));
-				sp.getInventory().setItem(4, new ItemStack(Items.ARROW, 64));
-				sp.getInventory().setItem(5, new ItemStack(Items.GOLDEN_APPLE, 4));
-				sp.getInventory().setItem(6, new ItemStack(Items.COOKED_BEEF, 12));
+				sp.getInventory().setItem(1, new ItemStack(Items.IRON_SWORD));
+				sp.getInventory().setItem(2, new ItemStack(Items.ARROW, 48));
+				sp.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 2));
+				sp.getInventory().setItem(4, new ItemStack(Items.COOKED_BEEF, 8));
 				sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 				equipArmor(sp, 1);
-				sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 180, 1));
 			}
 			default -> { // classic
 				sp.getInventory().setItem(0, new ItemStack(level >= 4 ? Items.NETHERITE_SWORD : (level >= 3 ? Items.DIAMOND_SWORD : Items.IRON_SWORD)));
 				sp.getInventory().setItem(1, new ItemStack(Items.BOW));
 				sp.getInventory().setItem(2, new ItemStack(Items.ARROW, 24));
-				sp.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 4));
-				sp.getInventory().setItem(4, new ItemStack(Items.COOKED_BEEF, 12));
+				sp.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 2));
+				sp.getInventory().setItem(4, new ItemStack(Items.COOKED_BEEF, 8));
 				sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 				equipArmor(sp, level >= 4 ? 3 : (level >= 3 ? 2 : 1));
 			}
@@ -1030,12 +1123,14 @@ public final class ArcadeExpansionManager {
 
 		preloadChunks(arcade, RACE_X + 16, 0, 4);
 		buildPigRaceTrack(arcade);
+		purgeArenaEntities(arcade, RACE_X + 16, 0, 62);
 		setRaceStartGate(arcade, true); // Solid RED stained glass starting gate!
 
 		String diff = normalizeDiff(rawDiff);
 		int level = diffLevel(diff);
 		RaceSession rs = new RaceSession(diff, level);
 		activeRace = rs;
+		spawnAllRaceGiftBoxes(arcade, rs);
 
 		int lane = 0;
 		for (ServerPlayer sp : humans) {
@@ -1053,7 +1148,7 @@ public final class ArcadeExpansionManager {
 				sp.startRiding(pig, true, false);
 			}
 			sendMusic(sp, "race");
-			sp.sendSystemMessage(Component.literal("§a§l[ТУРБО-ГОНКИ НА СВИНЬЯХ] §f2 круга • Управляй взглядом (держи удочку!) • §eПКМ — НИТРО-РЫВОК §7• Собирай §6орбы §7и жми §d[N] §7для радио!"));
+			sp.sendSystemMessage(Component.literal("§a§l[ТУРБО-ГОНКИ НА СВИНЬЯХ] §f2 круга • Управляй взглядом (удочка) • §eПКМ удочкой — НИТРО §7• §6🎁 Подарки перед ускорялками дают 1 из 5 способностей (ПКМ)! §7• ♪ §d[N]"));
 			lane++;
 		}
 
@@ -1082,9 +1177,9 @@ public final class ArcadeExpansionManager {
 		pig.setYRot(0.0f);
 		pig.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
 		var step = pig.getAttribute(Attributes.STEP_HEIGHT);
-		if (step != null) step.setBaseValue(1.6);
+		if (step != null) step.setBaseValue(1.0);
 		var spd = pig.getAttribute(Attributes.MOVEMENT_SPEED);
-		if (spd != null) spd.setBaseValue(0.38);
+		if (spd != null) spd.setBaseValue(0.36);
 		if (customName != null) {
 			pig.setCustomName(Component.literal(customName));
 			pig.setCustomNameVisible(true);
@@ -1136,6 +1231,64 @@ public final class ArcadeExpansionManager {
 		}
 	}
 
+	private static void spawnAllRaceGiftBoxes(ServerLevel arcade, RaceSession rs) {
+		for (int i = 0; i < RACE_ORBS.length; i++) {
+			spawnRaceGiftBox(arcade, rs, i);
+		}
+	}
+
+	private static void spawnRaceGiftBox(ServerLevel arcade, RaceSession rs, int i) {
+		clearRaceGiftBox(arcade, rs, i);
+		int[] o = RACE_ORBS[i];
+		double ox = RACE_X + o[0] + 0.5;
+		double oy = BASE_Y + o[1] + 1.25;
+		double oz = o[2] + 0.5;
+
+		Display.BlockDisplay box = EntityTypes.BLOCK_DISPLAY.create(arcade, EntitySpawnReason.EVENT);
+		if (box != null) {
+			box.addTag(TAG_MINIGAME_ENTITY);
+			box.setBlockState((i & 1) == 0 ? Blocks.GOLD_BLOCK.defaultBlockState() : Blocks.SHROOMLIGHT.defaultBlockState());
+			box.setPos(ox, oy, oz);
+			box.setBrightnessOverride(Brightness.FULL_BRIGHT);
+			box.setGlowColorOverride((i & 1) == 0 ? 0xFFD028 : 0x28F0FF);
+			box.setGlowingTag(true);
+			box.setTransformation(new Transformation(
+					new Vector3f(-0.42f, -0.42f, -0.42f),
+					new Quaternionf().rotateY(i * 0.7f),
+					new Vector3f(0.84f, 0.84f, 0.84f),
+					new Quaternionf()
+			));
+			box.setTransformationInterpolationDuration(4);
+			rs.giftBlockIds[i] = box.getUUID();
+			arcade.addFreshEntity(box);
+		}
+
+		Display.TextDisplay lbl = EntityTypes.TEXT_DISPLAY.create(arcade, EntitySpawnReason.EVENT);
+		if (lbl != null) {
+			lbl.addTag(TAG_MINIGAME_ENTITY);
+			lbl.setPos(ox, oy + 0.95, oz);
+			lbl.setText(Component.literal("§6§l🎁 ПОДАРОК"));
+			lbl.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+			lbl.setBackgroundColor(0x99301800);
+			lbl.setFlags(Display.TextDisplay.FLAG_SHADOW);
+			rs.giftLabelIds[i] = lbl.getUUID();
+			arcade.addFreshEntity(lbl);
+		}
+	}
+
+	private static void clearRaceGiftBox(ServerLevel arcade, RaceSession rs, int i) {
+		if (rs.giftBlockIds[i] != null) {
+			Entity e = arcade.getEntity(rs.giftBlockIds[i]);
+			if (e != null) e.discard();
+			rs.giftBlockIds[i] = null;
+		}
+		if (rs.giftLabelIds[i] != null) {
+			Entity e = arcade.getEntity(rs.giftLabelIds[i]);
+			if (e != null) e.discard();
+			rs.giftLabelIds[i] = null;
+		}
+	}
+
 	private static void cleanupRace(MinecraftServer server) {
 		RaceSession rs = activeRace;
 		if (rs == null) return;
@@ -1147,6 +1300,9 @@ public final class ArcadeExpansionManager {
 					if (p != null) p.discard();
 				}
 			}
+			for (int i = 0; i < RACE_ORBS.length; i++) {
+				clearRaceGiftBox(arcade, rs, i);
+			}
 			setRaceStartGate(arcade, false);
 		}
 		for (UUID sid : new HashSet<>(rs.spectators)) {
@@ -1157,13 +1313,13 @@ public final class ArcadeExpansionManager {
 	}
 
 	/**
-	 * Builds a 100% VOID-PROOF 9-block-wide Mario-Kart Race Circuit with dense 3x3 brush stamping,
-	 * solid 3-block outer guardrails (ZERO gaps on curves!), jump ramps, crystal tunnel, blue-ice drift chicane,
+	 * Builds a 100% VOID-PROOF 9-block-wide Mario-Kart Race Circuit with flat glass-smooth Blue-Ice chicane,
+	 * solid 3-block outer guardrails (ZERO gaps on curves!), jump ramps, crystal tunnel,
 	 * emerald turbo strips, and checkered start/finish arch!
 	 */
 	private static void buildPigRaceTrack(ServerLevel arcade) {
 		BlockPos marker = new BlockPos(RACE_X, BASE_Y - 1, 0);
-		if (arcade.getBlockState(marker).is(Blocks.DIAMOND_BLOCK)) return; // v2.4.0 Mario-Kart track!
+		if (arcade.getBlockState(marker).is(Blocks.BEACON)) return; // v2.5.0 flat ice + gift boxes!
 
 		// 1. Wipe old track footprint cleanly first
 		for (int dx = -38; dx <= 76; dx++) {
@@ -1206,7 +1362,7 @@ public final class ArcadeExpansionManager {
 			arcade.setBlock(new BlockPos(RACE_X + dx, BASE_Y + 6, 0),
 					(dx & 1) == 0 ? Blocks.GOLD_BLOCK.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState(), 3);
 		}
-		arcade.setBlock(marker, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+		arcade.setBlock(marker, Blocks.BEACON.defaultBlockState(), 3);
 	}
 
 	private static void stampTrackSegment(ServerLevel arcade, int x0, int y0, int z0, int x1, int y1, int z1,
@@ -1319,16 +1475,16 @@ public final class ArcadeExpansionManager {
 
 		for (ServerPlayer sp : team) {
 			ss.players.add(sp.getUUID());
-			ss.coins.put(sp.getUUID(), 80); // starter coins!
+			ss.coins.put(sp.getUUID(), 0); // Strictly start at 0 coins!
 			stashAndEnterArcade(server, sp, SIEGE_X + 0.5, BASE_Y + 1.1, -6.5, "siege");
 			sp.setYRot(180.0f);
 			sp.setGameMode(GameType.ADVENTURE);
 			sp.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
-			sp.getInventory().setItem(1, new ItemStack(Items.COOKED_BEEF, 8));
+			sp.getInventory().setItem(1, new ItemStack(Items.COOKED_BEEF, 6));
 			sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 			sp.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 			sendMusic(sp, "battle");
-			sp.sendSystemMessage(Component.literal("§d§l[ОСАДА АРЕНЫ] §fОгромная крепость! Покупай оружие, броню, турели и симбиотов у §6§lТорговца Арены (ПКМ) §fпрямо перед тобой! §7| ♪ Радио: §d[N]"));
+			sp.sendSystemMessage(Component.literal("§d§l[ОСАДА АРЕНЫ] §fСтарт: §e0 монет§f! Зарабатывай за убийства и волны — покупай оружие, броню, §aтурели§f и симбиотов у §6§lТорговца Арены (ПКМ) §fпрямо перед тобой! §7| ♪ Радио: §d[N]"));
 		}
 		return 1;
 	}
@@ -1373,26 +1529,26 @@ public final class ArcadeExpansionManager {
 		String key = raw.toLowerCase(Locale.ROOT);
 		int bal = ss.coins.getOrDefault(sp.getUUID(), 0);
 		int cost = switch (key) {
-			case "food" -> 15;
-			case "shield" -> 20;
-			case "potion" -> 25;
-			case "buff" -> 35;
-			case "iron" -> 35;
-			case "gapple" -> 40;
-			case "bow" -> 45;
-			case "armor_iron" -> 50;
-			case "diamond" -> 80;
-			case "turret" -> 90;
-			case "egapple" -> 95;
-			case "armor_diamond" -> 110;
-			case "venom" -> 120;
-			case "shadow" -> 130;
-			case "netherite" -> 140;
-			case "scythe" -> 160;
-			case "carnage" -> 170;
-			case "armor_netherite" -> 180;
-			case "scorn" -> 220;
-			case "hybrid" -> 300;
+			case "food" -> 20;
+			case "shield" -> 25;
+			case "potion" -> 30;
+			case "buff" -> 45;
+			case "iron" -> 40;
+			case "gapple" -> 50;
+			case "bow" -> 55;
+			case "armor_iron" -> 65;
+			case "diamond" -> 110;
+			case "turret" -> 120;
+			case "egapple" -> 150;
+			case "armor_diamond" -> 160;
+			case "venom" -> 180;
+			case "shadow" -> 180;
+			case "netherite" -> 220;
+			case "scythe" -> 220;
+			case "carnage" -> 260;
+			case "armor_netherite" -> 280;
+			case "scorn" -> 340;
+			case "hybrid" -> 480;
 			default -> -1;
 		};
 		if (cost < 0) return 0;
@@ -1404,7 +1560,7 @@ public final class ArcadeExpansionManager {
 		ss.coins.put(sp.getUUID(), bal - cost);
 		ServerLevel arcade = sp.level();
 		switch (key) {
-			case "food" -> giveSafe(sp, new ItemStack(Items.COOKED_BEEF, 8));
+			case "food" -> giveSafe(sp, new ItemStack(Items.COOKED_BEEF, 6));
 			case "shield" -> sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 			case "potion" -> {
 				sp.setHealth(sp.getMaxHealth());
@@ -1414,7 +1570,7 @@ public final class ArcadeExpansionManager {
 				sp.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 60, 1));
 				sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 60, 1));
 			}
-			case "gapple" -> giveSafe(sp, new ItemStack(Items.GOLDEN_APPLE, 3));
+			case "gapple" -> giveSafe(sp, new ItemStack(Items.GOLDEN_APPLE, 2));
 			case "egapple" -> giveSafe(sp, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
 			case "iron" -> giveSafe(sp, new ItemStack(Items.IRON_SWORD));
 			case "diamond" -> giveSafe(sp, new ItemStack(Items.DIAMOND_SWORD));
@@ -1449,56 +1605,75 @@ public final class ArcadeExpansionManager {
 	private static void spawnSiegeWave(ServerLevel arcade, SiegeSession ss) {
 		ss.wave++;
 		ss.inBreak = false;
-		// Spawn waves through the 4 massive Colosseum spawn gates (radius 31!)
-		int[][] gates = {{0, 31}, {0, -31}, {31, 0}, {-31, 0}};
-		int count = 3 + ss.wave * 2; // Wave 1: 5, Wave 2: 7, Wave 3: 9+Boss (balanced!)
-		for (int i = 0; i < count; i++) {
-			int[] g = gates[i % gates.length];
-			double jx = (arcade.getRandom().nextDouble() - 0.5) * 6.0;
-			double jz = (arcade.getRandom().nextDouble() - 0.5) * 6.0;
-			double sx = SIEGE_X + g[0] + jx;
-			double sz = g[1] + jz;
-			Mob mob;
-			if (i % 6 == 0 && ss.wave >= 2) {
-				mob = ModEntities.ZOMBIE_SCIENTIST.create(arcade, EntitySpawnReason.EVENT);
-			} else if (i % 3 == 0) {
-				mob = EntityTypes.SKELETON.create(arcade, EntitySpawnReason.EVENT);
-			} else if (i % 4 == 0) {
-				mob = EntityTypes.SPIDER.create(arcade, EntitySpawnReason.EVENT);
-			} else {
-				mob = EntityTypes.ZOMBIE.create(arcade, EntitySpawnReason.EVENT);
-			}
-			if (mob != null) {
-				mob.addTag(TAG_MINIGAME_ENTITY);
-				mob.setPos(sx, BASE_Y + 1.1, sz);
-				ss.activeEnemies.add(mob.getUUID());
-				arcade.addFreshEntity(mob);
+		// Spawn waves through the 4 recessed fortress gates (r = 32!)
+		int[][] gates = {{0, 32}, {0, -32}, {32, 0}, {-32, 0}};
+		int zombies, skeletons, spiders, scientists;
+		switch (ss.wave) {
+			case 1 -> { zombies = 4; skeletons = 0; spiders = 0; scientists = 0; }
+			case 2 -> { zombies = 5; skeletons = 1; spiders = 0; scientists = 0; }
+			case 3 -> { zombies = 5; skeletons = 2; spiders = 1; scientists = 0; }
+			case 4 -> { zombies = 6; skeletons = 2; spiders = 2; scientists = 0; }
+			case 5 -> { zombies = 4; skeletons = 2; spiders = 0; scientists = 1; }
+			default -> {
+				int total = Math.min(20, 5 + ss.wave);
+				scientists = ss.wave >= 8 ? 2 : 1;
+				spiders = Math.max(1, total / 4);
+				skeletons = Math.max(2, total / 3);
+				zombies = Math.max(2, total - scientists - spiders - skeletons);
 			}
 		}
 
-		// Boss every 3rd wave!
-		if (ss.wave % 3 == 0) {
+		int idx = 0;
+		for (int i = 0; i < zombies; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.ZOMBIE.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
+		for (int i = 0; i < skeletons; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.SKELETON.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
+		for (int i = 0; i < spiders; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.SPIDER.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
+		for (int i = 0; i < scientists; i++, idx++) {
+			Mob sci = ModEntities.ZOMBIE_SCIENTIST.create(arcade, EntitySpawnReason.EVENT);
+			spawnSiegeMob(arcade, ss, sci, gates[idx % 4], 85.0); // Arena-nerfed 85 HP mini-boss!
+		}
+
+		// Bosses strictly at Waves 10, 15, 20+ (arena-balanced HP!)
+		boolean bossWave = ss.wave >= 10 && ss.wave % 5 == 0;
+		if (bossWave) {
 			Mob boss;
-			if (ss.wave == 3) boss = ModEntities.HYBRID_BOSS.create(arcade, EntitySpawnReason.EVENT);
-			else if (ss.wave == 6) boss = ModEntities.MEGA_SCORN.create(arcade, EntitySpawnReason.EVENT);
-			else boss = ModEntities.GRENDEL.create(arcade, EntitySpawnReason.EVENT);
-			if (boss != null) {
-				boss.addTag(TAG_MINIGAME_ENTITY);
-				boss.setPos(SIEGE_X + 0.5, BASE_Y + 2.0, 29.0);
-				ss.activeEnemies.add(boss.getUUID());
-				arcade.addFreshEntity(boss);
+			double bossHp;
+			if (ss.wave == 10) {
+				boss = ModEntities.HYBRID_BOSS.create(arcade, EntitySpawnReason.EVENT);
+				bossHp = 260.0;
+			} else if (ss.wave == 15) {
+				boss = ModEntities.MEGA_SCORN.create(arcade, EntitySpawnReason.EVENT);
+				bossHp = 300.0;
+			} else {
+				boss = ModEntities.GRENDEL.create(arcade, EntitySpawnReason.EVENT);
+				bossHp = 380.0;
 			}
+			spawnSiegeMob(arcade, ss, boss, new int[]{0, 30}, bossHp);
 		}
 
 		for (UUID uid : ss.players) {
 			if (ss.eliminated.contains(uid)) continue;
 			ServerPlayer sp = arcade.getServer().getPlayerList().getPlayer(uid);
 			if (sp != null) {
-				sp.sendSystemMessage(Component.literal("§c§l[ВОЛНА " + ss.wave + "] §fВрагов: §e" + ss.activeEnemies.size()
-						+ (ss.wave % 3 == 0 ? " §4+ БОСС!" : "")));
-				arcade.playSound(null, sp.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.4f, 0.9f);
+				String tag = bossWave ? " §4+ БОСС!" : (scientists > 0 ? " §6+ Зомби-Учёный!" : "");
+				sp.sendSystemMessage(Component.literal("§c§l[ВОЛНА " + ss.wave + "] §fВрагов: §e" + ss.activeEnemies.size() + tag));
+				arcade.playSound(null, sp.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.3f, 0.92f);
 			}
 		}
+	}
+
+	private static void spawnSiegeMob(ServerLevel arcade, SiegeSession ss, Mob mob, int[] gate, double overrideHp) {
+		if (mob == null) return;
+		if (overrideHp > 0.0) {
+			var maxHp = mob.getAttribute(Attributes.MAX_HEALTH);
+			if (maxHp != null) maxHp.setBaseValue(overrideHp);
+			mob.setHealth((float) overrideHp);
+		}
+		double jx = (arcade.getRandom().nextDouble() - 0.5) * 4.5;
+		double jz = (arcade.getRandom().nextDouble() - 0.5) * 4.5;
+		mob.addTag(TAG_MINIGAME_ENTITY);
+		mob.setPos(SIEGE_X + gate[0] + jx, BASE_Y + 1.1, gate[1] + jz);
+		ss.activeEnemies.add(mob.getUUID());
+		arcade.addFreshEntity(mob);
 	}
 
 	private static void cleanupSiege(MinecraftServer server) {
@@ -1509,6 +1684,10 @@ public final class ArcadeExpansionManager {
 			for (UUID eid : ss.activeEnemies) {
 				Entity e = arcade.getEntity(eid);
 				if (e != null) e.discard();
+			}
+			for (UUID tid : ss.turrets) {
+				Entity t = arcade.getEntity(tid);
+				if (t != null) t.discard();
 			}
 			if (ss.shopkeeperId != null) {
 				Entity shop = arcade.getEntity(ss.shopkeeperId);
@@ -1524,122 +1703,215 @@ public final class ArcadeExpansionManager {
 	}
 
 	/**
-	 * MASSIVE r=38 (77x77!) Multi-Tier Colosseum Fortress for Arena Siege v2.4.0:
-	 *  - 4 monster spawn gates (N/S/E/W), 4 climbable sniper towers, 8 tactical pillars & barricades,
-	 *  - Illuminated North Shop Pavilion for the Shopkeeper Villager at (SIEGE_X, BASE_Y, -12)!
+	 * Redesigned r=38 (77x77) Colosseum Fortress for Arena Siege v2.5.0:
+	 *  - Textured circular floor with recessed stained-glass lighting strips (ZERO loose lanterns on floor!)
+	 *  - Fortified perimeter wall with buttresses, battlements, and 4 flush recessed arched gates (NO floating obsidian!)
+	 *  - Striped red/white wool market stall with spruce counter & hanging lanterns for the Shopkeeper Villager!
+	 *  - 4 clean corner sniper towers with stone-brick stairs & campfire braziers!
 	 */
 	private static void buildSiegeArena(ServerLevel arcade) {
 		BlockPos marker = new BlockPos(SIEGE_X, BASE_Y - 1, 0);
-		if (arcade.getBlockState(marker).is(Blocks.LODESTONE)) return; // v2.4.0 MASSIVE fortress!
+		if (arcade.getBlockState(marker).is(Blocks.BEACON)) return; // v2.5.0 redesigned fortress!
 
 		int rMax = 38;
+		BlockState air = Blocks.AIR.defaultBlockState();
+		BlockState basalt = Blocks.SMOOTH_BASALT.defaultBlockState();
+		BlockState dsBrick = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+		BlockState dsCracked = Blocks.CRACKED_DEEPSLATE_BRICKS.defaultBlockState();
+		BlockState dsTile = Blocks.DEEPSLATE_TILES.defaultBlockState();
+		BlockState dsPolished = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+		BlockState blackBrick = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+		BlockState chiseledBlack = Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+		BlockState stoneBrick = Blocks.STONE_BRICKS.defaultBlockState();
+		BlockState mossyBrick = Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+		BlockState seaLantern = Blocks.SEA_LANTERN.defaultBlockState();
+		BlockState lightBlueGlass = Blocks.STAINED_GLASS.lightBlue().defaultBlockState();
+		BlockState cyanGlass = Blocks.STAINED_GLASS.cyan().defaultBlockState();
+
 		for (int dx = -rMax; dx <= rMax; dx++) {
 			for (int dz = -rMax; dz <= rMax; dz++) {
 				double d = Math.sqrt(dx * dx + dz * dz);
 				if (d > rMax + 0.5) continue;
-				for (int y = BASE_Y + 1; y <= BASE_Y + 14; y++) {
-					arcade.setBlock(new BlockPos(SIEGE_X + dx, y, dz), Blocks.AIR.defaultBlockState(), 3);
+				for (int y = BASE_Y + 1; y <= BASE_Y + 15; y++) {
+					arcade.setBlock(new BlockPos(SIEGE_X + dx, y, dz), air, 3);
 				}
-				boolean wall = d >= rMax - 1.4;
-				BlockState floor;
-				if (wall) floor = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
-				else if (d < 5.0) floor = ((dx + dz) & 1) == 0 ? Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState();
-				else if (Math.abs(dx) <= 2 || Math.abs(dz) <= 2) floor = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-				else floor = ((dx / 3 + dz / 3) & 1) == 0 ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState();
 
-				arcade.setBlock(new BlockPos(SIEGE_X + dx, BASE_Y - 1, dz), Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
+				boolean wall = d >= rMax - 1.6;
+				boolean trimRing = Math.abs(d - 16.0) < 0.7 || Math.abs(d - 28.0) < 0.7;
+				boolean road = Math.abs(dx) <= 2 || Math.abs(dz) <= 2;
+				boolean glowStrip = (Math.abs(dx) == 2 && Math.abs(dz) > 5 && Math.abs(dz) < 33 && Math.abs(dz) % 4 == 0)
+						|| (Math.abs(dz) == 2 && Math.abs(dx) > 5 && Math.abs(dx) < 33 && Math.abs(dx) % 4 == 0);
+
+				BlockState under = basalt;
+				BlockState floor;
+				if (wall) {
+					floor = blackBrick;
+				} else if (d < 4.5) {
+					if (d < 1.6) { under = seaLantern; floor = cyanGlass; }
+					else if (((Math.abs(dx) + Math.abs(dz)) & 1) == 0) floor = chiseledBlack;
+					else floor = dsPolished;
+				} else if (glowStrip) {
+					under = seaLantern;
+					floor = lightBlueGlass;
+				} else if (trimRing) {
+					floor = blackBrick;
+				} else if (road) {
+					floor = (Math.abs(dx) == 0 || Math.abs(dz) == 0) ? stoneBrick : dsPolished;
+				} else {
+					int h = Math.abs(dx * 7 + dz * 13) % 11;
+					floor = ((dx / 3 + dz / 3) & 1) == 0
+							? (h == 0 ? Blocks.CRACKED_DEEPSLATE_TILES.defaultBlockState() : dsTile)
+							: (h == 1 ? mossyBrick : stoneBrick);
+				}
+
+				arcade.setBlock(new BlockPos(SIEGE_X + dx, BASE_Y - 1, dz), under, 3);
 				arcade.setBlock(new BlockPos(SIEGE_X + dx, BASE_Y, dz), floor, 3);
 
 				if (wall) {
+					double angle = Math.atan2(dz, dx);
+					boolean buttress = Math.abs(Math.sin(angle * 8.0)) > 0.94;
 					for (int y = BASE_Y + 1; y <= BASE_Y + 11; y++) {
-						BlockState ws = (y == BASE_Y + 11)
-								? (((dx + dz) & 1) == 0 ? Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState())
-								: ((y == BASE_Y + 6 && (dx + dz) % 6 == 0) ? Blocks.SEA_LANTERN.defaultBlockState() : Blocks.DEEPSLATE_BRICKS.defaultBlockState());
+						BlockState ws;
+						if (y == BASE_Y + 11) {
+							ws = ((dx + dz) & 1) == 0 ? blackBrick : air;
+						} else if (y == BASE_Y + 10) {
+							ws = Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState();
+						} else if (y == BASE_Y + 1 || y == BASE_Y + 5) {
+							ws = chiseledBlack;
+						} else if (buttress) {
+							ws = blackBrick;
+						} else if (y == BASE_Y + 7 && (Math.abs(dx) + Math.abs(dz)) % 7 == 0) {
+							ws = seaLantern;
+						} else {
+							ws = ((dx * 3 + y * 5 + dz) % 9 == 0) ? dsCracked : dsBrick;
+						}
 						arcade.setBlock(new BlockPos(SIEGE_X + dx, y, dz), ws, 3);
 					}
 				}
 			}
 		}
 
-		// 4 Grand Monster Spawn Gate Arches (N/S/E/W at dist 34)
-		int[][] gates = {{0, 34}, {0, -34}, {34, 0}, {-34, 0}};
+		// 4 Flush Recessed Fortress Spawn Gates (carved cleanly into N/S/E/W perimeter wall!)
+		int[][] gates = {{0, 36, 0, 1}, {0, -36, 0, -1}, {36, 0, 1, 0}, {-36, 0, -1, 0}};
 		for (int[] g : gates) {
+			int gx0 = SIEGE_X + g[0], gz0 = g[1];
+			int px = g[2] == 0 ? 1 : 0; // perpendicular X
+			int pz = g[3] == 0 ? 1 : 0; // perpendicular Z
 			for (int off = -3; off <= 3; off++) {
-				int gx = SIEGE_X + g[0] + (g[0] == 0 ? off : 0);
-				int gz = g[1] + (g[1] == 0 ? off : 0);
-				if (Math.abs(off) == 3) {
-					for (int y = BASE_Y + 1; y <= BASE_Y + 6; y++) {
-						arcade.setBlock(new BlockPos(gx, y, gz), Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState(), 3);
+				for (int depth = -2; depth <= 1; depth++) {
+					int bx = gx0 + px * off + g[2] * depth;
+					int bz = gz0 + pz * off + g[3] * depth;
+					if (Math.abs(off) <= 2) {
+						for (int y = BASE_Y + 1; y <= BASE_Y + 6; y++) {
+							if (y == BASE_Y + 6 || (y == BASE_Y + 5 && Math.abs(off) == 2)) {
+								arcade.setBlock(new BlockPos(bx, y, bz), chiseledBlack, 3);
+							} else if (depth == 1 && y >= BASE_Y + 4) {
+								arcade.setBlock(new BlockPos(bx, y, bz), Blocks.IRON_BARS.defaultBlockState(), 3);
+							} else {
+								arcade.setBlock(new BlockPos(bx, y, bz), air, 3);
+							}
+						}
+					} else if (depth <= 0) {
+						for (int y = BASE_Y + 1; y <= BASE_Y + 7; y++) {
+							arcade.setBlock(new BlockPos(bx, y, bz), blackBrick, 3);
+						}
+						arcade.setBlock(new BlockPos(bx, BASE_Y + 4, bz), Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
 					}
-					arcade.setBlock(new BlockPos(gx, BASE_Y + 7, gz), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
-				} else {
-					arcade.setBlock(new BlockPos(gx, BASE_Y + 6, gz), Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
 				}
+			}
+			// Warm floor accent right inside each gate threshold
+			for (int off = -2; off <= 2; off++) {
+				arcade.setBlock(new BlockPos(gx0 - g[2] * 3 + px * off, BASE_Y, gz0 - g[3] * 3 + pz * off), chiseledBlack, 3);
 			}
 		}
 
-		// 4 Climbable Corner Sniper Towers (at ±19, ±19) with safe staircase access!
+		// 4 Clean Corner Sniper Towers (±19, ±19) with wide stone stairs & corner braziers
 		int[][] towers = {{-19, -19}, {19, -19}, {-19, 19}, {19, 19}};
 		for (int[] tw : towers) {
 			int tx = SIEGE_X + tw[0], tz = tw[1];
 			for (int ox = -2; ox <= 2; ox++) {
 				for (int oz = -2; oz <= 2; oz++) {
 					boolean edge = Math.abs(ox) == 2 || Math.abs(oz) == 2;
-					arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 4, tz + oz), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
-					if (edge && (Math.abs(ox) + Math.abs(oz)) % 2 == 0) {
-						arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 5, tz + oz), Blocks.STONE_BRICK_WALL.defaultBlockState(), 3);
-					}
-					if (Math.abs(ox) == 2 && Math.abs(oz) == 2) {
-						for (int y = BASE_Y + 1; y <= BASE_Y + 3; y++) {
-							arcade.setBlock(new BlockPos(tx + ox, y, tz + oz), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+					boolean corner = Math.abs(ox) == 2 && Math.abs(oz) == 2;
+					arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 4, tz + oz), dsPolished, 3);
+					if (edge) {
+						if (corner) {
+							for (int y = BASE_Y + 1; y <= BASE_Y + 4; y++) {
+								arcade.setBlock(new BlockPos(tx + ox, y, tz + oz), blackBrick, 3);
+							}
+							arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 5, tz + oz), Blocks.SOUL_CAMPFIRE.defaultBlockState(), 3);
+						} else if ((Math.abs(ox) + Math.abs(oz)) % 2 == 0) {
+							arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 5, tz + oz), Blocks.STONE_BRICK_WALL.defaultBlockState(), 3);
 						}
-						arcade.setBlock(new BlockPos(tx + ox, BASE_Y + 6, tz + oz), Blocks.LANTERN.defaultBlockState(), 3);
 					}
 				}
 			}
-			// Walkable stepped ramp facing arena center
 			int stepDirX = tw[0] > 0 ? -1 : 1;
 			for (int st = 1; st <= 4; st++) {
 				int sx = tx + stepDirX * (2 + (5 - st));
 				for (int h = 1; h <= st; h++) {
-					arcade.setBlock(new BlockPos(sx, BASE_Y + h, tz), Blocks.STONE_BRICKS.defaultBlockState(), 3);
-					arcade.setBlock(new BlockPos(sx, BASE_Y + h, tz + (tw[1] > 0 ? -1 : 1)), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+					arcade.setBlock(new BlockPos(sx, BASE_Y + h, tz), stoneBrick, 3);
+					arcade.setBlock(new BlockPos(sx, BASE_Y + h, tz + (tw[1] > 0 ? -1 : 1)), stoneBrick, 3);
 				}
 			}
 		}
 
-		// 8 Mid-field Tactical Pillars & Cover Barricades
-		int[][] cover = {{-11, 0}, {11, 0}, {0, 13}, {-14, 10}, {14, 10}, {-14, -10}, {14, -10}, {0, 23}};
+		// 8 Mid-field Tactical Pillars with mounted hanging lanterns (NO bare lanterns on ground!)
+		int[][] cover = {{-11, 0}, {11, 0}, {0, 14}, {-14, 9}, {14, 9}, {-14, -9}, {14, -9}, {0, 23}};
 		for (int[] c : cover) {
 			int cx = SIEGE_X + c[0], cz = c[1];
-			for (int y = BASE_Y + 1; y <= BASE_Y + 4; y++) {
-				arcade.setBlock(new BlockPos(cx, y, cz),
-						y == BASE_Y + 4 ? Blocks.LANTERN.defaultBlockState() : Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
-			}
+			arcade.setBlock(new BlockPos(cx, BASE_Y + 1, cz), Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 3);
+			arcade.setBlock(new BlockPos(cx, BASE_Y + 2, cz), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
+			arcade.setBlock(new BlockPos(cx, BASE_Y + 3, cz), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
+			arcade.setBlock(new BlockPos(cx, BASE_Y + 4, cz), chiseledBlack, 3);
+			arcade.setBlock(new BlockPos(cx, BASE_Y + 5, cz), Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+			arcade.setBlock(new BlockPos(cx + (c[0] >= 0 ? -1 : 1), BASE_Y + 5, cz), Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+			arcade.setBlock(new BlockPos(cx + (c[0] >= 0 ? -1 : 1), BASE_Y + 4, cz), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
 			arcade.setBlock(new BlockPos(cx - 1, BASE_Y + 1, cz), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
 			arcade.setBlock(new BlockPos(cx + 1, BASE_Y + 1, cz), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
 		}
 
-		// Illuminated Shopkeeper Pavilion at (SIEGE_X, BASE_Y, -12)
+		// Cozy Striped Red/White Wool Market Stall at (SIEGE_X, BASE_Y, -12) for the Shopkeeper Villager!
 		int sx = SIEGE_X, sz = -12;
-		for (int ox = -2; ox <= 2; ox++) {
+		BlockState redWool = Blocks.WOOL.red().defaultBlockState();
+		BlockState whiteWool = Blocks.WOOL.white().defaultBlockState();
+		BlockState sprucePlanks = Blocks.SPRUCE_PLANKS.defaultBlockState();
+		BlockState spruceSlab = Blocks.SPRUCE_SLAB.defaultBlockState();
+		BlockState spruceFence = Blocks.SPRUCE_FENCE.defaultBlockState();
+		for (int ox = -3; ox <= 3; ox++) {
 			for (int oz = -2; oz <= 2; oz++) {
-				arcade.setBlock(new BlockPos(sx + ox, BASE_Y, sz + oz), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
-				arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 4, sz + oz),
-						(ox == 0 && oz == 0) ? Blocks.SEA_LANTERN.defaultBlockState() : Blocks.GOLD_BLOCK.defaultBlockState(), 3);
-				if (Math.abs(ox) == 2 && Math.abs(oz) == 2) {
-					for (int y = BASE_Y + 1; y <= BASE_Y + 3; y++) {
-						arcade.setBlock(new BlockPos(sx + ox, y, sz + oz), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
-					}
+				// Solid spruce floor framed with dark border + cozy carpet inside
+				arcade.setBlock(new BlockPos(sx + ox, BASE_Y, sz + oz),
+						(Math.abs(ox) == 3 || Math.abs(oz) == 2) ? sprucePlanks : Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
+				if (Math.abs(ox) <= 2 && Math.abs(oz) <= 1) {
+					arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz + oz),
+							((ox + oz) & 1) == 0 ? Blocks.CARPET.red().defaultBlockState() : Blocks.CARPET.white().defaultBlockState(), 3);
+				}
+				// Pitched striped awning roof (higher at back, sloping down in front!)
+				int roofY = oz <= -1 ? BASE_Y + 5 : (oz <= 1 ? BASE_Y + 4 : BASE_Y + 4);
+				BlockState stripe = (Math.abs(ox) & 1) == 0 ? redWool : whiteWool;
+				arcade.setBlock(new BlockPos(sx + ox, roofY, sz + oz), stripe, 3);
+			}
+		}
+		// 4 timber posts supporting the awning
+		for (int px : new int[]{-3, 3}) {
+			for (int pz : new int[]{-2, 2}) {
+				int topY = pz == -2 ? BASE_Y + 4 : BASE_Y + 3;
+				for (int y = BASE_Y + 1; y <= topY; y++) {
+					arcade.setBlock(new BlockPos(sx + px, y, sz + pz), spruceFence, 3);
 				}
 			}
 		}
-		// Front counter slab so the Villager looks like a real market merchant!
-		arcade.setBlock(new BlockPos(sx - 1, BASE_Y + 1, sz + 1), Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState(), 3);
-		arcade.setBlock(new BlockPos(sx, BASE_Y + 1, sz + 1), Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState(), 3);
-		arcade.setBlock(new BlockPos(sx + 1, BASE_Y + 1, sz + 1), Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState(), 3);
+		// Back decorative shelf + front wooden merchant counter + warm hanging lanterns
+		for (int ox = -2; ox <= 2; ox++) {
+			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz - 2), sprucePlanks, 3);
+			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 2, sz - 2), Math.abs(ox) == 1 ? Blocks.CHEST.defaultBlockState() : spruceFence, 3);
+			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz + 1), spruceSlab, 3);
+		}
+		arcade.setBlock(new BlockPos(sx - 2, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+		arcade.setBlock(new BlockPos(sx + 2, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
 
-		arcade.setBlock(marker, Blocks.LODESTONE.defaultBlockState(), 3);
+		arcade.setBlock(marker, Blocks.BEACON.defaultBlockState(), 3);
 	}
 
 	// =========================================================================
@@ -1705,7 +1977,7 @@ public final class ArcadeExpansionManager {
 			if (ds.botHealCharges > 0 && bot.getHealth() < bot.getMaxHealth() * 0.42f && ds.botSwapCd <= 0) {
 				ds.botHealCharges--;
 				ds.botSwapCd = 140;
-				bot.heal(16.0f + ds.diffLevel * 6.0f);
+				bot.heal(8.0f);
 				arcade.sendParticles(ParticleTypes.HEART, bot.getX(), bot.getY() + 2.0, bot.getZ(), 8, 0.3, 0.3, 0.3, 0.04);
 			}
 			if (ds.botSwapCd > 0) ds.botSwapCd--;
@@ -1744,16 +2016,33 @@ public final class ArcadeExpansionManager {
 			return;
 		}
 
-		// Render floating spinning Mario-Kart Power-Up Orbs along the track!
+		// Animate spinning 3D Gift Boxes placed right before emerald boost strips!
 		for (int i = 0; i < RACE_ORBS.length; i++) {
 			if (rs.orbCooldowns[i] > 0) {
 				rs.orbCooldowns[i]--;
+				if (rs.orbCooldowns[i] == 0) {
+					spawnRaceGiftBox(arcade, rs, i);
+				}
 			} else if (server.getTickCount() % 4 == 0) {
 				int[] o = RACE_ORBS[i];
 				double ox = RACE_X + o[0] + 0.5;
-				double oy = BASE_Y + o[1] + 0.9 + Math.sin(server.getTickCount() * 0.16 + i) * 0.25;
+				double bob = Math.sin(server.getTickCount() * 0.16 + i) * 0.22;
+				double oy = BASE_Y + o[1] + 1.25 + bob;
 				double oz = o[2] + 0.5;
-				arcade.sendParticles(i % 2 == 0 ? ORB_GOLD : ORB_CYAN, ox, oy, oz, 3, 0.25, 0.25, 0.25, 0.02);
+				if (rs.giftBlockIds[i] != null && arcade.getEntity(rs.giftBlockIds[i]) instanceof Display.BlockDisplay bd) {
+					bd.setPos(ox, oy, oz);
+					bd.setTransformation(new Transformation(
+							new Vector3f(-0.42f, -0.42f, -0.42f),
+							new Quaternionf().rotateY((server.getTickCount() * 0.08f) + i),
+							new Vector3f(0.84f, 0.84f, 0.84f),
+							new Quaternionf()
+					));
+					bd.setTransformationInterpolationDuration(4);
+				}
+				if (rs.giftLabelIds[i] != null && arcade.getEntity(rs.giftLabelIds[i]) instanceof Display.TextDisplay td) {
+					td.setPos(ox, oy + 0.95, oz);
+				}
+				arcade.sendParticles(i % 2 == 0 ? ORB_GOLD : ORB_CYAN, ox, oy, oz, 2, 0.35, 0.35, 0.35, 0.01);
 			}
 		}
 
@@ -1799,7 +2088,10 @@ public final class ArcadeExpansionManager {
 			if (r.finishTick >= 0) continue;
 			if (r.nitroCd > 0) r.nitroCd--;
 			if (r.starTicks > 0) r.starTicks--;
+			if (r.shieldTicks > 0) r.shieldTicks--;
+			if (r.stunTicks > 0) r.stunTicks--;
 			if (r.rampCd > 0) r.rampCd--;
+			if (r.botGiftCd > 0) r.botGiftCd--;
 
 			Entity pig = r.pigId != null ? arcade.getEntity(r.pigId) : null;
 			if (pig == null) continue;
@@ -1807,6 +2099,21 @@ public final class ArcadeExpansionManager {
 			ServerPlayer rider = !r.isBot ? server.getPlayerList().getPlayer(r.id) : null;
 			if (!r.isBot && rider != null && rider.getVehicle() != pig) {
 				rider.startRiding(pig, true, false); // Keep player seated cleanly on their racing pig!
+			}
+
+			// Active Shield glow particles
+			if (r.shieldTicks > 0 && rs.elapsed % 4 == 0) {
+				arcade.sendParticles(ParticleTypes.HAPPY_VILLAGER, pig.getX(), pig.getY() + 0.7, pig.getZ(), 3, 0.45, 0.3, 0.45, 0.02);
+			}
+
+			// Active Stun freeze (from Stun Grenade / Lightning!)
+			if (r.stunTicks > 0) {
+				pig.setDeltaMovement(0.0, Math.min(0.0, pig.getDeltaMovement().y), 0.0);
+				if (rider != null) rider.connection.send(new ClientboundSetEntityMotionPacket(pig.getId(), pig.getDeltaMovement()));
+				if (rs.elapsed % 4 == 0) {
+					arcade.sendParticles(ParticleTypes.SNOWFLAKE, pig.getX(), pig.getY() + 0.9, pig.getZ(), 4, 0.35, 0.3, 0.35, 0.01);
+				}
+				continue;
 			}
 
 			// 100% VOID-PROOF SAFETY CHECK: snap smoothly back onto road center if ever off-track!
@@ -1823,13 +2130,14 @@ public final class ArcadeExpansionManager {
 
 			// Special Track Tiles under Pig!
 			BlockState below = arcade.getBlockState(pig.blockPosition().below());
+			boolean onIce = below.is(Blocks.BLUE_ICE);
 			if (below.is(Blocks.EMERALD_BLOCK) && pig instanceof LivingEntity le) {
 				le.addEffect(new MobEffectInstance(MobEffects.SPEED, 35, 3, false, false, false));
 				Vec3 cur = pig.getDeltaMovement();
 				Vec3 h = new Vec3(cur.x, 0.0, cur.z);
 				if (h.lengthSqr() > 1e-4) {
 					Vec3 boost = h.normalize().scale(0.68);
-					pig.setDeltaMovement(boost.x, cur.y, boost.z);
+					pig.setDeltaMovement(boost.x, Math.min(0.0, cur.y), boost.z);
 					if (rider != null) rider.connection.send(new ClientboundSetEntityMotionPacket(pig.getId(), pig.getDeltaMovement()));
 				}
 				if (rs.elapsed % 4 == 0) {
@@ -1847,18 +2155,26 @@ public final class ArcadeExpansionManager {
 				arcade.sendParticles(ParticleTypes.CLOUD, pig.getX(), pig.getY() + 0.2, pig.getZ(), 10, 0.4, 0.1, 0.4, 0.08);
 			}
 
-			// Mario-Kart Power-Up Orb Pickup!
+			// Gift Box Pickup (right before every emerald boost strip!)
 			for (int oi = 0; oi < RACE_ORBS.length; oi++) {
 				if (rs.orbCooldowns[oi] > 0) continue;
 				int[] o = RACE_ORBS[oi];
-				if (pig.position().distanceToSqr(RACE_X + o[0] + 0.5, BASE_Y + o[1] + 1.0, o[2] + 0.5) <= 2.8 * 2.8) {
-					rs.orbCooldowns[oi] = 200; // 10s respawn
-					triggerRacePowerUp(arcade, rs, r, pig, rider);
+				if (pig.position().distanceToSqr(RACE_X + o[0] + 0.5, BASE_Y + o[1] + 1.0, o[2] + 0.5) <= 3.0 * 3.0) {
+					rs.orbCooldowns[oi] = 160; // 8s respawn
+					clearRaceGiftBox(arcade, rs, oi);
+					giveRaceGift(arcade, rs, r, pig, rider);
 					break;
 				}
 			}
 
-			// Turbo Player Steering (smooth, punchy, responsive when holding Carrot on a Stick!)
+			// AI bot uses collected gift power after a short natural delay!
+			if (r.isBot && r.giftPower >= 0 && r.botGiftCd <= 0) {
+				int gp = r.giftPower;
+				r.giftPower = -1;
+				executeRaceGiftAbility(arcade, rs, r, pig, null, gp);
+			}
+
+			// Turbo Player Steering (glass-smooth ice drift — ZERO random bouncing on ice!)
 			if (!r.isBot && rider != null) {
 				boolean holdingRod = rider.getMainHandItem().is(Items.CARROT_ON_A_STICK) || rider.getOffhandItem().is(Items.CARROT_ON_A_STICK);
 				if (holdingRod) {
@@ -1866,13 +2182,14 @@ public final class ArcadeExpansionManager {
 					Vec3 flat = new Vec3(look.x, 0.0, look.z);
 					if (flat.lengthSqr() > 1e-4) {
 						flat = flat.normalize();
-						double spd = (r.starTicks > 0 ? 0.56 : 0.39);
-						if (below.is(Blocks.BLUE_ICE)) spd *= 1.24;
+						double spd = (r.starTicks > 0 ? 0.58 : 0.39);
+						if (onIce) spd *= 1.15;
 						Vec3 cur = pig.getDeltaMovement();
-						double blend = below.is(Blocks.BLUE_ICE) ? 0.16 : 0.34;
+						double blend = onIce ? 0.14 : 0.34;
+						double vy = (onIce && r.rampCd <= 0 && cur.y > 0.02) ? 0.0 : cur.y;
 						Vec3 nv = new Vec3(
 								Mth.lerp(blend, cur.x, flat.x * spd),
-								cur.y,
+								vy,
 								Mth.lerp(blend, cur.z, flat.z * spd)
 						);
 						pig.setDeltaMovement(nv);
@@ -1884,7 +2201,7 @@ public final class ArcadeExpansionManager {
 				}
 			}
 
-			// Smooth Waypoint-Guided AI Racer Steering (stays squarely on the 9-block road!)
+			// Smooth Waypoint-Guided AI Racer Steering (zero hopping on flat/ice segments!)
 			if (r.isBot) {
 				int[] wp = RACE_WAYPOINTS[r.nextWp];
 				double wx = RACE_X + wp[0] + 0.5;
@@ -1896,12 +2213,13 @@ public final class ArcadeExpansionManager {
 					r.nextWp = (r.nextWp + 1) % RACE_WAYPOINTS.length;
 				}
 				if (to.lengthSqr() > 0.25) {
-					double spd = r.baseBotSpeed * (r.starTicks > 0 ? 1.35 : 1.0);
-					if (below.is(Blocks.BLUE_ICE)) spd *= 1.18;
+					double spd = r.baseBotSpeed * (r.starTicks > 0 ? 1.40 : 1.0);
+					if (onIce) spd *= 1.12;
 					Vec3 dir = to.normalize();
 					Vec3 cur = pig.getDeltaMovement();
-					double vy = (wy > pig.getY() + 0.35 && pig.onGround()) ? 0.44 : cur.y;
-					pig.setDeltaMovement(Mth.lerp(0.32, cur.x, dir.x * spd), vy, Mth.lerp(0.32, cur.z, dir.z * spd));
+					double blend = onIce ? 0.16 : 0.32;
+					double vy = (onIce && cur.y > 0.02) ? 0.0 : cur.y;
+					pig.setDeltaMovement(Mth.lerp(blend, cur.x, dir.x * spd), vy, Mth.lerp(blend, cur.z, dir.z * spd));
 					pig.setYRot((float) (Math.atan2(-dir.x, dir.z) * Mth.RAD_TO_DEG));
 				}
 			}
@@ -1957,44 +2275,164 @@ public final class ArcadeExpansionManager {
 		}
 	}
 
-	private static void triggerRacePowerUp(ServerLevel arcade, RaceSession rs, RacerState r, Entity pig, ServerPlayer rider) {
-		int roll = arcade.getRandom().nextInt(3);
-		arcade.playSound(null, pig.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.4f, 1.3f);
-		if (roll == 0) {
-			// Mega Star Speed!
-			r.starTicks = 80;
-			r.nitroCd = 0;
-			if (rider != null) rider.sendSystemMessage(Component.literal("§6§l✨ [ЗВЕЗДА СКОРОСТИ!] §e4 сек турбо + сброс Нитро!"));
-		} else if (roll == 1) {
-			// Lightning strike on leading rival!
-			RacerState target = null;
-			for (RacerState other : rs.racers) {
-				if (other == r) continue;
-				if (target == null || other.totalProgress > target.totalProgress) target = other;
+	private static void giveRaceGift(ServerLevel arcade, RaceSession rs, RacerState r, Entity pig, ServerPlayer rider) {
+		int power = arcade.getRandom().nextInt(5); // 5 Gift Box abilities!
+		r.giftPower = power;
+		arcade.playSound(null, pig.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.35f);
+		arcade.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, pig.getX(), pig.getY() + 0.8, pig.getZ(), 10, 0.4, 0.4, 0.4, 0.12);
+		if (r.isBot) {
+			r.botGiftCd = 40 + arcade.getRandom().nextInt(60);
+			return;
+		}
+		if (rider != null) {
+			Item giftItem = switch (power) {
+				case 0 -> Items.SUGAR;
+				case 1 -> Items.SNOWBALL;
+				case 2 -> Items.ENDER_PEARL;
+				case 3 -> Items.BLAZE_ROD;
+				default -> Items.GOLDEN_CARROT;
+			};
+			String title = switch (power) {
+				case 0 -> "§e§lСУПЕР-СКОРОСТЬ §7(ПКМ: +60% на 4с!)";
+				case 1 -> "§b§lСТАН-ГРАНАТА §7(ПКМ: заморозить врагов!)";
+				case 2 -> "§d§lОБМЕН МЕСТАМИ §7(ПКМ: свап с впереди идущим!)";
+				case 3 -> "§6§lУДАР МОЛНИИ §7(ПКМ: замедлить всех впереди!)";
+				default -> "§a§lЩИТ-РЫВОК §7(ПКМ: иммунитет 4с + рывок!)";
+			};
+			rider.getInventory().setItem(1, new ItemStack(giftItem, 1));
+			rider.sendSystemMessage(Component.literal("§6§l🎁 [ПОДАРОК] §f" + title));
+		}
+	}
+
+	private static boolean tryUseRaceGift(ServerLevel arcade, ServerPlayer sp, ItemStack stack) {
+		RaceSession rs = activeRace;
+		if (rs == null || rs.finished || rs.countdown > 0) return false;
+		int power = -1;
+		if (stack.is(Items.SUGAR)) power = 0;
+		else if (stack.is(Items.SNOWBALL)) power = 1;
+		else if (stack.is(Items.ENDER_PEARL)) power = 2;
+		else if (stack.is(Items.BLAZE_ROD)) power = 3;
+		else if (stack.is(Items.GOLDEN_CARROT)) power = 4;
+		if (power < 0) return false;
+
+		RacerState r = null;
+		for (RacerState cand : rs.racers) {
+			if (!cand.isBot && cand.id.equals(sp.getUUID())) { r = cand; break; }
+		}
+		if (r == null || r.pigId == null) return false;
+		Entity pig = arcade.getEntity(r.pigId);
+		if (pig == null) return false;
+
+		stack.shrink(1);
+		r.giftPower = -1;
+		executeRaceGiftAbility(arcade, rs, r, pig, sp, power);
+		return true;
+	}
+
+	private static void executeRaceGiftAbility(ServerLevel arcade, RaceSession rs, RacerState r, Entity pig, ServerPlayer rider, int power) {
+		switch (power) {
+			case 0 -> { // Super Speed!
+				r.starTicks = 80;
+				r.shieldTicks = Math.max(r.shieldTicks, 40);
+				r.nitroCd = 0;
+				arcade.playSound(null, pig.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.3f, 1.5f);
+				if (rider != null) rider.sendOverlayMessage(Component.literal("§e§l⚡ СУПЕР-СКОРОСТЬ АКТИВНА (4с)!"));
 			}
-			if (target != null && target.pigId != null && arcade.getEntity(target.pigId) instanceof LivingEntity tp) {
-				tp.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 2, false, false, false));
-				tp.setDeltaMovement(tp.getDeltaMovement().scale(0.3));
-				LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(arcade, EntitySpawnReason.EVENT);
-				if (bolt != null) {
-					bolt.setPos(tp.getX(), tp.getY(), tp.getZ());
-					bolt.setVisualOnly(true);
-					arcade.addFreshEntity(bolt);
+			case 1 -> { // Stun Grenade (freezes nearby rivals within 10 blks!)
+				int hit = 0;
+				for (RacerState other : rs.racers) {
+					if (other == r || other.finishTick >= 0 || other.shieldTicks > 0 || other.pigId == null) continue;
+					Entity op = arcade.getEntity(other.pigId);
+					if (op != null && op.distanceToSqr(pig) <= 12.0 * 12.0) {
+						other.stunTicks = 50; // 2.5s freeze!
+						if (op instanceof LivingEntity le) {
+							le.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 3, false, false, false));
+						}
+						arcade.sendParticles(ParticleTypes.SNOWFLAKE, op.getX(), op.getY() + 0.8, op.getZ(), 18, 0.5, 0.4, 0.5, 0.06);
+						hit++;
+					}
 				}
-				if (rider != null) rider.sendSystemMessage(Component.literal("§b§l⚡ [МОЛНИЯ!] §fЛидер §e" + target.botName + " §fзамедлен!"));
+				arcade.playSound(null, pig.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.2f, 1.4f);
+				if (rider != null) rider.sendOverlayMessage(Component.literal(hit > 0 ? "§b§l❄ СТАН! Заморожено врагов: §f" + hit : "§7Стан-граната: рядом никого не было."));
 			}
-		} else {
-			// Instant Nitro Launch!
-			Vec3 cur = pig.getDeltaMovement();
-			Vec3 h = new Vec3(cur.x, 0.0, cur.z);
-			Vec3 dir = h.lengthSqr() > 1e-4 ? h.normalize() : new Vec3(0, 0, 1);
-			Vec3 boost = new Vec3(dir.x * 1.0, 0.25, dir.z * 1.0);
-			pig.setDeltaMovement(boost);
-			if (rider != null) {
-				rider.connection.send(new ClientboundSetEntityMotionPacket(pig.getId(), boost));
-				rider.sendSystemMessage(Component.literal("§a§l🚀 [ТУРБО-ЗАРЯД!] §fМощный рывок вперёд!"));
+			case 2 -> { // Swap Places with the racer immediately ahead!
+				RacerState ahead = findRacerAhead(rs, r, arcade);
+				if (ahead != null && ahead.pigId != null && arcade.getEntity(ahead.pigId) instanceof Entity ap) {
+					Vec3 myPos = pig.position();
+					Vec3 hisPos = ap.position();
+					int tmpWp = r.nextWp, tmpCp = r.nextCheckpoint, tmpLap = r.lap, tmpProg = r.totalProgress;
+					Vec3 tmpSafe = r.lastSafePos;
+					r.nextWp = ahead.nextWp; r.nextCheckpoint = ahead.nextCheckpoint; r.lap = ahead.lap; r.totalProgress = ahead.totalProgress; r.lastSafePos = ahead.lastSafePos;
+					ahead.nextWp = tmpWp; ahead.nextCheckpoint = tmpCp; ahead.lap = tmpLap; ahead.totalProgress = tmpProg; ahead.lastSafePos = tmpSafe;
+					pig.teleportTo(arcade, hisPos.x, hisPos.y, hisPos.z, Set.of(), ap.getYRot(), 0.0f, false);
+					ap.teleportTo(arcade, myPos.x, myPos.y, myPos.z, Set.of(), pig.getYRot(), 0.0f, false);
+					arcade.playSound(null, pig.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.3f, 1.2f);
+					arcade.sendParticles(ParticleTypes.PORTAL, myPos.x, myPos.y + 0.8, myPos.z, 20, 0.5, 0.5, 0.5, 0.2);
+					arcade.sendParticles(ParticleTypes.PORTAL, hisPos.x, hisPos.y + 0.8, hisPos.z, 20, 0.5, 0.5, 0.5, 0.2);
+					if (rider != null) rider.sendSystemMessage(Component.literal("§d§l⇄ [ОБМЕН МЕСТАМИ!] §fТы поменялся с §e" + ahead.botName + "§f!"));
+				} else {
+					r.starTicks = Math.max(r.starTicks, 40);
+					if (rider != null) rider.sendOverlayMessage(Component.literal("§aТы уже первый! Бонус: +2с ускорения!"));
+				}
+			}
+			case 3 -> { // Lightning Strike on all rivals ahead!
+				int struck = 0;
+				for (RacerState other : rs.racers) {
+					if (other == r || other.finishTick >= 0 || other.shieldTicks > 0 || other.pigId == null) continue;
+					if (other.totalProgress < r.totalProgress) continue;
+					Entity op = arcade.getEntity(other.pigId);
+					if (op instanceof LivingEntity tp) {
+						other.stunTicks = 45;
+						tp.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 2, false, false, false));
+						LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(arcade, EntitySpawnReason.EVENT);
+						if (bolt != null) {
+							bolt.setPos(tp.getX(), tp.getY(), tp.getZ());
+							bolt.setVisualOnly(true);
+							arcade.addFreshEntity(bolt);
+						}
+						struck++;
+					}
+				}
+				if (rider != null) rider.sendSystemMessage(Component.literal(struck > 0 ? "§6§l⚡ [МОЛНИЯ!] §fПоражено лидеров: §e" + struck : "§eТы впереди всех!"));
+			}
+			default -> { // Shield + Forward Dash!
+				r.shieldTicks = 80;
+				Vec3 look = rider != null ? rider.getLookAngle() : pig.getLookAngle();
+				Vec3 flat = new Vec3(look.x, 0.0, look.z);
+				Vec3 dir = flat.lengthSqr() > 1e-4 ? flat.normalize() : new Vec3(0, 0, 1);
+				Vec3 boost = new Vec3(dir.x * 0.98, 0.0, dir.z * 0.98);
+				pig.setDeltaMovement(boost);
+				if (rider != null) {
+					rider.connection.send(new ClientboundSetEntityMotionPacket(pig.getId(), boost));
+					rider.sendOverlayMessage(Component.literal("§a§l🛡 ЩИТ-РЫВОК (4с иммунитета к стану и молниям)!"));
+				}
+				arcade.playSound(null, pig.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.3f, 1.4f);
 			}
 		}
+	}
+
+	private static RacerState findRacerAhead(RaceSession rs, RacerState self, ServerLevel arcade) {
+		RacerState best = null;
+		for (RacerState other : rs.racers) {
+			if (other == self || other.finishTick >= 0) continue;
+			if (other.totalProgress > self.totalProgress) {
+				if (best == null || other.totalProgress < best.totalProgress) best = other;
+			}
+		}
+		if (best != null) return best;
+		// Tie on checkpoint -> pick rival with higher progress (closest ahead on same checkpoint)
+		int[] cp = RACE_WAYPOINTS[RACE_CP_INDICES[self.nextCheckpoint]];
+		Entity sp = self.pigId != null ? arcade.getEntity(self.pigId) : null;
+		double myDist = sp == null ? 9999 : sp.position().distanceToSqr(RACE_X + cp[0], BASE_Y + cp[1], cp[2]);
+		double bestDist = myDist;
+		for (RacerState other : rs.racers) {
+			if (other == self || other.finishTick >= 0 || other.totalProgress != self.totalProgress) continue;
+			Entity op = other.pigId != null ? arcade.getEntity(other.pigId) : null;
+			if (op == null) continue;
+			double d = op.position().distanceToSqr(RACE_X + cp[0], BASE_Y + cp[1], cp[2]);
+			if (d < bestDist) { bestDist = d; best = other; }
+		}
+		return best;
 	}
 
 	private static int[] nearestWaypointPos(Vec3 pos) {
@@ -2048,10 +2486,10 @@ public final class ArcadeExpansionManager {
 				if (ss.eliminated.contains(uid)) continue;
 				ServerPlayer sp = server.getPlayerList().getPlayer(uid);
 				if (sp != null) {
-					int bonusCoins = 40 + ss.wave * 15;
+					int bonusCoins = 25 + ss.wave * 10;
 					ss.coins.merge(uid, bonusCoins, Integer::sum);
 					sp.sendSystemMessage(Component.literal("§a§l[ВОЛНА " + ss.wave + " ПРОЙДЕНА!] §e+" + bonusCoins
-							+ " монет §7| Покупай снаряжение у §6§lТорговца Арены (ПКМ)§7 в северном павильоне!"));
+							+ " монет §7| Покупай снаряжение у §6§lТорговца Арены (ПКМ)§7 в палатке!"));
 				}
 			}
 		}
@@ -2105,27 +2543,27 @@ public final class ArcadeExpansionManager {
 	private static String normalizeFighter(String raw) {
 		String s = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
 		return switch (s) {
-			case "buff", "scientist", "gigachad", "symbiote", "random" -> s;
-			default -> "spartan";
+			case "berserk", "archer", "ninja", "guard", "random" -> s;
+			default -> "knight";
 		};
 	}
 
 	private static String normalizeKit(String raw) {
 		String s = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
 		return switch (s) {
-			case "axe", "netherite", "symbiote", "ranged" -> s;
+			case "axe", "netherite", "iron_pure", "ranged" -> s;
 			default -> "classic";
 		};
 	}
 
 	private static String fighterNameRu(String id) {
 		return switch (id) {
-			case "buff" -> "Качок-Житель";
-			case "scientist" -> "Зомби-Учёный";
-			case "gigachad" -> "Гигачад-Зомби";
-			case "symbiote" -> "Симбиот-Охотник";
+			case "berserk" -> "Берсерк";
+			case "archer" -> "Лучник-Стрелок";
+			case "ninja" -> "Ловкий Боец";
+			case "guard" -> "Страж-Танк";
 			case "random" -> "Случайный боец";
-			default -> "Спартанец-Житель";
+			default -> "Дуэлянт-Мечник";
 		};
 	}
 
@@ -2133,7 +2571,7 @@ public final class ArcadeExpansionManager {
 		return switch (id) {
 			case "axe" -> "Топор и Щит";
 			case "netherite" -> "Незерит Pro";
-			case "symbiote" -> "Симбиот-Бой";
+			case "iron_pure" -> "Чистый Железный";
 			case "ranged" -> "Дальний бой";
 			default -> "Классика";
 		};

@@ -189,7 +189,10 @@ public final class GameModeManager {
 				isProtectedLobby(world) ? InteractionResult.FAIL : InteractionResult.PASS);
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (isArcade(world) && player.getItemInHand(hand).is(com.smarthorde.registry.ModItems.AUTO_TURRET_ITEM)) {
-				return InteractionResult.PASS;
+				if (world instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+					return com.smarthorde.arcade.ArcadeExpansionManager.tryPlaceSiegeTurret(sl, sp, hit, hand);
+				}
+				return InteractionResult.SUCCESS;
 			}
 			return isArcade(world) || (isHub(world) && !player.isCreative()) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
