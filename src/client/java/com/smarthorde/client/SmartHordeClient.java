@@ -183,6 +183,7 @@ public class SmartHordeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(SymbioteHostSyncPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ClientPowersState.updateHost(payload.entityId(), payload.variant()))
 		);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientPowersState.clear());
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (entityType == EntityTypes.PLAYER) {

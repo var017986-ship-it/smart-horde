@@ -61,6 +61,7 @@ import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -128,6 +129,18 @@ public final class ArcadeExpansionManager {
 		int elapsed = 0;
 		int botHealCharges;
 		int botSwapCd = 0;
+		int botStrafeDir = 1;
+		int botStrafeTimer = 0;
+		int botJumpCd = 0;
+		int botAttackCd = 0;
+		int botShieldBreakCd = 0;
+		int botRetreatTicks = 0;
+		int botRangedCd = 0;
+		int botWtapTicks = 0;
+		boolean botGuarding = false;
+		int botGuardTicks = 0;
+		int botGuardCd = 0;
+		int botWeaponMode = 0; // 0=primary melee, 1=bow, 2=axe, 3=gapple
 		boolean finished = false;
 
 		DuelSession(String fighter, String kit, String difficulty, int diffLevel,
@@ -141,7 +154,7 @@ public final class ArcadeExpansionManager {
 			this.wagerCount = wagerCount;
 			this.prizeItem = prizeItem;
 			this.prizeCount = prizeCount;
-			this.botHealCharges = diffLevel >= 4 ? 2 : (diffLevel >= 3 ? 1 : 0);
+			this.botHealCharges = diffLevel >= 4 ? 3 : (diffLevel >= 3 ? 2 : (diffLevel >= 2 ? 1 : 0));
 		}
 	}
 
@@ -203,12 +216,15 @@ public final class ArcadeExpansionManager {
 		final Map<UUID, Integer> coins = new HashMap<>();
 		final Map<UUID, Integer> tempSymbiote = new HashMap<>();
 		final Set<UUID> activeEnemies = new HashSet<>();
+		final Set<UUID> rewardedEnemies = new HashSet<>();
 		final Set<UUID> turrets = new HashSet<>();
 		UUID shopkeeperId;
 		int wave = 0;
 		int breakTicks = 240; // 12s prep before wave 1!
 		boolean inBreak = true;
 		int wavesCleared = 0;
+		long lastCombatTick = 0L;
+		boolean enemiesGlowing = false;
 		boolean finished = false;
 	}
 
@@ -479,34 +495,57 @@ public final class ArcadeExpansionManager {
 					return;
 				}
 
-				// Handle Siege enemy kill coins (rebalanced for 0 starting coins!)
+				// Handle Siege enemy kill coins (guaranteed once via rewardedEnemies!)
 				if (ss.activeEnemies.remove(entity.getUUID())) {
-					int reward = 15;
-					if (entity instanceof HybridBossEntity || entity instanceof MegaScornEntity || entity instanceof GrendelEntity) {
-						reward = 200;
-					} else if (entity instanceof com.smarthorde.entity.ZombieScientistEntity) {
-						reward = 65;
-					} else if (entity instanceof Skeleton || entity instanceof Spider) {
-						reward = 20;
-					}
-					ServerPlayer killer = source.getEntity() instanceof ServerPlayer sp ? sp : null;
-					if (killer != null && ss.players.contains(killer.getUUID()) && !ss.eliminated.contains(killer.getUUID())) {
-						ss.coins.merge(killer.getUUID(), reward, Integer::sum);
-						killer.sendOverlayMessage(Component.literal("§e+" + reward + " монет §7| Баланс: §6" + ss.coins.get(killer.getUUID()) + " §7• Покупай у §eТорговца Арены"));
-					} else {
-						for (UUID uid : ss.players) {
-							if (!ss.eliminated.contains(uid)) {
-								ss.coins.merge(uid, Math.max(8, reward / 2), Integer::sum);
-							}
-						}
-					}
+					rewardSiegeEnemyKill(ss, entity, source.getEntity() instanceof ServerPlayer sp ? sp : null, server);
 				}
 			}
 		});
 
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
 			if (!GameModeManager.isArcade(entity.level())) return true;
-			return isCombatAllowed(entity);
+			if (!isCombatAllowed(entity)) return false;
+
+			// Track Siege combat activity so 5s idle glow turns OFF as soon as combat resumes!
+			if (activeSiege != null && !activeSiege.finished && entity.level() instanceof ServerLevel sl) {
+				boolean touchesSiege = activeSiege.players.contains(entity.getUUID()) || activeSiege.activeEnemies.contains(entity.getUUID());
+				if (touchesSiege && source.getEntity() != null) {
+					activeSiege.lastCombatTick = sl.getGameTime();
+					if (activeSiege.enemiesGlowing) {
+						setSiegeEnemiesGlow(sl, activeSiege, false);
+					}
+				}
+			}
+
+			// Duel reactive Shield Guard & player Axe shield-break!
+			if (activeDuel != null && !activeDuel.finished && activeDuel.botGuarding
+					&& entity.getUUID().equals(activeDuel.botId)
+					&& source.getEntity() instanceof ServerPlayer attacker
+					&& entity.level() instanceof ServerLevel sl) {
+				Vec3 toAtk = attacker.position().subtract(entity.position());
+				Vec3 look = entity.getLookAngle();
+				double dot = new Vec3(toAtk.x, 0, toAtk.z).normalize().dot(new Vec3(look.x, 0, look.z).normalize());
+				if (dot > 0.2) {
+					ItemStack atkStack = attacker.getMainHandItem();
+					boolean isAxe = atkStack.is(Items.NETHERITE_AXE) || atkStack.is(Items.DIAMOND_AXE)
+							|| atkStack.is(Items.IRON_AXE) || atkStack.is(Items.STONE_AXE)
+							|| atkStack.is(Items.GOLDEN_AXE) || atkStack.is(Items.WOODEN_AXE);
+					if (isAxe) {
+						activeDuel.botGuarding = false;
+						activeDuel.botGuardTicks = 0;
+						activeDuel.botGuardCd = 100;
+						if (entity instanceof LivingEntity le) le.stopUsingItem();
+						sl.playSound(null, entity.blockPosition(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.1f, 1.0f);
+						attacker.sendOverlayMessage(Component.literal("§a§l⚔ ЩИТ ПРОБИТ!"));
+						return true;
+					}
+					sl.playSound(null, entity.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0f, 1.0f);
+					sl.sendParticles(ParticleTypes.CRIT, entity.getX(), entity.getY() + 1.2, entity.getZ(), 5, 0.2, 0.2, 0.2, 0.1);
+					activeDuel.botGuardTicks = Math.max(0, activeDuel.botGuardTicks - 8);
+					return false;
+				}
+			}
+			return true;
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -882,8 +921,8 @@ public final class ArcadeExpansionManager {
 		double baseHp = switch (level) {
 			case 1 -> 20.0;
 			case 3 -> 28.0;
-			case 4 -> 36.0;
-			default -> 20.0; // Pure equal 1v1!
+			case 4 -> 34.0;
+			default -> 22.0;
 		};
 		double baseDmg = switch (level) {
 			case 1 -> 3.0;
@@ -892,22 +931,25 @@ public final class ArcadeExpansionManager {
 			default -> 4.0;
 		};
 		double baseSpd = switch (level) {
-			case 1 -> 0.21;
-			case 3 -> 0.26;
-			case 4 -> 0.28;
-			default -> 0.24;
+			case 1 -> 0.22;
+			case 3 -> 0.27;
+			case 4 -> 0.29;
+			default -> 0.25;
 		};
 		if ("ninja".equals(actual)) { baseHp -= 4.0; baseSpd += 0.03; }
 		else if ("guard".equals(actual)) { baseHp += 6.0; baseSpd -= 0.02; }
-		else if ("berserk".equals(actual)) { baseDmg += 0.5; }
+		else if ("berserk".equals(actual)) { baseDmg += 0.75; }
 
 		var maxHp = mob.getAttribute(Attributes.MAX_HEALTH);
-		if (maxHp != null) maxHp.setBaseValue(Math.max(12.0, baseHp));
+		if (maxHp != null) maxHp.setBaseValue(Math.max(14.0, baseHp));
 		var atk = mob.getAttribute(Attributes.ATTACK_DAMAGE);
 		if (atk != null) atk.setBaseValue(baseDmg);
 		var spd = mob.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (spd != null) spd.setBaseValue(baseSpd);
-		mob.setHealth((float) Math.max(12.0, baseHp));
+		var follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
+		if (follow != null) follow.setBaseValue(64.0);
+		mob.setHealth((float) Math.max(14.0, baseHp));
+		mob.setAggressive(true);
 		mob.setCustomName(Component.literal("§6§l" + fighterNameRu(actual) + " §7[" + diffRu(level) + "]"));
 		mob.setCustomNameVisible(true);
 		mob.setCanPickUpLoot(false);
@@ -1602,31 +1644,69 @@ public final class ArcadeExpansionManager {
 		sp.sendSystemMessage(Component.literal("§d[СИМБИОТ НА МАТЧ] §fВременная боевая оболочка активирована (исчезнет после выхода из Осады!)."));
 	}
 
+	private static void rewardSiegeEnemyKill(SiegeSession ss, Entity entity, ServerPlayer killer, MinecraftServer server) {
+		if (!ss.rewardedEnemies.add(entity.getUUID())) return;
+		int reward = 15;
+		if (entity instanceof HybridBossEntity || entity instanceof MegaScornEntity || entity instanceof GrendelEntity) {
+			reward = 200;
+		} else if (entity instanceof com.smarthorde.entity.ZombieScientistEntity) {
+			reward = 65;
+		} else if (entity instanceof Skeleton || entity instanceof Husk) {
+			reward = 20;
+		}
+		if (killer != null && ss.players.contains(killer.getUUID()) && !ss.eliminated.contains(killer.getUUID())) {
+			ss.coins.merge(killer.getUUID(), reward, Integer::sum);
+			killer.sendOverlayMessage(Component.literal("§e+" + reward + " монет §7| Баланс: §6" + ss.coins.get(killer.getUUID()) + " §7• Покупай у §eТорговца Арены"));
+		} else {
+			for (UUID uid : ss.players) {
+				if (!ss.eliminated.contains(uid)) {
+					ss.coins.merge(uid, Math.max(10, reward), Integer::sum);
+				}
+			}
+		}
+	}
+
+	private static void setSiegeEnemiesGlow(ServerLevel arcade, SiegeSession ss, boolean glow) {
+		ss.enemiesGlowing = glow;
+		for (UUID eid : ss.activeEnemies) {
+			Entity e = arcade.getEntity(eid);
+			if (e != null && e.isAlive()) {
+				e.setGlowingTag(glow);
+			}
+		}
+	}
+
 	private static void spawnSiegeWave(ServerLevel arcade, SiegeSession ss) {
 		ss.wave++;
 		ss.inBreak = false;
-		// Spawn waves through the 4 recessed fortress gates (r = 32!)
-		int[][] gates = {{0, 32}, {0, -32}, {32, 0}, {-32, 0}};
-		int zombies, skeletons, spiders, scientists;
+		ss.lastCombatTick = arcade.getGameTime();
+		ss.enemiesGlowing = false;
+		// Spawn grounded enemies through the 4 fortress gates — NO wall-climbing Spiders!
+		int[][] gates = {{0, 31}, {0, -31}, {31, 0}, {-31, 0}};
+		int zombies, husks, skeletons, scientists;
 		switch (ss.wave) {
-			case 1 -> { zombies = 4; skeletons = 0; spiders = 0; scientists = 0; }
-			case 2 -> { zombies = 5; skeletons = 1; spiders = 0; scientists = 0; }
-			case 3 -> { zombies = 5; skeletons = 2; spiders = 1; scientists = 0; }
-			case 4 -> { zombies = 6; skeletons = 2; spiders = 2; scientists = 0; }
-			case 5 -> { zombies = 4; skeletons = 2; spiders = 0; scientists = 1; }
+			case 1 -> { zombies = 4; husks = 0; skeletons = 0; scientists = 0; }
+			case 2 -> { zombies = 4; husks = 1; skeletons = 1; scientists = 0; }
+			case 3 -> { zombies = 4; husks = 2; skeletons = 2; scientists = 0; }
+			case 4 -> { zombies = 5; husks = 2; skeletons = 2; scientists = 0; }
+			case 5 -> { zombies = 3; husks = 2; skeletons = 2; scientists = 1; }
 			default -> {
 				int total = Math.min(20, 5 + ss.wave);
 				scientists = ss.wave >= 8 ? 2 : 1;
-				spiders = Math.max(1, total / 4);
+				husks = Math.max(2, total / 4);
 				skeletons = Math.max(2, total / 3);
-				zombies = Math.max(2, total - scientists - spiders - skeletons);
+				zombies = Math.max(2, total - scientists - husks - skeletons);
 			}
 		}
 
 		int idx = 0;
 		for (int i = 0; i < zombies; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.ZOMBIE.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
+		for (int i = 0; i < husks; i++, idx++) {
+			Mob h = EntityTypes.HUSK.create(arcade, EntitySpawnReason.EVENT);
+			if (h != null && ss.wave >= 4) h.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+			spawnSiegeMob(arcade, ss, h, gates[idx % 4], 24.0);
+		}
 		for (int i = 0; i < skeletons; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.SKELETON.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
-		for (int i = 0; i < spiders; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.SPIDER.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
 		for (int i = 0; i < scientists; i++, idx++) {
 			Mob sci = ModEntities.ZOMBIE_SCIENTIST.create(arcade, EntitySpawnReason.EVENT);
 			spawnSiegeMob(arcade, ss, sci, gates[idx % 4], 85.0); // Arena-nerfed 85 HP mini-boss!
@@ -1647,7 +1727,7 @@ public final class ArcadeExpansionManager {
 				boss = ModEntities.GRENDEL.create(arcade, EntitySpawnReason.EVENT);
 				bossHp = 380.0;
 			}
-			spawnSiegeMob(arcade, ss, boss, new int[]{0, 30}, bossHp);
+			spawnSiegeMob(arcade, ss, boss, new int[]{0, 29}, bossHp);
 		}
 
 		for (UUID uid : ss.players) {
@@ -1661,6 +1741,19 @@ public final class ArcadeExpansionManager {
 		}
 	}
 
+	private static ServerPlayer findNearestSiegePlayer(MinecraftServer server, SiegeSession ss, Entity mob) {
+		ServerPlayer best = null;
+		double bestSq = Double.MAX_VALUE;
+		for (UUID uid : ss.players) {
+			if (ss.eliminated.contains(uid)) continue;
+			ServerPlayer sp = server.getPlayerList().getPlayer(uid);
+			if (sp == null || !sp.isAlive() || sp.hasDisconnected() || !GameModeManager.isArcade(sp.level())) continue;
+			double d = mob.distanceToSqr(sp);
+			if (d < bestSq) { bestSq = d; best = sp; }
+		}
+		return best;
+	}
+
 	private static void spawnSiegeMob(ServerLevel arcade, SiegeSession ss, Mob mob, int[] gate, double overrideHp) {
 		if (mob == null) return;
 		if (overrideHp > 0.0) {
@@ -1668,12 +1761,21 @@ public final class ArcadeExpansionManager {
 			if (maxHp != null) maxHp.setBaseValue(overrideHp);
 			mob.setHealth((float) overrideHp);
 		}
-		double jx = (arcade.getRandom().nextDouble() - 0.5) * 4.5;
-		double jz = (arcade.getRandom().nextDouble() - 0.5) * 4.5;
+		var follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
+		if (follow != null) follow.setBaseValue(96.0);
+		mob.setCanPickUpLoot(false);
+		mob.setAggressive(true);
+		double jx = (arcade.getRandom().nextDouble() - 0.5) * 4.0;
+		double jz = (arcade.getRandom().nextDouble() - 0.5) * 4.0;
 		mob.addTag(TAG_MINIGAME_ENTITY);
 		mob.setPos(SIEGE_X + gate[0] + jx, BASE_Y + 1.1, gate[1] + jz);
 		ss.activeEnemies.add(mob.getUUID());
 		arcade.addFreshEntity(mob);
+		ServerPlayer nearest = findNearestSiegePlayer(arcade.getServer(), ss, mob);
+		if (nearest != null) {
+			mob.setTarget(nearest);
+			mob.getNavigation().moveTo(nearest, 1.28);
+		}
 	}
 
 	private static void cleanupSiege(MinecraftServer server) {
@@ -1974,26 +2076,252 @@ public final class ArcadeExpansionManager {
 
 		ds.elapsed++;
 		if (ds.botId != null && arcade.getEntity(ds.botId) instanceof Mob bot && bot.isAlive()) {
-			if (ds.botHealCharges > 0 && bot.getHealth() < bot.getMaxHealth() * 0.42f && ds.botSwapCd <= 0) {
-				ds.botHealCharges--;
-				ds.botSwapCd = 140;
-				bot.heal(8.0f);
-				arcade.sendParticles(ParticleTypes.HEART, bot.getX(), bot.getY() + 2.0, bot.getZ(), 8, 0.3, 0.3, 0.3, 0.04);
-			}
-			if (ds.botSwapCd > 0) ds.botSwapCd--;
+			ServerPlayer sp = null;
 			for (UUID uid : ds.players) {
-				ServerPlayer sp = server.getPlayerList().getPlayer(uid);
-				if (sp != null && sp.isAlive()) {
-					bot.setTarget(sp);
-					if (ds.elapsed % 10 == 0) {
-						sp.sendOverlayMessage(Component.literal("§6" + fighterNameRu(ds.fighter) + " §7[" + diffRu(ds.diffLevel) + "] §c"
-								+ Math.round(bot.getHealth()) + "/" + Math.round(bot.getMaxHealth()) + " HP  §8| §d♪ [N]"));
-					}
+				ServerPlayer cand = server.getPlayerList().getPlayer(uid);
+				if (cand != null && cand.isAlive()) { sp = cand; break; }
+			}
+			if (sp != null) {
+				tickDuelBotAI(arcade, ds, bot, sp);
+				if (ds.elapsed % 10 == 0) {
+					String status = ds.botRetreatTicks > 0 ? " §e[Хил]" : (ds.botGuarding ? " §b[Щит]" : "");
+					sp.sendOverlayMessage(Component.literal("§6" + fighterNameRu(ds.fighter) + " §7[" + diffRu(ds.diffLevel) + "]"
+							+ status + " §c" + Math.round(bot.getHealth()) + "/" + Math.round(bot.getMaxHealth()) + " HP  §8| §d♪ [N]"));
 				}
 			}
 		} else if (ds.elapsed > 30) {
 			finishDuel(server, true);
 		}
+	}
+
+	/** Smart Tactical PvP Brain for AI Duel — strafing, jump-crits, Axe shield-break, reactive guard, kiting & gapple heals! */
+	private static void tickDuelBotAI(ServerLevel arcade, DuelSession ds, Mob bot, ServerPlayer sp) {
+		int lvl = ds.diffLevel; // 1=easy, 2=normal, 3=hard, 4=extreme
+		if (ds.botSwapCd > 0) ds.botSwapCd--;
+		if (ds.botJumpCd > 0) ds.botJumpCd--;
+		if (ds.botAttackCd > 0) ds.botAttackCd--;
+		if (ds.botShieldBreakCd > 0) ds.botShieldBreakCd--;
+		if (ds.botRangedCd > 0) ds.botRangedCd--;
+		if (ds.botWtapTicks > 0) ds.botWtapTicks--;
+		if (ds.botGuardCd > 0) ds.botGuardCd--;
+		if (ds.botGuardTicks > 0) {
+			ds.botGuardTicks--;
+			if (ds.botGuardTicks == 0) {
+				ds.botGuarding = false;
+				bot.stopUsingItem();
+			}
+		}
+
+		// Keep bot inside Colosseum walls
+		double bDistSq = (bot.getX() - (DUEL_X + 0.5)) * (bot.getX() - (DUEL_X + 0.5)) + bot.getZ() * bot.getZ();
+		if (bot.getY() < BASE_Y - 2.0 || bDistSq > 22.8 * 22.8) {
+			bot.teleportTo(arcade, DUEL_X + 0.5, BASE_Y + 1.1, 0.5, Set.of(), bot.getYRot(), 0.0f, false);
+			bot.setDeltaMovement(Vec3.ZERO);
+		}
+
+		Vec3 toPlayer = sp.position().subtract(bot.position());
+		Vec3 flat = new Vec3(toPlayer.x, 0.0, toPlayer.z);
+		double dist = Math.max(0.01, flat.length());
+		Vec3 fwd = flat.scale(1.0 / dist);
+		Vec3 right = new Vec3(-fwd.z, 0.0, fwd.x);
+		float targetYaw = (float) (-Math.atan2(fwd.x, fwd.z) * Mth.RAD_TO_DEG);
+		bot.setYRot(targetYaw);
+		bot.yHeadRot = targetYaw;
+		bot.yBodyRot = targetYaw;
+		bot.getLookControl().setLookAt(sp, 35.0f, 35.0f);
+		bot.setTarget(sp);
+
+		// 1. Tactical Retreat & Golden Apple heal (Normal/Hard/Extreme!)
+		if (ds.botRetreatTicks > 0) {
+			ds.botRetreatTicks--;
+			Vec3 away = fwd.scale(-1.0).add(right.scale(ds.botStrafeDir * 0.45)).normalize();
+			double rSpd = 0.28 + lvl * 0.015;
+			Vec3 cur = bot.getDeltaMovement();
+			bot.setDeltaMovement(Mth.lerp(0.35, cur.x, away.x * rSpd), cur.y, Mth.lerp(0.35, cur.z, away.z * rSpd));
+			if (ds.botRetreatTicks % 7 == 0) {
+				arcade.playSound(null, bot.blockPosition(), SoundEvents.GENERIC_EAT.value(), SoundSource.HOSTILE, 0.9f, 1.0f);
+				arcade.sendParticles(ParticleTypes.HEART, bot.getX(), bot.getY() + 1.8, bot.getZ(), 2, 0.25, 0.2, 0.25, 0.02);
+			}
+			if (ds.botRetreatTicks == 0) {
+				bot.heal(10.0f);
+				bot.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 20 * 15, 0, false, false, false));
+				bot.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 0, false, false, false));
+				arcade.playSound(null, bot.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.HOSTILE, 1.0f, 1.0f);
+				arcade.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, bot.getX(), bot.getY() + 1.2, bot.getZ(), 8, 0.3, 0.3, 0.3, 0.08);
+				setDuelBotHeldWeapon(bot, ds, 0);
+			}
+			return;
+		}
+		if (lvl >= 2 && ds.botHealCharges > 0 && ds.botSwapCd <= 0 && bot.getHealth() < bot.getMaxHealth() * 0.45f) {
+			ds.botHealCharges--;
+			ds.botSwapCd = lvl >= 4 ? 120 : 180;
+			ds.botRetreatTicks = lvl >= 4 ? 22 : 28;
+			ds.botStrafeDir = arcade.getRandom().nextBoolean() ? 1 : -1;
+			setDuelBotHeldWeapon(bot, ds, 3);
+			if (bot.onGround()) bot.setDeltaMovement(bot.getDeltaMovement().add(fwd.scale(-0.35)));
+			return;
+		}
+
+		// 2. Dynamic strafe direction switching + Arrow Dodge!
+		if (ds.botStrafeTimer <= 0) {
+			ds.botStrafeDir = arcade.getRandom().nextBoolean() ? 1 : -1;
+			ds.botStrafeTimer = switch (lvl) {
+				case 4 -> 14 + arcade.getRandom().nextInt(14);
+				case 3 -> 18 + arcade.getRandom().nextInt(18);
+				case 2 -> 28 + arcade.getRandom().nextInt(22);
+				default -> 40 + arcade.getRandom().nextInt(25);
+			};
+		} else {
+			ds.botStrafeTimer--;
+		}
+		boolean playerDrawingBow = sp.isUsingItem() && (sp.getUseItem().is(Items.BOW) || sp.getUseItem().is(Items.CROSSBOW));
+		if (playerDrawingBow && lvl >= 2 && ds.elapsed % 12 == 0) {
+			ds.botStrafeDir = -ds.botStrafeDir;
+		}
+
+		// 3. Reactive Shield Guard against arrows or right after combo (Hard/Extreme!)
+		boolean canShield = bot.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD);
+		if (canShield && lvl >= 3 && !ds.botGuarding && ds.botGuardCd <= 0) {
+			if ((playerDrawingBow && dist > 3.5) || (ds.botWtapTicks > 6 && dist < 4.5 && arcade.getRandom().nextInt(4) == 0)) {
+				ds.botGuarding = true;
+				ds.botGuardTicks = playerDrawingBow ? 22 : 14;
+				ds.botGuardCd = lvl >= 4 ? 55 : 85;
+				bot.startUsingItem(InteractionHand.OFF_HAND);
+			}
+		}
+
+		// 4. Ranged / Bow switching for Archer, Classic & Ranged kits!
+		boolean isRangedKit = "archer".equals(ds.fighter) || "ranged".equals(ds.kit) || "classic".equals(ds.kit);
+		boolean preferBow = ("archer".equals(ds.fighter) || "ranged".equals(ds.kit)) ? dist > 4.2 : ("classic".equals(ds.kit) && dist > 7.5);
+		if (isRangedKit && preferBow && lvl >= 2) {
+			setDuelBotHeldWeapon(bot, ds, 1);
+			// Kite & dodge while firing arrows with lead prediction!
+			double moveFwd = dist < 6.5 ? -0.65 : (dist > 13.5 ? 0.85 : 0.0);
+			double strafeWt = lvl >= 4 ? 0.95 : 0.72;
+			Vec3 wish = fwd.scale(moveFwd).add(right.scale(ds.botStrafeDir * strafeWt));
+			if (wish.lengthSqr() > 1e-4) wish = wish.normalize();
+			double spd = 0.25 + lvl * 0.015;
+			Vec3 cur = bot.getDeltaMovement();
+			bot.setDeltaMovement(Mth.lerp(0.30, cur.x, wish.x * spd), cur.y, Mth.lerp(0.30, cur.z, wish.z * spd));
+
+			if (ds.botRangedCd <= 0 && bot.hasLineOfSight(sp)) {
+				ds.botRangedCd = switch (lvl) {
+					case 4 -> 24;
+					case 3 -> 32;
+					default -> 44;
+				};
+				Arrow arrow = EntityTypes.ARROW.create(arcade, EntitySpawnReason.EVENT);
+				if (arrow != null) {
+					arrow.setOwner(bot);
+					arrow.setPos(bot.getX(), bot.getEyeY() - 0.1, bot.getZ());
+					double flightT = dist / 2.2;
+					double tx = sp.getX() + sp.getDeltaMovement().x * flightT * (lvl >= 3 ? 0.9 : 0.3);
+					double ty = sp.getY(0.55) + dist * 0.075;
+					double tz = sp.getZ() + sp.getDeltaMovement().z * flightT * (lvl >= 3 ? 0.9 : 0.3);
+					Vec3 shot = new Vec3(tx - arrow.getX(), ty - arrow.getY(), tz - arrow.getZ()).normalize();
+					float spread = lvl >= 4 ? 1.2f : (lvl >= 3 ? 2.4f : 4.2f);
+					arrow.shoot(shot.x, shot.y, shot.z, 2.2f, spread);
+					arrow.setBaseDamage(2.5 + lvl * 0.5);
+					arcade.addFreshEntity(arrow);
+					arcade.playSound(null, bot.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.HOSTILE, 1.0f, 1.0f);
+				}
+			}
+			return;
+		}
+
+		// 5. Melee Smart Movement: Circle-Strafing, W-Tap Spacing & Timed Jump-Crits!
+		boolean playerBlocking = sp.isBlocking();
+		if (playerBlocking && lvl >= 2 && ds.botShieldBreakCd <= 0 && dist <= 3.8) {
+			setDuelBotHeldWeapon(bot, ds, 2); // Equip matching Axe to break player's shield!
+		} else {
+			setDuelBotHeldWeapon(bot, ds, 0);
+		}
+
+		double strafeAmt = switch (lvl) {
+			case 4 -> 0.92;
+			case 3 -> 0.72;
+			case 2 -> 0.48;
+			default -> 0.18;
+		};
+		double fwdAmt;
+		if (ds.botWtapTicks > 0) {
+			fwdAmt = -0.35; // Crisp W-tap micro backstep for knockback combo!
+		} else if (dist > 3.1) {
+			fwdAmt = 1.0;
+		} else if (dist < 1.9) {
+			fwdAmt = -0.45;
+		} else {
+			fwdAmt = 0.25;
+		}
+		Vec3 wish = fwd.scale(fwdAmt).add(right.scale(ds.botStrafeDir * strafeAmt));
+		if (wish.lengthSqr() > 1e-4) wish = wish.normalize();
+		double baseSpd = 0.23 + lvl * 0.022 + ("ninja".equals(ds.fighter) ? 0.03 : 0.0);
+		if (ds.botGuarding) baseSpd *= 0.6;
+		Vec3 cur = bot.getDeltaMovement();
+		double vy = cur.y;
+		// Jump-Crit approach!
+		if (lvl >= 2 && dist >= 2.3 && dist <= 4.7 && bot.onGround() && ds.botJumpCd <= 0 && !ds.botGuarding && ds.botWtapTicks <= 0) {
+			int critChance = lvl >= 4 ? 2 : (lvl >= 3 ? 3 : 6);
+			if (arcade.getRandom().nextInt(critChance) == 0) {
+				vy = 0.42;
+				ds.botJumpCd = lvl >= 4 ? 24 : (lvl >= 3 ? 34 : 50);
+			}
+		}
+		bot.setDeltaMovement(Mth.lerp(0.38, cur.x, wish.x * baseSpd), vy, Mth.lerp(0.38, cur.z, wish.z * baseSpd));
+
+		// 6. Active Melee Attack: Shield-Break + Jump-Crits!
+		if (dist <= 3.35 && ds.botAttackCd <= 0 && !ds.botGuarding && bot.hasLineOfSight(sp)) {
+			if (playerBlocking && lvl >= 2 && ds.botShieldBreakCd <= 0) {
+				// REAL Axe Shield-Break!
+				setDuelBotHeldWeapon(bot, ds, 2);
+				sp.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), lvl >= 4 ? 95 : 70);
+				sp.stopUsingItem();
+				ds.botShieldBreakCd = lvl >= 4 ? 55 : 85;
+				ds.botAttackCd = lvl >= 4 ? 10 : 14;
+				arcade.playSound(null, sp.blockPosition(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.2f, 1.0f);
+				arcade.sendParticles(ParticleTypes.CRIT, sp.getX(), sp.getY() + 1.1, sp.getZ(), 10, 0.3, 0.3, 0.3, 0.15);
+				sp.sendOverlayMessage(Component.literal("§c§l⚔ ТВОЙ ЩИТ ПРОБИТ ТОПОРОМ!"));
+				return;
+			}
+			boolean isCrit = !bot.onGround() && bot.getDeltaMovement().y < -0.04;
+			double dmg = 3.0 + lvl * 1.1 + ("berserk".equals(ds.fighter) ? 1.0 : 0.0);
+			if (isCrit) dmg *= 1.45;
+			sp.hurtServer(arcade, arcade.damageSources().mobAttack(bot), (float) dmg);
+			if (isCrit) {
+				arcade.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.1f, 1.05f);
+				arcade.sendParticles(ParticleTypes.CRIT, sp.getX(), sp.getY() + 1.2, sp.getZ(), 12, 0.3, 0.3, 0.3, 0.18);
+			} else {
+				arcade.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.9f, 1.0f);
+			}
+			sp.push(fwd.x * (lvl >= 4 ? 0.38 : 0.28), 0.14, fwd.z * (lvl >= 4 ? 0.38 : 0.28));
+			ds.botAttackCd = switch (lvl) {
+				case 4 -> 11;
+				case 3 -> 14;
+				case 2 -> 18;
+				default -> 24;
+			};
+			if (lvl >= 3) ds.botWtapTicks = 7; // Crisp W-tap after hit!
+		}
+	}
+
+	private static void setDuelBotHeldWeapon(Mob bot, DuelSession ds, int mode) {
+		if (ds.botWeaponMode == mode) return;
+		ds.botWeaponMode = mode;
+		int armorTier = switch (ds.kit) {
+			case "netherite" -> 3;
+			case "axe" -> ds.diffLevel >= 3 ? 2 : 1;
+			case "iron_pure", "ranged" -> 1;
+			default -> ds.diffLevel >= 4 ? 3 : (ds.diffLevel >= 3 ? 2 : 1);
+		};
+		Item item = switch (mode) {
+			case 1 -> Items.BOW;
+			case 2 -> armorTier >= 3 ? Items.NETHERITE_AXE : (armorTier == 2 ? Items.DIAMOND_AXE : Items.IRON_AXE);
+			case 3 -> Items.GOLDEN_APPLE;
+			default -> ("axe".equals(ds.kit) || "berserk".equals(ds.fighter))
+					? (armorTier >= 3 ? Items.NETHERITE_AXE : (armorTier == 2 ? Items.DIAMOND_AXE : Items.IRON_AXE))
+					: (armorTier >= 3 ? Items.NETHERITE_SWORD : (armorTier == 2 ? Items.DIAMOND_SWORD : Items.IRON_SWORD));
+		};
+		bot.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
 	}
 
 	private static void tickRace(MinecraftServer server, ServerLevel arcade) {
@@ -2458,10 +2786,18 @@ public final class ArcadeExpansionManager {
 			return;
 		}
 
-		ss.activeEnemies.removeIf(eid -> {
+		// Clean up dead/missing enemies AND guarantee coin rewards if any death bypassed AFTER_DEATH!
+		List<UUID> vanished = new ArrayList<>();
+		for (UUID eid : ss.activeEnemies) {
 			Entity e = arcade.getEntity(eid);
-			return e == null || !e.isAlive();
-		});
+			if (e == null || !e.isAlive()) {
+				if (e != null && !ss.rewardedEnemies.contains(eid)) {
+					rewardSiegeEnemyKill(ss, e, null, server);
+				}
+				vanished.add(eid);
+			}
+		}
+		ss.activeEnemies.removeAll(vanished);
 
 		if (ss.inBreak) {
 			ss.breakTicks--;
@@ -2482,6 +2818,7 @@ public final class ArcadeExpansionManager {
 			ss.wavesCleared = ss.wave;
 			ss.inBreak = true;
 			ss.breakTicks = 440; // 22s shop break!
+			ss.enemiesGlowing = false;
 			for (UUID uid : ss.players) {
 				if (ss.eliminated.contains(uid)) continue;
 				ServerPlayer sp = server.getPlayerList().getPlayer(uid);
@@ -2489,7 +2826,47 @@ public final class ArcadeExpansionManager {
 					int bonusCoins = 25 + ss.wave * 10;
 					ss.coins.merge(uid, bonusCoins, Integer::sum);
 					sp.sendSystemMessage(Component.literal("§a§l[ВОЛНА " + ss.wave + " ПРОЙДЕНА!] §e+" + bonusCoins
-							+ " монет §7| Покупай снаряжение у §6§lТорговца Арены (ПКМ)§7 в палатке!"));
+							+ " монет §7| Баланс: §6" + ss.coins.getOrDefault(uid, 0) + " §7• Магазин: §6Торговец (ПКМ)"));
+				}
+			}
+		} else {
+			long now = arcade.getGameTime();
+			// Auto-glow ALL remaining enemies after 5 seconds (100 ticks) with ZERO hits exchanged!
+			boolean shouldGlow = (now - ss.lastCombatTick) >= 100L;
+			if (shouldGlow && !ss.enemiesGlowing) {
+				setSiegeEnemiesGlow(arcade, ss, true);
+				for (UUID uid : ss.players) {
+					if (ss.eliminated.contains(uid)) continue;
+					ServerPlayer sp = server.getPlayerList().getPlayer(uid);
+					if (sp != null) {
+						sp.sendOverlayMessage(Component.literal("§e§l[ПОДСВЕТКА] §f5 сек без боя — враги подсвечены! (§e" + ss.activeEnemies.size() + "§f)"));
+					}
+				}
+			}
+			// Every 10 ticks: force aggressive target + pathfinding, prevent sunlight burning & wall escapes!
+			if (now % 10L == 0L) {
+				for (UUID eid : ss.activeEnemies) {
+					if (!(arcade.getEntity(eid) instanceof Mob mob) || !mob.isAlive()) continue;
+					if (mob.isOnFire() && mob.getLastHurtByMob() == null) {
+						mob.clearFire();
+					}
+					double mdx = mob.getX() - (SIEGE_X + 0.5);
+					double mdz = mob.getZ();
+					double mDist = Math.hypot(mdx, mdz);
+					if (mob.getY() > BASE_Y + 6.5 || mDist > 35.5) {
+						double pull = 28.0 / Math.max(1.0, mDist);
+						mob.teleportTo(arcade, SIEGE_X + 0.5 + mdx * pull, BASE_Y + 1.1, mdz * pull, Set.of(), mob.getYRot(), 0.0f, false);
+						mob.setDeltaMovement(Vec3.ZERO);
+					}
+					ServerPlayer nearest = findNearestSiegePlayer(server, ss, mob);
+					if (nearest != null) {
+						mob.setTarget(nearest);
+						mob.setAggressive(true);
+						double pDistSq = mob.distanceToSqr(nearest);
+						if (mob.getNavigation().isDone() || pDistSq > 16.0 || shouldGlow) {
+							mob.getNavigation().moveTo(nearest, (shouldGlow || pDistSq > 196.0) ? 1.35 : 1.18);
+						}
+					}
 				}
 			}
 		}

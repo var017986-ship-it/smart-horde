@@ -148,7 +148,7 @@ public class AutoTurretEntity extends PathfinderMob {
 		Vec3 to = aim.subtract(gunOrigin);
 		double horiz = Math.max(0.001, Math.hypot(to.x, to.z));
 		float desiredYaw = (float) (-Math.atan2(to.x, to.z) * (180.0 / Math.PI));
-		float desiredPitch = (float) Mth.clamp(-Math.atan2(to.y, horiz) * (180.0 / Math.PI), -50.0, 45.0);
+		float desiredPitch = (float) Mth.clamp(-Math.atan2(to.y, horiz) * (180.0 / Math.PI), -70.0, 55.0);
 
 		float curYaw = Mth.approachDegrees(getTurretHeadYaw(), desiredYaw, 18.0f);
 		float curPitch = Mth.approach(getTurretHeadPitch(), desiredPitch, 14.0f);

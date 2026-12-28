@@ -31,4 +31,12 @@ public final class ClientPowersState {
 	public static boolean isBerserk(int entityId) { return BERSERK.getOrDefault(entityId, false); }
 	public static boolean isSuitActive(int entityId) { return SUIT_ACTIVE.getOrDefault(entityId, false); }
 	public static int getHostVariant(int entityId) { return HOST_VARIANTS.getOrDefault(entityId, -1); }
+
+	public static void clear() {
+		SYMBIOTE.clear();
+		SPIDER.clear();
+		BERSERK.clear();
+		SUIT_ACTIVE.clear();
+		HOST_VARIANTS.clear();
+	}
 }
