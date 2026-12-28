@@ -8,6 +8,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class ModConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -109,6 +111,28 @@ public final class ModConfig {
 	public double cowStampedeChance = 0.25;
 	public boolean enableBedNightmare = true;
 	public boolean enableCaveEchoes = true;
+
+	// Arcade (first slice: solo TNT Run with item wagers)
+	public boolean enableArcade = true;
+	/** Plain-item allowlist: namespaced item id -> integer price used for wager/prize ratio checks. */
+	public Map<String, Integer> arcadeItemPrices = defaultArcadeItemPrices();
+	/** Maximum count of one allowlisted item accepted in a single wager or prize offer. */
+	public int arcadeMaxOfferCount = 32;
+	/** Unconfirmed PREPARED sessions are cancelled automatically after this many seconds. */
+	public int arcadePrepareTimeoutSeconds = 120;
+	/** Waiting-pad pause (after arena build, before round starts) in seconds. */
+	public int arcadeWaitingSeconds = 4;
+
+	public static Map<String, Integer> defaultArcadeItemPrices() {
+		Map<String, Integer> m = new LinkedHashMap<>();
+		m.put("minecraft:cooked_beef", 1);
+		m.put("minecraft:iron_ingot", 3);
+		m.put("minecraft:gold_ingot", 5);
+		m.put("minecraft:emerald", 8);
+		m.put("minecraft:diamond", 20);
+		m.put("minecraft:netherite_ingot", 50);
+		return m;
+	}
 
 	public static void load() {
 		try {

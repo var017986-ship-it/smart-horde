@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.smarthorde.SmartHordeMod;
+import com.smarthorde.arcade.ArcadeManager;
 import com.smarthorde.entity.TurretDroneEntity;
 import com.smarthorde.network.OpenModeMenuPayload;
 import com.smarthorde.network.SelectModePayload;
@@ -73,7 +74,8 @@ public final class GameModeManager {
 	public enum Mode {
 		HUB("hub", "Хаб"),
 		FUN("fun", "Обычный / Приколы"),
-		FULL("full", "С дополнениями");
+		FULL("full", "С дополнениями"),
+		ARCADE("arcade", "Аркада");
 
 		public final String id;
 		public final String labelRu;
@@ -88,12 +90,14 @@ public final class GameModeManager {
 			return switch (s.toLowerCase()) {
 				case "fun", "classic", "normal" -> FUN;
 				case "full", "addons", "mod", "apocalypse" -> FULL;
+				case "arcade" -> ARCADE;
 				default -> HUB;
 			};
 		}
 	}
 
 	public static final ResourceKey<Level> HUB_DIM = ResourceKey.create(Registries.DIMENSION, SmartHordeMod.id("hub"));
+	public static final ResourceKey<Level> ARCADEDIM = ResourceKey.create(Registries.DIMENSION, SmartHordeMod.id("arcade"));
 	public static final ResourceKey<Level> FUN_OVERWORLD = ResourceKey.create(Registries.DIMENSION, SmartHordeMod.id("fun_overworld"));
 	public static final ResourceKey<Level> FUN_NETHER = ResourceKey.create(Registries.DIMENSION, SmartHordeMod.id("fun_nether"));
 	public static final ResourceKey<Level> FUN_END = ResourceKey.create(Registries.DIMENSION, SmartHordeMod.id("fun_end"));
@@ -131,6 +135,7 @@ public final class GameModeManager {
 	private static final Map<UUID, Long> PENDING_HUB_JOIN = new HashMap<>();
 	private static final Map<UUID, Long> PENDING_MENU_TICK = new HashMap<>();
 	private static final Map<UUID, Boolean> PENDING_MENU_FIRST = new HashMap<>();
+	private static final Map<UUID, Long> ARCADEPAD_COOLDOWNS = new HashMap<>();
 
 	private GameModeManager() {}
 
@@ -140,18 +145,28 @@ public final class GameModeManager {
 		PENDING_HUB_JOIN.clear();
 		PENDING_MENU_TICK.clear();
 		PENDING_MENU_FIRST.clear();
+		ARCADEPAD_COOLDOWNS.clear();
 	}
 
 	public static Mode getMode(Level level) {
 		if (level == null) return Mode.FULL;
 		ResourceKey<Level> dim = level.dimension();
 		if (dim.equals(HUB_DIM)) return Mode.HUB;
+		if (dim.equals(ARCADEDIM)) return Mode.ARCADE;
 		if (dim.equals(FUN_OVERWORLD) || dim.equals(FUN_NETHER) || dim.equals(FUN_END)) return Mode.FUN;
 		return Mode.FULL;
 	}
 
 	public static boolean isHub(Level level) {
 		return level != null && level.dimension().equals(HUB_DIM);
+	}
+
+	public static boolean isArcade(Level level) {
+		return level != null && level.dimension().equals(ARCADEDIM);
+	}
+
+	public static boolean isProtectedLobby(Level level) {
+		return isHub(level) || isArcade(level);
 	}
 
 	public static boolean isFunMode(Level level) {
@@ -168,40 +183,51 @@ public final class GameModeManager {
 	}
 
 	public static void init() {
-		// Hub protection: block breaking/placing inside Hub lobby
-		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> !isHub(world));
+		// Hub / Arcade protection: block breaking/placing/interacting inside protected lobbies
+		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> !isProtectedLobby(world));
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) ->
-				isHub(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+				isProtectedLobby(world) ? InteractionResult.FAIL : InteractionResult.PASS);
 		UseBlockCallback.EVENT.register((player, world, hand, hit) ->
-				isHub(world) && !player.isCreative() ? InteractionResult.FAIL : InteractionResult.PASS);
+				isArcade(world) || (isHub(world) && !player.isCreative()) ? InteractionResult.FAIL : InteractionResult.PASS);
 
 		// Networking: Client selected mode from GUI
 		ServerPlayNetworking.registerGlobalReceiver(SelectModePayload.TYPE, (payload, ctx) -> {
 			ServerPlayer sp = ctx.player();
 			ctx.server().execute(() -> {
 				Mode target = Mode.byId(payload.mode());
+				if (target == Mode.ARCADE) return; // arcade is entered only through the validated menu
 				switchMode(ctx.server(), sp, target, true);
 			});
 		});
 
-		// Player join: migrate legacy players straight into FULL profile, place new/undecided players in HUB + open menu!
+		// Player join: recover arcade sessions first, then migrate/route as usual.
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer sp = handler.getPlayer();
-			server.execute(() -> onPlayerJoin(server, sp));
+			server.execute(() -> {
+				ArcadeManager.onPlayerJoin(server, sp);
+				onPlayerJoin(server, sp);
+			});
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer sp = handler.getPlayer();
 			PORTAL_COOLDOWNS.remove(sp.getUUID());
+			ARCADEPAD_COOLDOWNS.remove(sp.getUUID());
 			PENDING_HUB_JOIN.remove(sp.getUUID());
 			PENDING_MENU_TICK.remove(sp.getUUID());
 			PENDING_MENU_FIRST.remove(sp.getUUID());
 			Mode active = getMode(sp.level());
+			if (active == Mode.ARCADE) {
+				// NEVER save the temporary arcade playerdata into Fun/Full profiles.
+				ArcadeManager.onPlayerDisconnect(server, sp);
+				return;
+			}
 			if (active == Mode.FUN || active == Mode.FULL) {
 				PlayerRecord rec = getRecord(server, sp.getUUID());
 				saveLiveSnapshot(server, sp, rec, active);
 				saveRecords(server);
 			}
+			ArcadeManager.onPlayerDisconnect(server, sp);
 		});
 
 		// Keep respawn inside the player's active mode (never leak FUN deaths into FULL overworld!)
@@ -209,7 +235,9 @@ public final class GameModeManager {
 			MinecraftServer server = newPlayer.level().getServer();
 			PlayerRecord rec = getRecord(server, newPlayer.getUUID());
 			Mode intended = Mode.byId(rec.currentMode);
-			if (intended == Mode.HUB) {
+			if (intended == Mode.ARCADE || ArcadeManager.hasUnfinishedSession(server, newPlayer.getUUID())) {
+				ArcadeManager.onPlayerRespawn(server, oldPlayer, newPlayer);
+			} else if (intended == Mode.HUB) {
 				sendToHubRaw(server, newPlayer);
 			} else if (intended == Mode.FUN && isFullMode(newPlayer.level())) {
 				ServerLevel funOver = server.getLevel(FUN_OVERWORLD);
@@ -250,6 +278,11 @@ public final class GameModeManager {
 						return 1;
 					}))
 			);
+			dispatcher.register(Commands.literal("arcade").executes(ctx -> {
+				ServerPlayer sp = ctx.getSource().getPlayerOrException();
+				ArcadeManager.openMenuRequest(ctx.getSource().getServer(), sp);
+				return 1;
+			}));
 		});
 
 		// Enforce keep_inventory = true across ALL dimensions (Full, Fun, Nether, End, Hub) and prebuild Hub!
@@ -260,6 +293,7 @@ public final class GameModeManager {
 			ServerLevel hub = server.getLevel(HUB_DIM);
 			if (hub != null) {
 				HubWorldBuilder.ensureBuilt(hub);
+				HubWorldBuilder.ensureArcadeEntrance(hub);
 			}
 		});
 
@@ -294,10 +328,17 @@ public final class GameModeManager {
 		}
 
 		Mode saved = Mode.byId(rec.currentMode);
+		boolean arcadePending = ArcadeManager.hasUnfinishedSession(server, sp.getUUID());
+		if (saved == Mode.ARCADE) {
+			// Recovery is owned by ArcadeManager; never apply Fun/Full powers to temporary arcade state.
+			return;
+		}
 		if (saved == Mode.HUB || isHub(sp.level())) {
 			PENDING_HUB_JOIN.put(sp.getUUID(), server.overworld().getGameTime() + 4L);
-			PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 26L);
-			PENDING_MENU_FIRST.put(sp.getUUID(), !rec.everChoseMode);
+			if (!arcadePending) {
+				PENDING_MENU_TICK.put(sp.getUUID(), server.overworld().getGameTime() + 26L);
+				PENDING_MENU_FIRST.put(sp.getUUID(), !rec.everChoseMode);
+			}
 		} else if (saved == Mode.FUN) {
 			SymbiotePlayerManager.neutralizeForNonFull(sp);
 			DroneSlotManager.syncTo(sp.level(), sp);
@@ -349,6 +390,7 @@ public final class GameModeManager {
 		if (hub.players().isEmpty()) return;
 
 		HubWorldBuilder.ensureBuilt(hub);
+		HubWorldBuilder.ensureArcadeEntrance(hub);
 		HubWorldBuilder.tickParticles(hub);
 
 		List<java.util.AbstractMap.SimpleEntry<ServerPlayer, Mode>> pendingSwitches = null;
@@ -370,17 +412,25 @@ public final class GameModeManager {
 			}
 
 			long cd = PORTAL_COOLDOWNS.getOrDefault(sp.getUUID(), 0L);
-			if (gt < cd) continue;
-
 			Vec3 pos = sp.position();
-			if (HubWorldBuilder.FUN_PORTAL_BOX.contains(pos)) {
-				PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
-				if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
-				pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FUN));
-			} else if (HubWorldBuilder.FULL_PORTAL_BOX.contains(pos)) {
-				PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
-				if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
-				pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FULL));
+			if (gt >= cd) {
+				if (HubWorldBuilder.FUN_PORTAL_BOX.contains(pos)) {
+					PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
+					if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
+					pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FUN));
+					continue;
+				} else if (HubWorldBuilder.FULL_PORTAL_BOX.contains(pos)) {
+					PORTAL_COOLDOWNS.put(sp.getUUID(), gt + 60L);
+					if (pendingSwitches == null) pendingSwitches = new java.util.ArrayList<>();
+					pendingSwitches.add(new java.util.AbstractMap.SimpleEntry<>(sp, Mode.FULL));
+					continue;
+				}
+			}
+
+			long padCd = ARCADEPAD_COOLDOWNS.getOrDefault(sp.getUUID(), 0L);
+			if (gt >= padCd && HubWorldBuilder.ARCADE_PAD_BOX.contains(pos)) {
+				ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+				ArcadeManager.openMenuRequest(server, sp);
 			}
 		}
 		if (pendingSwitches != null) {
@@ -392,6 +442,9 @@ public final class GameModeManager {
 
 	public static void switchMode(MinecraftServer server, ServerPlayer sp, Mode target, boolean saveCurrent) {
 		if (sp == null || sp.isRemoved() || sp.hasDisconnected()) return;
+		if (target == null || target == Mode.ARCADE) return;
+		// Active arcade sessions must be settled/refunded/forfeited through ArcadeService first.
+		if (!ArcadeManager.beforeModeSwitch(server, sp, target)) return;
 		PlayerRecord rec = getRecord(server, sp.getUUID());
 		Mode current = getMode(sp.level());
 		if (current == target && rec.currentMode.equals(target.id)) {
@@ -401,6 +454,22 @@ public final class GameModeManager {
 				sp.sendOverlayMessage(Component.literal("§7Ты уже в режиме: §f" + target.labelRu));
 			}
 			return;
+		}
+
+		// After an arcade session the live profile may already be restored while the player is
+		// still physically inside the temporary arcade dimension (deferred exit not run yet).
+		// Persist that restored live profile into its source mode snapshot before switching away.
+		if (current == Mode.ARCADE && (rec.currentMode.equals(Mode.FUN.id) || rec.currentMode.equals(Mode.FULL.id))) {
+			Mode restoredSource = Mode.byId(rec.currentMode);
+			if (restoredSource == Mode.FUN || restoredSource == Mode.FULL) {
+				// The player is still physically in the temporary arcade dimension while the restored
+				// live inventory already belongs to the source mode. Persist only the inventory/ender
+				// contents; the restored source snapshot metadata (dimension/coords/stats) was imported
+				// from the escrow snapshot during restoreOriginal and must not be overwritten with the
+				// arcade waiting-pad position.
+				saveInventoryNbt(server, sp.level(), sp, restoredSource);
+				saveRecords(server);
+			}
 		}
 
 		// Stop riding anything before cross-world mode switch
@@ -500,7 +569,7 @@ public final class GameModeManager {
 		}
 	}
 
-	private static void sendToHubRaw(MinecraftServer server, ServerPlayer sp) {
+	public static void sendToHubRaw(MinecraftServer server, ServerPlayer sp) {
 		ServerLevel hub = server.getLevel(HUB_DIM);
 		if (hub == null) return;
 		HubWorldBuilder.ensureBuilt(hub);
@@ -515,7 +584,7 @@ public final class GameModeManager {
 		sp.inventoryMenu.broadcastChanges();
 	}
 
-	private static void clearLivePlayerState(ServerPlayer sp) {
+	public static void clearLivePlayerState(ServerPlayer sp) {
 		sp.getInventory().clearContent();
 		sp.getEnderChestInventory().clearContent();
 		sp.containerMenu.setCarried(ItemStack.EMPTY);
@@ -552,7 +621,7 @@ public final class GameModeManager {
 		return new BlockPos(x, y, z);
 	}
 
-	private static GameType parseGameMode(String name) {
+	public static GameType parseGameMode(String name) {
 		if (name == null) return GameType.SURVIVAL;
 		return switch (name.toLowerCase()) {
 			case "creative" -> GameType.CREATIVE;
@@ -582,7 +651,7 @@ public final class GameModeManager {
 		saveInventoryNbt(server, sp.level(), sp, mode);
 	}
 
-	private static Path profileNbtPath(MinecraftServer server, UUID uuid, Mode mode) {
+	public static Path profileNbtPath(MinecraftServer server, UUID uuid, Mode mode) {
 		return server.getWorldPath(LevelResource.DATA)
 				.resolve("smarthorde_profiles")
 				.resolve(uuid + "_" + mode.id + ".nbt");
@@ -662,6 +731,119 @@ public final class GameModeManager {
 		} catch (Exception e) {
 			SmartHordeMod.LOGGER.warn("Failed to load profile NBT for {} ({})", sp.getUUID(), mode.id, e);
 		}
+	}
+
+	public static String getCurrentModeId(MinecraftServer server, UUID uuid) {
+		return getRecord(server, uuid).currentMode;
+	}
+
+	/** Exports the saved Fun/Full snapshot metadata so the arcade escrow can snapshot it durably. */
+	public static CompoundTag exportModeSnapshotMeta(MinecraftServer server, UUID uuid, Mode mode) {
+		if (mode != Mode.FUN && mode != Mode.FULL) return null;
+		PlayerRecord rec = getRecord(server, uuid);
+		ModeSnapshot snap = mode == Mode.FULL ? rec.full : rec.fun;
+		CompoundTag tag = new CompoundTag();
+		tag.putBoolean("initialized", snap.initialized);
+		tag.putString("dim", snap.dim);
+		tag.putDouble("x", snap.x);
+		tag.putDouble("y", snap.y);
+		tag.putDouble("z", snap.z);
+		tag.putFloat("yaw", snap.yaw);
+		tag.putFloat("pitch", snap.pitch);
+		tag.putString("gameMode", snap.gameMode);
+		tag.putFloat("health", snap.health);
+		tag.putInt("food", snap.food);
+		tag.putFloat("saturation", snap.saturation);
+		tag.putInt("xpLevel", snap.xpLevel);
+		tag.putInt("xpTotal", snap.xpTotal);
+		tag.putFloat("xpProgress", snap.xpProgress);
+		return tag;
+	}
+
+	/** Restores saved Fun/Full snapshot metadata from an arcade escrow snapshot. */
+	public static boolean importModeSnapshotMeta(MinecraftServer server, UUID uuid, Mode mode, CompoundTag tag) {
+		if (mode != Mode.FUN && mode != Mode.FULL || tag == null) return false;
+		PlayerRecord rec = getRecord(server, uuid);
+		ModeSnapshot snap = mode == Mode.FULL ? rec.full : rec.fun;
+		snap.initialized = tag.getBooleanOr("initialized", false);
+		snap.dim = tag.getStringOr("dim", "minecraft:overworld");
+		snap.x = tag.getDoubleOr("x", 0.5);
+		snap.y = tag.getDoubleOr("y", 70.0);
+		snap.z = tag.getDoubleOr("z", 0.5);
+		snap.yaw = tag.getFloatOr("yaw", 0.0f);
+		snap.pitch = tag.getFloatOr("pitch", 0.0f);
+		snap.gameMode = tag.getStringOr("gameMode", "survival");
+		snap.health = tag.getFloatOr("health", 20.0f);
+		snap.food = tag.getIntOr("food", 20);
+		snap.saturation = tag.getFloatOr("saturation", 5.0f);
+		snap.xpLevel = tag.getIntOr("xpLevel", 0);
+		snap.xpTotal = tag.getIntOr("xpTotal", 0);
+		snap.xpProgress = tag.getFloatOr("xpProgress", 0.0f);
+		saveRecords(server);
+		return true;
+	}
+
+	public static void setCurrentModeId(MinecraftServer server, UUID uuid, Mode mode) {
+		PlayerRecord rec = getRecord(server, uuid);
+		rec.currentMode = mode.id;
+		saveRecords(server);
+	}
+
+	public static void markModeChosen(MinecraftServer server, UUID uuid) {
+		PlayerRecord rec = getRecord(server, uuid);
+		rec.everChoseMode = true;
+		saveRecords(server);
+	}
+
+	/**
+	 * Moves an online player into the isolated arcade waiting pad with a clean temporary profile.
+	 * HUB-origin sessions keep rec.currentMode="hub" and edit the saved source profile; LIVE-origin
+	 * sessions mark rec.currentMode="arcade" so join/disconnect can never persist arcade items into
+	 * Fun/Full.
+	 */
+	public static void beginArcade(ServerPlayer sp, double x, double y, double z, boolean liveOrigin) {
+		MinecraftServer server = sp.level().getServer();
+		if (server == null) return;
+		ServerLevel arcade = server.getLevel(ARCADEDIM);
+		if (arcade == null) return;
+		PlayerRecord rec = getRecord(server, sp.getUUID());
+		rec.currentMode = liveOrigin ? Mode.ARCADE.id : Mode.HUB.id;
+		saveRecords(server);
+
+		sp.stopRiding();
+		discardPlayerDrones(server, sp.getUUID());
+		SymbiotePlayerManager.neutralizeForNonFull(sp);
+		clearLivePlayerState(sp);
+		sp.setGameMode(GameType.ADVENTURE);
+		sp.setHealth(sp.getMaxHealth());
+		sp.getFoodData().setFoodLevel(20);
+		sp.getFoodData().setSaturation(5.0f);
+		sp.setExperienceLevels(0);
+		sp.setExperiencePoints(0);
+		sp.experienceProgress = 0.0f;
+		sp.totalExperience = 0;
+		sp.resetFallDistance();
+		sp.teleportTo(arcade, x, y, z, Set.of(), 0.0f, 0.0f, false);
+		sp.inventoryMenu.broadcastChanges();
+	}
+
+	/** Returns an online arcade player to the Hub with a clean Hub profile. */
+	public static void returnToHubFromArcade(MinecraftServer server, ServerPlayer sp) {
+		setCurrentModeId(server, sp.getUUID(), Mode.HUB);
+		sendToHubRaw(server, sp);
+	}
+
+	/** Resolves the destination level for a saved Fun/Full profile dimension, with a safe fallback. */
+	public static ServerLevel resolveSourceLevel(MinecraftServer server, Mode sourceMode, String dimId) {
+		Mode target = sourceMode == Mode.FUN ? Mode.FUN : Mode.FULL;
+		if (dimId != null) {
+			try {
+				ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimId));
+				ServerLevel sl = server.getLevel(key);
+				if (sl != null && getMode(sl) == target) return sl;
+			} catch (Exception ignored) {}
+		}
+		return target == Mode.FUN ? server.getLevel(FUN_OVERWORLD) : server.overworld();
 	}
 
 	private static String worldKey(MinecraftServer server) {

@@ -107,6 +107,7 @@ public class SmartHordeMod implements ModInitializer {
 		registerMobEnhancementsAndVariants();
 		ShowcaseBuilder.init();
 		GameModeManager.init();
+		com.smarthorde.arcade.ArcadeManager.init();
 
 		// Rare natural spawn of the colossal Kraken in deep oceans
 		BiomeModifications.addSpawn(
@@ -171,6 +172,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.entity.SymbioteEntity.GLOBAL_INFECTION_KILLS = 0;
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
+			com.smarthorde.arcade.ArcadeManager.clear();
 			GameModeManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
@@ -298,8 +300,9 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerFriendlyFireBlock() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-			// Hub lobby is completely invulnerable (no PvP, fall, or void damage)
-			if (GameModeManager.isHub(entity.level())) {
+			// Protected lobbies (Hub and the temporary Arcade dimension) are completely invulnerable
+			// (no PvP, fall, void or environmental damage).
+			if (GameModeManager.isProtectedLobby(entity.level())) {
 				return false;
 			}
 			// Symbiote 11-Variant Immunities: Arrows (Red/Toxin/Riot/Hybrid) & Full Fire (White/Scorn)
@@ -534,7 +537,7 @@ public class SmartHordeMod implements ModInitializer {
 				return;
 			}
 			// BUTCHER KNIFE harvests 1-3 stackable Mob Limbs from killed monsters in BOTH playable modes!
-			if (!GameModeManager.isHub(serverLevel)
+			if (!GameModeManager.isProtectedLobby(serverLevel)
 					&& damageSource.getEntity() instanceof Player killer
 					&& killer.getMainHandItem().is(ModItems.BUTCHER_KNIFE)
 					&& (entity instanceof Zombie || entity instanceof Skeleton || entity instanceof Creeper || entity instanceof Mob)
@@ -734,6 +737,13 @@ public class SmartHordeMod implements ModInitializer {
 	private void registerMobEnhancementsAndVariants() {
 		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
 			if (!(world instanceof ServerLevel serverLevel)) {
+				return;
+			}
+			// In the arcade dimension: only session-owned TNT Run bots may exist; purge stray mobs.
+			if (GameModeManager.isArcade(serverLevel)) {
+				if (entity instanceof Mob && !entity.entityTags().contains(com.smarthorde.arcade.mode.TntRunMode.BOT_TAG)) {
+					serverLevel.getServer().execute(entity::discard);
+				}
 				return;
 			}
 			// In HUB: purge any stray mobs immediately!

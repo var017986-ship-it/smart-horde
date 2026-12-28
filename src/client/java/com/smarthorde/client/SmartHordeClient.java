@@ -3,6 +3,7 @@ package com.smarthorde.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.smarthorde.SmartHordeMod;
 import com.smarthorde.client.renderer.AncientBuilderRenderer;
+import com.smarthorde.client.arcade.ArcadeScreen;
 import com.smarthorde.client.renderer.AutoTurretRenderer;
 import com.smarthorde.client.renderer.BackroomsStalkerRenderer;
 import com.smarthorde.client.renderer.BlackHoleRenderer;
@@ -28,6 +29,7 @@ import com.smarthorde.client.renderer.VenomHandRenderer;
 import com.smarthorde.client.renderer.WebLineRenderer;
 import com.smarthorde.client.renderer.WarCommanderRenderer;
 import com.smarthorde.network.BlizzardSyncPayload;
+import com.smarthorde.network.ArcadeStatePayload;
 import com.smarthorde.network.OpenModeMenuPayload;
 import com.smarthorde.network.PlayerPowersSyncPayload;
 import com.smarthorde.network.SymbioteHostSyncPayload;
@@ -199,6 +201,24 @@ public class SmartHordeClient implements ClientModInitializer {
 		);
 		ClientPlayNetworking.registerGlobalReceiver(OpenModeMenuPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ctx.client().gui.setScreen(new ModeSelectScreen(payload.currentMode(), payload.firstJoin())))
+		);
+		ClientPlayNetworking.registerGlobalReceiver(ArcadeStatePayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> {
+					var client = ctx.client();
+					if ("reject".equals(payload.view())) {
+						if (client.gui.screen() instanceof ArcadeScreen screen) {
+							screen.update(payload);
+						} else if (client.player != null && payload.messageKey() != null && !payload.messageKey().isBlank()) {
+							client.player.sendSystemMessage(Component.translatable(payload.messageKey()));
+						}
+						return;
+					}
+					if (client.gui.screen() instanceof ArcadeScreen screen) {
+						screen.update(payload);
+					} else {
+						client.gui.setScreen(new ArcadeScreen(payload));
+					}
+				})
 		);
 
 		SmartHordeUpdater.init();

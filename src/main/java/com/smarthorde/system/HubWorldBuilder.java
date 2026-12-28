@@ -30,6 +30,10 @@ public final class HubWorldBuilder {
 
 	public static final AABB FUN_PORTAL_BOX = new AABB(4.2, 64.5, 6.2, 8.8, 70.5, 8.9);
 	public static final AABB FULL_PORTAL_BOX = new AABB(-7.8, 64.5, 6.2, -3.2, 70.5, 8.9);
+	/** Marked arcade entrance pad beside the spawn promenade (first-slice entrance; plaza is a later slice). */
+	public static final AABB ARCADE_PAD_BOX = new AABB(4.0, 64.5, -8.0, 9.0, 67.0, -3.0);
+	private static final String ARCADE_LABEL_TAG = "smarthorde_arcade_label";
+	private static final BlockPos ARCADE_MARKER = new BlockPos(6, FLOOR_Y - 2, -6);
 
 	private static final int MIN_X = -13;
 	private static final int MAX_X = 13;
@@ -273,6 +277,58 @@ public final class HubWorldBuilder {
 		spawnHolograms(hub);
 	}
 
+	/**
+	 * Adds a small marked Arcade entrance pad to an already-built Hub without rebuilding or
+	 * relocating anything else. Guarded by its own marker so it runs once per world.
+	 */
+	public static void ensureArcadeEntrance(ServerLevel hub) {
+		if (!hub.getBlockState(ARCADE_MARKER).is(Blocks.GOLD_BLOCK)) {
+			BlockState border = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+			BlockState tileA = Blocks.CONCRETE.lightBlue().defaultBlockState();
+			BlockState tileB = Blocks.CONCRETE.cyan().defaultBlockState();
+			BlockState glow = Blocks.SEA_LANTERN.defaultBlockState();
+			for (int x = 4; x <= 8; x++) {
+				for (int z = -8; z <= -4; z++) {
+					boolean rim = x == 4 || x == 8 || z == -8 || z == -4;
+					BlockState floor;
+					if (rim) floor = border;
+					else if (x == 6 && z == -6) floor = glow;
+					else floor = ((x + z) & 1) == 0 ? tileA : tileB;
+					hub.setBlock(new BlockPos(x, FLOOR_Y, z), floor, 3);
+				}
+			}
+			// Small arcade arch at the north edge of the pad
+			BlockState pillar = Blocks.QUARTZ_PILLAR.defaultBlockState();
+			hub.setBlock(new BlockPos(5, FLOOR_Y + 1, -8), pillar, 3);
+			hub.setBlock(new BlockPos(5, FLOOR_Y + 2, -8), pillar, 3);
+			hub.setBlock(new BlockPos(7, FLOOR_Y + 1, -8), pillar, 3);
+			hub.setBlock(new BlockPos(7, FLOOR_Y + 2, -8), pillar, 3);
+			hub.setBlock(new BlockPos(6, FLOOR_Y + 3, -8), Blocks.LANTERN.defaultBlockState(), 3);
+			hub.setBlock(ARCADE_MARKER, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+		}
+		boolean hasLabel = false;
+		for (Display.TextDisplay td : hub.getEntitiesOfClass(Display.TextDisplay.class, new AABB(2, 64, -11, 11, 74, -2))) {
+			if (td.entityTags().contains(ARCADE_LABEL_TAG)) {
+				hasLabel = true;
+				break;
+			}
+		}
+		if (!hasLabel) {
+			Display.TextDisplay td = EntityTypes.TEXT_DISPLAY.create(hub, EntitySpawnReason.EVENT);
+			if (td != null) {
+				td.setPos(6.5, FLOOR_Y + 4.6, -6.5);
+				td.setText(Component.literal(
+						"§b§lАРКАДА • TNT RUN\n§7Стань на платформу или введи §f/arcade\n§7Ставка • приз • изолированная арена"));
+				td.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+				td.setLineWidth(240);
+				td.setBackgroundColor(0xBB081A2E);
+				td.setFlags(Display.TextDisplay.FLAG_SHADOW);
+				td.addTag(ARCADE_LABEL_TAG);
+				hub.addFreshEntity(td);
+			}
+		}
+	}
+
 	private static void buildChandelier(ServerLevel hub, int cx, int cz, boolean soul) {
 		BlockState chain = Blocks.IRON_CHAIN.defaultBlockState();
 		BlockState frame = soul ? Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState() : Blocks.DARK_PRISMARINE.defaultBlockState();
@@ -425,6 +481,11 @@ public final class HubWorldBuilder {
 		}
 		if (gt % 12 == 0) {
 			hub.sendParticles(ParticleTypes.PORTAL, -5.5, 67.5, 7.0, 8, 1.2, 1.4, 0.25, 0.14);
+		}
+		// Arcade pad soft cyan/red pulse
+		if (gt % 8 == 0) {
+			hub.sendParticles(new DustParticleOptions(0x35D6FF, 1.1f), 6.5, FLOOR_Y + 0.25, -5.5, 6, 1.6, 0.05, 1.6, 0.0);
+			hub.sendParticles(new DustParticleOptions(0xFF4D5E, 1.1f), 6.5, FLOOR_Y + 0.35, -5.5, 3, 1.1, 0.05, 1.1, 0.0);
 		}
 	}
 }
