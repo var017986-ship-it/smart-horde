@@ -295,6 +295,12 @@ public final class GameModeManager {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			for (ServerLevel sl : server.getAllLevels()) {
 				sl.getGameRules().set(GameRules.KEEP_INVENTORY, true, server);
+				if (isProtectedLobby(sl)) {
+					sl.getGameRules().set(GameRules.SPAWN_MOBS, false, server);
+					sl.getGameRules().set(GameRules.SPAWN_MONSTERS, false, server);
+					sl.getGameRules().set(GameRules.SPAWN_PHANTOMS, false, server);
+					sl.getGameRules().set(GameRules.SPAWN_PATROLS, false, server);
+				}
 			}
 			ServerLevel hub = server.getLevel(HUB_DIM);
 			if (hub != null) {

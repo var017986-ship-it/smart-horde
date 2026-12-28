@@ -47,7 +47,7 @@ public class SiegeShopScreen extends Screen {
 	private int tab = 0; // 0 = Gear & Food, 1 = Armor, Turret & Symbiotes
 
 	private int panelW = 396;
-	private int panelH = 238;
+	private int panelH = 200;
 	private int leftX;
 	private int topY;
 
@@ -69,52 +69,53 @@ public class SiegeShopScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		panelW = Math.min(410, Math.max(300, this.width - 14));
+		panelH = Math.min(200, Math.max(165, this.height - 8));
 		leftX = (this.width - panelW) / 2;
-		topY = Math.max(8, (this.height - panelH) / 2);
+		topY = Math.max(4, (this.height - panelH) / 2);
 
-		int bx = leftX + 12;
-		int bw = panelW - 24;
+		int bx = leftX + 10;
+		int bw = panelW - 20;
 		int half = (bw - 6) / 2;
 
 		// Category Tabs
 		this.addRenderableWidget(Button.builder(
 				Component.literal((tab == 0 ? "§a§l▶ " : "§7") + "Оружие и Еда"),
 				b -> { tab = 0; rebuildWidgets(); }
-		).bounds(bx, topY + 34, half, 18).build());
+		).bounds(bx, topY + 29, half, 17).build());
 
 		this.addRenderableWidget(Button.builder(
 				Component.literal((tab == 1 ? "§d§l▶ " : "§7") + "Броня, Турель и Симбиоты"),
 				b -> { tab = 1; rebuildWidgets(); }
-		).bounds(bx + half + 6, topY + 34, bw - half - 6, 18).build());
+		).bounds(bx + half + 6, topY + 29, bw - half - 6, 17).build());
 
 		// 2x5 offer grid
 		ShopOffer[] list = tab == 0 ? TAB_GEAR : TAB_SPECIAL;
 		int colW = (bw - 8) / 2;
-		int startY = topY + 58;
+		int startY = topY + 50;
 		for (int i = 0; i < list.length; i++) {
 			ShopOffer o = list[i];
 			int col = i % 2;
 			int row = i / 2;
 			int x = bx + col * (colW + 8);
-			int y = startY + row * 24;
+			int y = startY + row * 20;
 			boolean afford = coins >= o.cost();
 			String priceCol = afford ? "§a" : "§c";
 			Button btn = Button.builder(
 					Component.literal((afford ? "§f" : "§8") + o.name() + " " + priceCol + "[" + o.cost() + "м]"),
 					b -> ClientPlayNetworking.send(new BuySiegeItemPayload(o.key()))
-			).bounds(x, y, colW, 20).build();
+			).bounds(x, y, colW, 18).build();
 			btn.active = afford;
 			this.addRenderableWidget(btn);
 		}
 
 		// Bottom row: Radio + Close
-		int footY = topY + panelH - 26;
+		int footY = topY + panelH - 22;
 		this.addRenderableWidget(Button.builder(Component.literal("§d♪ Радио [N]"), b ->
 				this.minecraft.gui.setScreen(new ArcadeRadioScreen())
-		).bounds(bx, footY, half, 18).build());
+		).bounds(bx, footY, half, 17).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("§7Закрыть [ESC]"), b -> this.onClose())
-				.bounds(bx + half + 6, footY, bw - half - 6, 18).build());
+				.bounds(bx + half + 6, footY, bw - half - 6, 17).build());
 	}
 
 	@Override
@@ -124,9 +125,9 @@ public class SiegeShopScreen extends Screen {
 		gg.fill(leftX, topY, leftX + panelW, topY + 3, 0xFFF5B727);
 		gg.outline(leftX, topY, panelW, panelH, 0xCCF5B727);
 
-		gg.centeredText(this.font, "§6§lТОРГОВЕЦ АРЕНЫ §7• Волна §f" + Math.max(1, wave), this.width / 2, topY + 9, 0xFFFFFFFF);
+		gg.centeredText(this.font, "§6§lТОРГОВЕЦ АРЕНЫ §7• Волна §f" + Math.max(1, wave), this.width / 2, topY + 7, 0xFFFFFFFF);
 		String status = inBreak ? "§aПерерыв между волнами" : "§cИдёт бой!";
-		gg.centeredText(this.font, "§eМонеты: §6§l" + coins + "  §8|  " + status, this.width / 2, topY + 21, 0xFFFFE599);
+		gg.centeredText(this.font, "§eМонеты: §6§l" + coins + "  §8|  " + status, this.width / 2, topY + 18, 0xFFFFE599);
 
 		super.extractRenderState(gg, mouseX, mouseY, delta);
 	}

@@ -6,18 +6,21 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
 /**
  * Display-only arcade menu/confirmation/result screen for Solo TNT Run.
- * Fixed in v2.4.0:
- *  - Clearly renders wager & prize counts between the [-] and [+] buttons
- *  - Wraps every warning/status line strictly inside the modal frame (zero border overflow!)
- *  - Auto-closes cleanly when entering waiting/running states (gameplay HUD moves to actionbar!)
- *  - Never gets stuck open or resets selection mid-browse
+ * Fixed in v2.4.2:
+ *  - Compact responsive layout fits cleanly even at 1920x1001 GUI Scale 4 (height = 250px!)
+ *  - Displays real item icons (wager & prize) + exact count boxes between [-] and [+]
+ *  - Action buttons ("Продолжить" / "Закрыть") are ALWAYS pinned strictly inside the screen
  */
 public class ArcadeScreen extends Screen {
 	private static final List<String> DIFFICULTIES = List.of("easy", "normal", "hard", "extreme");
@@ -36,7 +39,7 @@ public class ArcadeScreen extends Screen {
 	private int panelLeft;
 	private int panelWidth;
 	private int topY;
-	private int panelHeight = 278;
+	private int panelHeight = 200;
 	private int wagerCountY = -1;
 	private int prizeCountY = -1;
 	private int infoStartY = -1;
@@ -54,7 +57,6 @@ public class ArcadeScreen extends Screen {
 	public void update(ArcadeStatePayload payload) {
 		if (payload == null) return;
 		if ("waiting".equals(payload.view()) || "running".equals(payload.view())) {
-			// Match is launching/active — close the menu immediately so the player can run!
 			this.onClose();
 			return;
 		}
@@ -89,6 +91,18 @@ public class ArcadeScreen extends Screen {
 		return null;
 	}
 
+	private static ItemStack iconFor(String itemId) {
+		if (itemId == null || itemId.isBlank()) return ItemStack.EMPTY;
+		try {
+			Identifier key = Identifier.tryParse(itemId);
+			if (key == null) return ItemStack.EMPTY;
+			Item item = BuiltInRegistries.ITEM.getValue(key);
+			return item == null ? ItemStack.EMPTY : new ItemStack(item);
+		} catch (Exception e) {
+			return ItemStack.EMPTY;
+		}
+	}
+
 	private void sendSelectionMenu() {
 		ClientPlayNetworking.send(new ArcadeActionPayload(
 				ArcadeActionPayload.Action.OPEN_MENU.name(), "", MODE_TNT_RUN,
@@ -98,7 +112,7 @@ public class ArcadeScreen extends Screen {
 	@Override
 	protected void init() {
 		if (state == null) return;
-		panelWidth = Math.min(410, Math.max(280, this.width - 16));
+		panelWidth = Math.min(410, Math.max(290, this.width - 14));
 		panelLeft = (this.width - panelWidth) / 2;
 		wagerCountY = -1;
 		prizeCountY = -1;
@@ -121,17 +135,22 @@ public class ArcadeScreen extends Screen {
 		List<ArcadeStatePayload.Offer> prizes = state.prizes() == null ? List.of() : state.prizes();
 		boolean hasOffers = !wagers.isEmpty() && !prizes.isEmpty();
 		List<String> sources = state.sources() == null ? List.of() : state.sources();
-		int extraSource = sources.size() > 1 ? 22 : 0;
-		panelHeight = hasOffers ? (262 + extraSource) : 92;
-		topY = Math.max(6, (this.height - panelHeight) / 2);
+		int extraSource = sources.size() > 1 ? 19 : 0;
+
+		int desiredH = hasOffers ? (192 + extraSource) : 86;
+		panelHeight = Math.min(desiredH, Math.max(80, this.height - 8));
+		topY = Math.max(4, (this.height - panelHeight) / 2);
 
 		if (!hasOffers) {
-			addCloseButton(topY + 58);
+			addCloseButton(topY + panelHeight - 24);
 			return;
 		}
-		int left = panelLeft + 12;
-		int wFull = panelWidth - 24;
-		int y = topY + 36;
+
+		int left = panelLeft + 10;
+		int wFull = panelWidth - 20;
+		int btnH = 16;
+		int gap = 18;
+		int y = topY + 28;
 
 		if (sources.size() > 1) {
 			Component label = Component.translatable("arcade.button.source", sourceName(localSource));
@@ -140,11 +159,11 @@ public class ArcadeScreen extends Screen {
 				localSource = sources.get((idx + 1) % sources.size());
 				sendSelectionMenu();
 				rebuildWidgets();
-			}).bounds(left, y, wFull, 18).build());
-			y += 22;
+			}).bounds(left, y, wFull, btnH).build());
+			y += 19;
 		}
 
-		// Wager selector + visible count row
+		// Wager selector + icon & visible count box
 		ArcadeStatePayload.Offer wager = findOffer(wagers, localWagerId);
 		int wagerMax = wager == null ? 1 : Math.max(1, Math.min(wager.maxCount(), Math.max(1, wager.available())));
 		localWagerCount = clamp(localWagerCount, 1, wagerMax);
@@ -156,17 +175,17 @@ public class ArcadeScreen extends Screen {
 			localWagerCount = 1;
 			sendSelectionMenu();
 			rebuildWidgets();
-		}).bounds(left, y, wFull, 18).build());
-		y += 20;
+		}).bounds(left, y, wFull, btnH).build());
+		y += gap;
 		wagerCountY = y;
-		addCountRow(left, wFull, y, delta -> {
+		addCountRow(left, wFull, y, btnH, delta -> {
 			localWagerCount = clamp(localWagerCount + delta, 1, wagerMax);
 			sendSelectionMenu();
 			rebuildWidgets();
 		});
-		y += 22;
+		y += gap + 2;
 
-		// Prize selector + visible count row
+		// Prize selector + icon & visible count box
 		ArcadeStatePayload.Offer prize = findOffer(prizes, localPrizeId);
 		int prizeMax = prize == null ? 1 : Math.max(1, prize.maxCount());
 		localPrizeCount = clamp(localPrizeCount, 1, prizeMax);
@@ -178,15 +197,15 @@ public class ArcadeScreen extends Screen {
 			localPrizeCount = 1;
 			sendSelectionMenu();
 			rebuildWidgets();
-		}).bounds(left, y, wFull, 18).build());
-		y += 20;
+		}).bounds(left, y, wFull, btnH).build());
+		y += gap;
 		prizeCountY = y;
-		addCountRow(left, wFull, y, delta -> {
+		addCountRow(left, wFull, y, btnH, delta -> {
 			localPrizeCount = clamp(localPrizeCount + delta, 1, prizeMax);
 			sendSelectionMenu();
 			rebuildWidgets();
 		});
-		y += 22;
+		y += gap + 2;
 
 		// Difficulty selector
 		Component diffLabel = Component.translatable("arcade.button.difficulty", difficultyName(localDifficulty));
@@ -195,64 +214,64 @@ public class ArcadeScreen extends Screen {
 			localDifficulty = DIFFICULTIES.get((idx + 1) % DIFFICULTIES.size());
 			sendSelectionMenu();
 			rebuildWidgets();
-		}).bounds(left, y, wFull, 18).build());
-		y += 23;
+		}).bounds(left, y, wFull, btnH).build());
+		y += gap + 2;
 
 		infoStartY = y;
-		int btnY = topY + panelHeight - 28;
+		int btnY = topY + panelHeight - 24;
 		int wHalf = (wFull - 8) / 2;
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.prepare"), b ->
 				ClientPlayNetworking.send(new ArcadeActionPayload(
 						ArcadeActionPayload.Action.PREPARE_SOLO.name(), "", MODE_TNT_RUN,
 						localSource, localWagerId, localWagerCount, localPrizeId, localPrizeCount, localDifficulty))
-		).bounds(left, btnY, wHalf, 20).build());
+		).bounds(left, btnY, wHalf, 18).build());
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.close"), b -> this.onClose())
-				.bounds(left + wHalf + 8, btnY, wFull - wHalf - 8, 20).build());
+				.bounds(left + wHalf + 8, btnY, wFull - wHalf - 8, 18).build());
 	}
 
-	private void addCountRow(int left, int wFull, int y, java.util.function.IntConsumer change) {
+	private void addCountRow(int left, int wFull, int y, int h, java.util.function.IntConsumer change) {
 		addRenderableWidget(Button.builder(Component.literal("-"), b -> change.accept(-1))
-				.bounds(left, y, 26, 18).build());
+				.bounds(left, y, 26, h).build());
 		addRenderableWidget(Button.builder(Component.literal("+"), b -> change.accept(1))
-				.bounds(left + wFull - 26, y, 26, 18).build());
+				.bounds(left + wFull - 26, y, 26, h).build());
 	}
 
 	private void initPrepared() {
-		panelHeight = 196;
-		topY = Math.max(6, (this.height - panelHeight) / 2);
-		int left = panelLeft + 12;
-		int wFull = panelWidth - 24;
-		int y = topY + panelHeight - 28;
+		panelHeight = Math.min(182, Math.max(120, this.height - 8));
+		topY = Math.max(4, (this.height - panelHeight) / 2);
+		int left = panelLeft + 10;
+		int wFull = panelWidth - 20;
+		int y = topY + panelHeight - 25;
 		int wHalf = (wFull - 8) / 2;
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.confirm"), b ->
 				ClientPlayNetworking.send(ArcadeActionPayload.confirm(state.sessionId()))
-		).bounds(left, y, wHalf, 20).build());
+		).bounds(left, y, wHalf, 18).build());
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.cancel"), b -> {
 			ClientPlayNetworking.send(ArcadeActionPayload.cancel(state.sessionId()));
 			this.onClose();
-		}).bounds(left + wHalf + 8, y, wFull - wHalf - 8, 20).build());
+		}).bounds(left + wHalf + 8, y, wFull - wHalf - 8, 18).build());
 	}
 
 	private void initResult() {
-		panelHeight = 166;
-		topY = Math.max(6, (this.height - panelHeight) / 2);
-		int left = panelLeft + 12;
-		int wFull = panelWidth - 24;
-		int y = topY + panelHeight - 28;
+		panelHeight = Math.min(156, Math.max(110, this.height - 8));
+		topY = Math.max(4, (this.height - panelHeight) / 2);
+		int left = panelLeft + 10;
+		int wFull = panelWidth - 20;
+		int y = topY + panelHeight - 25;
 		int wHalf = (wFull - 8) / 2;
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.back_menu"), b ->
 				ClientPlayNetworking.send(new ArcadeActionPayload(
 						ArcadeActionPayload.Action.OPEN_MENU.name(), "", "", "", "", 0, "", 0, ""))
-		).bounds(left, y, wHalf, 20).build());
+		).bounds(left, y, wHalf, 18).build());
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.close"), b -> this.onClose())
-				.bounds(left + wHalf + 8, y, wFull - wHalf - 8, 20).build());
+				.bounds(left + wHalf + 8, y, wFull - wHalf - 8, 18).build());
 	}
 
 	private void addCloseButton(int y) {
-		int left = panelLeft + 12;
-		int wFull = panelWidth - 24;
+		int left = panelLeft + 10;
+		int wFull = panelWidth - 20;
 		addRenderableWidget(Button.builder(Component.translatable("arcade.button.close"), b -> this.onClose())
-				.bounds(left, y, wFull, 20).build());
+				.bounds(left, y, wFull, 18).build());
 	}
 
 	private static int clamp(int v, int min, int max) {
@@ -312,8 +331,8 @@ public class ArcadeScreen extends Screen {
 			int left = panelLeft;
 			int w = panelWidth;
 			int panelTop = topY;
-			int panelBottom = Math.min(this.height - 4, topY + panelHeight);
-			gg.fill(left, panelTop, left + w, panelBottom, 0xE80A1020);
+			int panelBottom = Math.min(this.height - 2, topY + panelHeight);
+			gg.fill(left, panelTop, left + w, panelBottom, 0xEC0A1020);
 			gg.fill(left, panelTop, left + w, panelTop + 3, 0xFF35C8FF);
 			gg.outline(left, panelTop, w, panelBottom - panelTop, 0xFF35C8FF);
 
@@ -328,29 +347,35 @@ public class ArcadeScreen extends Screen {
 	}
 
 	private void renderHeader(GuiGraphicsExtractor gg, String titleKey, String subtitleKey) {
-		gg.centeredText(this.font, "§b§l" + Component.translatable(titleKey).getString(), this.width / 2, topY + 8, 0xFF7FE7FF);
-		renderCenteredWrapped(gg, Component.translatable(subtitleKey).getString(), this.width / 2, topY + 20, panelWidth - 28, 0xFFB8C6E8, 1);
+		gg.centeredText(this.font, "§b§l" + Component.translatable(titleKey).getString(), this.width / 2, topY + 6, 0xFF7FE7FF);
+		renderCenteredWrapped(gg, Component.translatable(subtitleKey).getString(), this.width / 2, topY + 17, panelWidth - 24, 0xFFB8C6E8, 1);
 	}
 
 	private void renderSummary(GuiGraphicsExtractor gg, int y) {
+		gg.item(iconFor(state.wagerId()), panelLeft + 12, y - 3);
 		gg.text(this.font, Component.translatable("arcade.wager_line", trItem(state.wagerId()), state.wagerCount()).getString(),
-				panelLeft + 14, y, 0xFFFFFFFF);
+				panelLeft + 32, y + 1, 0xFFFFFFFF);
+		gg.item(iconFor(state.prizeId()), panelLeft + 12, y + 15);
 		gg.text(this.font, Component.translatable("arcade.prize_line", trItem(state.prizeId()), state.prizeCount()).getString(),
-				panelLeft + 14, y + 12, 0xFFFFFFFF);
+				panelLeft + 32, y + 19, 0xFFFFFFFF);
 		String diff = difficultyName(state.difficulty());
 		String req = state.requiredDifficulty() == null || state.requiredDifficulty().isBlank()
 				? tr("arcade.required.none") : difficultyName(state.requiredDifficulty());
 		gg.text(this.font, Component.translatable("arcade.difficulty_line", diff, req).getString(),
-				panelLeft + 14, y + 24, 0xFFB8E8FF);
+				panelLeft + 12, y + 36, 0xFFB8E8FF);
 	}
 
-	private void renderCountBox(GuiGraphicsExtractor gg, int y, String text, int borderColor) {
+	private void renderCountBox(GuiGraphicsExtractor gg, int y, String itemId, String text, int borderColor) {
 		if (y < 0) return;
-		int boxLeft = panelLeft + 12 + 30;
-		int boxRight = panelLeft + panelWidth - 12 - 30;
-		gg.fill(boxLeft, y, boxRight, y + 18, 0xCC111B33);
-		gg.outline(boxLeft, y, boxRight - boxLeft, 18, borderColor);
-		gg.centeredText(this.font, text, (boxLeft + boxRight) / 2, y + 5, 0xFFFFFFFF);
+		int boxLeft = panelLeft + 10 + 30;
+		int boxRight = panelLeft + panelWidth - 10 - 30;
+		gg.fill(boxLeft, y, boxRight, y + 16, 0xCC111B33);
+		gg.outline(boxLeft, y, boxRight - boxLeft, 16, borderColor);
+		ItemStack icon = iconFor(itemId);
+		if (!icon.isEmpty()) {
+			gg.item(icon, boxLeft + 4, y);
+		}
+		gg.centeredText(this.font, text, (boxLeft + boxRight) / 2 + 6, y + 4, 0xFFFFFFFF);
 	}
 
 	private void renderMenu(GuiGraphicsExtractor gg) {
@@ -359,65 +384,68 @@ public class ArcadeScreen extends Screen {
 		List<ArcadeStatePayload.Offer> prizes = state.prizes() == null ? List.of() : state.prizes();
 		if (wagers.isEmpty() || prizes.isEmpty()) {
 			if (state.messageKey() != null && !state.messageKey().isBlank()) {
-				renderCenteredWrapped(gg, tr(state.messageKey()), this.width / 2, topY + 38, panelWidth - 28, 0xFFFFB070, 2);
+				renderCenteredWrapped(gg, tr(state.messageKey()), this.width / 2, topY + 34, panelWidth - 24, 0xFFFFB070, 2);
 			}
 			return;
 		}
 		ArcadeStatePayload.Offer wager = findOffer(wagers, localWagerId);
 		int wagerMax = wager == null ? 1 : Math.max(1, Math.min(wager.maxCount(), Math.max(1, wager.available())));
-		renderCountBox(gg, wagerCountY,
+		renderCountBox(gg, wagerCountY, localWagerId,
 				Component.translatable("arcade.button.wager_count", "§e" + localWagerCount + " §7/ " + wagerMax).getString(),
-				0x88F59E0B);
+				0x99F59E0B);
 
 		ArcadeStatePayload.Offer prize = findOffer(prizes, localPrizeId);
 		int prizeMax = prize == null ? 1 : Math.max(1, prize.maxCount());
-		renderCountBox(gg, prizeCountY,
+		renderCountBox(gg, prizeCountY, localPrizeId,
 				Component.translatable("arcade.button.prize_count", "§a" + localPrizeCount + " §7/ " + prizeMax).getString(),
-				0x8822C55E);
+				0x9922C55E);
 
 		int y = infoStartY;
-		if (y > 0) {
+		int maxTextY = topY + panelHeight - 28;
+		if (y > 0 && y < maxTextY) {
 			String req = state.requiredDifficulty() == null || state.requiredDifficulty().isBlank()
 					? tr("arcade.required.none") : difficultyName(state.requiredDifficulty());
 			y = renderCenteredWrapped(gg, Component.translatable("arcade.required", req).getString(),
-					this.width / 2, y, panelWidth - 28, 0xFF9FE8FF, 1);
-			y = renderCenteredWrapped(gg, Component.translatable("arcade.warning.short").getString(),
-					this.width / 2, y + 2, panelWidth - 28, 0xFFFFC66D, 2);
+					this.width / 2, y, panelWidth - 24, 0xFF9FE8FF, 1);
 
 			String errKey = !transientMessageKey.isBlank() ? transientMessageKey
 					: (wager != null && wager.available() <= 0 ? "arcade.reject.count_invalid"
 					: (state.messageKey() != null ? state.messageKey() : ""));
-			if (!errKey.isBlank()) {
-				renderCenteredWrapped(gg, "§c" + tr(errKey), this.width / 2, y + 2, panelWidth - 28, 0xFFFF8080, 2);
+			if (!errKey.isBlank() && y < maxTextY) {
+				renderCenteredWrapped(gg, "§c" + tr(errKey), this.width / 2, y + 1, panelWidth - 24, 0xFFFF8080, 1);
+			} else if (y < maxTextY) {
+				renderCenteredWrapped(gg, Component.translatable("arcade.warning.short").getString(),
+						this.width / 2, y + 1, panelWidth - 24, 0xFFFFC66D, 1);
 			}
 		}
 	}
 
 	private void renderPrepared(GuiGraphicsExtractor gg) {
-		gg.centeredText(this.font, "§b§l" + Component.translatable("arcade.prepared.title").getString(), this.width / 2, topY + 10, 0xFF7FE7FF);
-		renderSummary(gg, topY + 28);
+		gg.centeredText(this.font, "§b§l" + Component.translatable("arcade.prepared.title").getString(), this.width / 2, topY + 7, 0xFF7FE7FF);
+		renderSummary(gg, topY + 24);
 		gg.text(this.font, Component.translatable("arcade.prepared.expires", state.timeoutSeconds()).getString(),
-				panelLeft + 14, topY + 66, 0xFFFFC66D);
-		renderWrapped(gg, Component.translatable("arcade.prepared.consequences").getString(), panelLeft + 14, topY + 82, panelWidth - 28, 0xFFFFE0A0);
+				panelLeft + 12, topY + 74, 0xFFFFC66D);
+		renderWrapped(gg, Component.translatable("arcade.prepared.consequences").getString(), panelLeft + 12, topY + 88, panelWidth - 24, 0xFFFFE0A0);
 		if (!transientMessageKey.isBlank()) {
-			renderCenteredWrapped(gg, "§c" + tr(transientMessageKey), this.width / 2, topY + panelHeight - 44, panelWidth - 28, 0xFFFF8080, 1);
+			renderCenteredWrapped(gg, "§c" + tr(transientMessageKey), this.width / 2, topY + panelHeight - 40, panelWidth - 24, 0xFFFF8080, 1);
 		}
 	}
 
 	private void renderResult(GuiGraphicsExtractor gg) {
-		gg.centeredText(this.font, "§b§l" + Component.translatable("arcade.result.title").getString(), this.width / 2, topY + 10, 0xFF7FE7FF);
+		gg.centeredText(this.font, "§b§l" + Component.translatable("arcade.result.title").getString(), this.width / 2, topY + 7, 0xFF7FE7FF);
 		String key = transientMessageKey.isBlank() ? state.messageKey() : transientMessageKey;
-		renderWrapped(gg, tr(key), panelLeft + 14, topY + 32, panelWidth - 28, 0xFFFFFFFF);
-		renderSummary(gg, topY + 76);
+		renderWrapped(gg, tr(key), panelLeft + 12, topY + 24, panelWidth - 24, 0xFFFFFFFF);
+		renderSummary(gg, topY + 66);
 	}
 
 	private void renderWrapped(GuiGraphicsExtractor gg, String text, int x, int y, int maxWidth, int color) {
 		List<FormattedCharSequence> lines = this.font.split(Component.literal(text), maxWidth);
 		int yy = y;
+		int maxBottom = topY + panelHeight - 28;
 		for (FormattedCharSequence line : lines) {
+			if (yy > maxBottom) break;
 			gg.text(this.font, line, x, yy, color);
-			yy += 11;
-			if (yy > y + 66) break;
+			yy += 10;
 		}
 	}
 
@@ -428,7 +456,7 @@ public class ArcadeScreen extends Screen {
 		for (FormattedCharSequence line : lines) {
 			int lw = this.font.width(line);
 			gg.text(this.font, line, centerX - lw / 2, yy, color);
-			yy += 11;
+			yy += 10;
 			if (++count >= maxLines) break;
 		}
 		return yy;

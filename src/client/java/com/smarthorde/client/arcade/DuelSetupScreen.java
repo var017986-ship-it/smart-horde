@@ -43,7 +43,7 @@ public class DuelSetupScreen extends Screen {
 	private int diffIdx = 1;
 
 	private int panelW = 390;
-	private int panelH = 248;
+	private int panelH = 196;
 	private int leftX;
 	private int topY;
 
@@ -55,35 +55,36 @@ public class DuelSetupScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		panelW = Math.min(400, Math.max(280, this.width - 16));
+		panelH = Math.min(196, Math.max(150, this.height - 10));
 		leftX = (this.width - panelW) / 2;
-		topY = Math.max(8, (this.height - panelH) / 2);
+		topY = Math.max(5, (this.height - panelH) / 2);
 
-		int bx = leftX + 14;
-		int bw = panelW - 28;
-		int y = topY + 38;
+		int bx = leftX + 12;
+		int bw = panelW - 24;
+		int y = topY + 30;
 
 		// 1. Fighter selector
 		this.addRenderableWidget(Button.builder(
 				Component.literal("§6Противник: §f" + FIGHTERS[fighterIdx].label()),
 				b -> { fighterIdx = (fighterIdx + 1) % FIGHTERS.length; rebuildWidgets(); }
-		).bounds(bx, y, bw, 20).build());
-		y += 38;
+		).bounds(bx, y, bw, 18).build());
+		y += 32;
 
 		// 2. PvP Kit selector
 		this.addRenderableWidget(Button.builder(
 				Component.literal("§bТип PvP: §f" + KITS[kitIdx].label()),
 				b -> { kitIdx = (kitIdx + 1) % KITS.length; rebuildWidgets(); }
-		).bounds(bx, y, bw, 20).build());
-		y += 38;
+		).bounds(bx, y, bw, 18).build());
+		y += 32;
 
 		// 3. Difficulty selector
 		this.addRenderableWidget(Button.builder(
 				Component.literal("§eСложность: " + DIFFS[diffIdx].label()),
 				b -> { diffIdx = (diffIdx + 1) % DIFFS.length; rebuildWidgets(); }
-		).bounds(bx, y, bw, 20).build());
-		y += 44;
+		).bounds(bx, y, bw, 18).build());
 
-		// Action buttons
+		// Action buttons pinned safely inside bottom margin
+		int btnY = topY + panelH - 44;
 		int half = (bw - 8) / 2;
 		this.addRenderableWidget(Button.builder(Component.literal("§a§l▶ В БОЙ!"), b -> {
 			ClientPlayNetworking.send(new StartDuelPayload(
@@ -92,15 +93,14 @@ public class DuelSetupScreen extends Screen {
 					DIFFS[diffIdx].id()
 			));
 			this.onClose();
-		}).bounds(bx, y, half, 22).build());
+		}).bounds(bx, btnY, half, 18).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("§7Отмена"), b -> this.onClose())
-				.bounds(bx + half + 8, y, bw - half - 8, 22).build());
+				.bounds(bx + half + 8, btnY, bw - half - 8, 18).build());
 
-		y += 28;
 		this.addRenderableWidget(Button.builder(Component.literal("§d♪ Открыть Радио [N]"), b ->
 				this.minecraft.gui.setScreen(new ArcadeRadioScreen())
-		).bounds(bx, y, bw, 18).build());
+		).bounds(bx, topY + panelH - 22, bw, 16).build());
 	}
 
 	@Override
@@ -110,12 +110,12 @@ public class DuelSetupScreen extends Screen {
 		gg.fill(leftX, topY, leftX + panelW, topY + 3, 0xFFFF9A2E);
 		gg.outline(leftX, topY, panelW, panelH, 0xCCFF9A2E);
 
-		gg.centeredText(this.font, "§6§lДУЭЛЬ С ИИ — КОЛИЗЕЙ", this.width / 2, topY + 10, 0xFFFFFFFF);
-		gg.centeredText(this.font, "§7Выбери бойца, стиль PvP и сложность перед выходом на арену", this.width / 2, topY + 22, 0xFFD8C2A8);
+		gg.centeredText(this.font, "§6§lДУЭЛЬ С ИИ — КОЛИЗЕЙ", this.width / 2, topY + 7, 0xFFFFFFFF);
+		gg.centeredText(this.font, "§7Выбери бойца, стиль PvP и сложность", this.width / 2, topY + 18, 0xFFD8C2A8);
 
-		gg.centeredText(this.font, "§7" + FIGHTERS[fighterIdx].desc(), this.width / 2, topY + 62, 0xFFC5C9D6);
-		gg.centeredText(this.font, "§7" + KITS[kitIdx].desc(), this.width / 2, topY + 100, 0xFFC5C9D6);
-		gg.centeredText(this.font, "§7" + DIFFS[diffIdx].desc(), this.width / 2, topY + 138, 0xFFC5C9D6);
+		gg.centeredText(this.font, "§7" + FIGHTERS[fighterIdx].desc(), this.width / 2, topY + 50, 0xFFC5C9D6);
+		gg.centeredText(this.font, "§7" + KITS[kitIdx].desc(), this.width / 2, topY + 82, 0xFFC5C9D6);
+		gg.centeredText(this.font, "§7" + DIFFS[diffIdx].desc(), this.width / 2, topY + 114, 0xFFC5C9D6);
 
 		super.extractRenderState(gg, mouseX, mouseY, delta);
 	}

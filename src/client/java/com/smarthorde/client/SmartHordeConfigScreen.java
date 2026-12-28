@@ -44,13 +44,14 @@ public class SmartHordeConfigScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		int panelW = 360;
+		int panelH = Math.min(194, Math.max(160, this.height - 8));
 		int leftX = (this.width - panelW) / 2;
 		int colW = 166;
 		int rightX = leftX + panelW - colW;
-		int topY = Math.max(26, (this.height - 230) / 2);
+		int topY = Math.max(4, (this.height - panelH) / 2);
 
-		int y = topY + 34;
-		int rowH = 24;
+		int y = topY + 30;
+		int rowH = 20;
 
 		this.addRenderableWidget(Button.builder(
 				toggleLabel("config.smarthorde.disasters", enableDisasters),
@@ -100,7 +101,7 @@ public class SmartHordeConfigScreen extends Screen {
 				chanceLabel("config.smarthorde.gigachad", gigachadNaturalChance),
 				btn -> { gigachadNaturalChance = nextStep(GIGA_STEPS, gigachadNaturalChance); btn.setMessage(chanceLabel("config.smarthorde.gigachad", gigachadNaturalChance)); }
 		).bounds(rightX - 10, y, colW, 20).build());
-		y += rowH + 14;
+		y += rowH + 6;
 
 		this.addRenderableWidget(Button.builder(
 				Component.translatable("config.smarthorde.save"),
@@ -118,12 +119,12 @@ public class SmartHordeConfigScreen extends Screen {
 					));
 					this.onClose();
 				}
-		).bounds(leftX + 10, y, colW, 20).build());
+		).bounds(leftX + 10, topY + panelH - 36, colW, 18).build());
 
 		this.addRenderableWidget(Button.builder(
 				Component.translatable("config.smarthorde.cancel"),
 				btn -> this.onClose()
-		).bounds(rightX - 10, y, colW, 20).build());
+		).bounds(rightX - 10, topY + panelH - 36, colW, 18).build());
 	}
 
 	private static Component toggleLabel(String key, boolean enabled) {
@@ -154,17 +155,17 @@ public class SmartHordeConfigScreen extends Screen {
 		gg.fillGradient(0, 0, this.width, this.height, 0xCC060914, 0xDD10182E);
 
 		int panelW = 360;
-		int panelH = 222;
+		int panelH = Math.min(194, Math.max(160, this.height - 8));
 		int leftX = (this.width - panelW) / 2;
-		int topY = Math.max(26, (this.height - 230) / 2);
+		int topY = Math.max(4, (this.height - panelH) / 2);
 
 		gg.fill(leftX, topY, leftX + panelW, topY + panelH, 0xEA0B1222);
 		gg.fill(leftX, topY, leftX + panelW, topY + 3, 0xFF38BDF8);
 		gg.outline(leftX, topY, panelW, panelH, 0xAA38BDF8);
 
-		gg.centeredText(this.font, Component.translatable("config.smarthorde.title"), this.width / 2, topY + 10, 0xFFFFFFFF);
-		gg.centeredText(this.font, Component.translatable("config.smarthorde.subtitle"), this.width / 2, topY + 21, 0xFF9EB4D8);
-		gg.centeredText(this.font, Component.translatable("config.smarthorde.note"), this.width / 2, topY + panelH - 13, 0xFF7D92B6);
+		gg.centeredText(this.font, Component.translatable("config.smarthorde.title"), this.width / 2, topY + 7, 0xFFFFFFFF);
+		gg.centeredText(this.font, Component.translatable("config.smarthorde.subtitle"), this.width / 2, topY + 18, 0xFF9EB4D8);
+		gg.centeredText(this.font, Component.translatable("config.smarthorde.note"), this.width / 2, topY + panelH - 12, 0xFF7D92B6);
 
 		super.extractRenderState(gg, mouseX, mouseY, delta);
 	}

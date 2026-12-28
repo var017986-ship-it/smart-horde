@@ -3,7 +3,7 @@
 	"id": "smarthorde",
 	"version": "${version}",
 	"name": "Smart Horde",
-	"description": "Smart Horde 2.4.1: Multi-mode server (Hub / Fun / Full), circular Arcade Plaza with TNT Run, AI Duel (Fighter & PvP Selector), Mario-Kart Pig Race, Massive r=38 Arena Siege with Villager Shop, 4-track Arcade Radio [N] (music by Kevin MacLeod, CC-BY 4.0), 11 Symbiotes & bosses, modular vehicles, 2-seat Limb Mech & Silver Board, drones, Stark armor, Black Hole bomb, disasters, village wars, mimic horror, tooltips, and /smarthorde config.",
+	"description": "Smart Horde 2.4.2: Multi-mode server (Hub / Fun / Full), circular Arcade Plaza with compact TNT Run (item icons + fixed layout), AI Duel (r=24 Colosseum, 6 fighters, 5 PvP kits), Mario-Kart Pig Race, Massive r=38 Arena Siege (Villager shop, balanced waves, strict cleanup), 4-track Arcade Radio [N] (Kevin MacLeod, CC-BY 4.0), 11 Symbiotes & bosses, modular vehicles, 2-seat Limb Mech & Silver Board, drones, Stark armor, Black Hole bomb, disasters, village wars, mimic horror, tooltips, and /smarthorde config.",
 	"authors": [
 		"var01"
 	],

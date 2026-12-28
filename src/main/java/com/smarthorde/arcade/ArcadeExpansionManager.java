@@ -194,7 +194,7 @@ public final class ArcadeExpansionManager {
 		final Set<UUID> activeEnemies = new HashSet<>();
 		UUID shopkeeperId;
 		int wave = 0;
-		int breakTicks = 120; // 6s prep before wave 1, 22s shop between waves
+		int breakTicks = 200; // 10s prep before wave 1 so player can safely visit Shopkeeper Villager!
 		boolean inBreak = true;
 		int wavesCleared = 0;
 		boolean finished = false;
@@ -261,6 +261,38 @@ public final class ArcadeExpansionManager {
 
 	public static boolean isInExpansionMatch(UUID uuid) {
 		return PLAYER_ACTIVE.containsKey(uuid);
+	}
+
+	/** Strictly validates whether a Mob entity inside smarthorde:arcade belongs to an active Duel/Race/Siege match. */
+	public static boolean isOwnedMinigameEntity(UUID id) {
+		if (id == null) return false;
+		if (activeDuel != null && !activeDuel.finished && id.equals(activeDuel.botId)) return true;
+		if (activeRace != null && !activeRace.finished) {
+			for (RacerState r : activeRace.racers) {
+				if (id.equals(r.pigId)) return true;
+			}
+		}
+		if (activeSiege != null && !activeSiege.finished) {
+			if (id.equals(activeSiege.shopkeeperId) || activeSiege.activeEnemies.contains(id)) return true;
+		}
+		return false;
+	}
+
+	private static void preloadChunks(ServerLevel arcade, int centerX, int centerZ, int chunkRadius) {
+		int cx = centerX >> 4;
+		int cz = centerZ >> 4;
+		for (int ox = -chunkRadius; ox <= chunkRadius; ox++) {
+			for (int oz = -chunkRadius; oz <= chunkRadius; oz++) {
+				arcade.getChunk(cx + ox, cz + oz);
+			}
+		}
+	}
+
+	private static void purgeArenaEntities(ServerLevel arcade, int cx, int cz, int radius) {
+		AABB box = new AABB(cx - radius, BASE_Y - 16, cz - radius, cx + radius, BASE_Y + 32, cz + radius);
+		for (Entity e : new ArrayList<>(arcade.getEntitiesOfClass(Entity.class, box, ent -> !(ent instanceof ServerPlayer)))) {
+			e.discard();
+		}
 	}
 
 	public static boolean isPendingRespawnRestore(UUID uuid) {
@@ -737,7 +769,9 @@ public final class ArcadeExpansionManager {
 			finalPrize = 1;
 		}
 
+		preloadChunks(arcade, DUEL_X, 0, 2);
 		buildDuelArena(arcade);
+		purgeArenaEntities(arcade, DUEL_X, 0, 28);
 		activeDuel = new DuelSession(fighter, kit, diff, level, finalWager > 0 ? sp.getUUID() : null, wagerItem, finalWager, prizeItem, finalPrize);
 		activeDuel.players.add(sp.getUUID());
 		stashAndEnterArcade(server, sp, DUEL_X + 0.5, BASE_Y + 1.1, -15.5, "duel");
@@ -751,8 +785,8 @@ public final class ArcadeExpansionManager {
 			opponent.setPos(DUEL_X + 0.5, BASE_Y + 1.1, 15.5);
 			opponent.setYRot(180.0f);
 			opponent.setNoAi(true); // Frozen cleanly during 3-2-1 countdown!
-			arcade.addFreshEntity(opponent);
 			activeDuel.botId = opponent.getUUID();
+			arcade.addFreshEntity(opponent);
 		}
 
 		sendMusic(sp, "battle");
@@ -909,9 +943,12 @@ public final class ArcadeExpansionManager {
 		if (ds == null || ds.finished) return;
 		ds.finished = true;
 		ServerLevel arcade = server.getLevel(GameModeManager.ARCADEDIM);
-		if (arcade != null && ds.botId != null) {
-			Entity bot = arcade.getEntity(ds.botId);
-			if (bot != null) bot.discard();
+		if (arcade != null) {
+			if (ds.botId != null) {
+				Entity bot = arcade.getEntity(ds.botId);
+				if (bot != null) bot.discard();
+			}
+			purgeArenaEntities(arcade, DUEL_X, 0, 28);
 		}
 		for (UUID uid : new HashSet<>(ds.players)) {
 			ServerPlayer sp = server.getPlayerList().getPlayer(uid);
@@ -938,7 +975,8 @@ public final class ArcadeExpansionManager {
 
 	private static void buildDuelArena(ServerLevel arcade) {
 		BlockPos marker = new BlockPos(DUEL_X, BASE_Y - 1, 0);
-		if (arcade.getBlockState(marker).is(Blocks.GOLD_BLOCK)) return; // v2.4.0 Colosseum!
+		// v2.4.2 marker = NETHERITE_BLOCK so it ALWAYS rebuilds over the tiny v2.3.0 r=14 GOLD_BLOCK arena!
+		if (arcade.getBlockState(marker).is(Blocks.NETHERITE_BLOCK)) return;
 		int rMax = 24;
 		for (int dx = -rMax; dx <= rMax; dx++) {
 			for (int dz = -rMax; dz <= rMax; dz++) {
@@ -953,6 +991,7 @@ public final class ArcadeExpansionManager {
 				else if (d < 3.5) floor = Blocks.CHISELED_SANDSTONE.defaultBlockState();
 				else if ((Math.abs(dx) + Math.abs(dz)) % 2 == 0) floor = Blocks.SMOOTH_SANDSTONE.defaultBlockState();
 				else floor = Blocks.SANDSTONE.defaultBlockState();
+				arcade.setBlock(new BlockPos(DUEL_X + dx, BASE_Y - 1, dz), Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
 				arcade.setBlock(new BlockPos(DUEL_X + dx, BASE_Y, dz), floor, 3);
 				if (wall) {
 					for (int y = BASE_Y + 1; y <= BASE_Y + 9; y++) {
@@ -974,7 +1013,7 @@ public final class ArcadeExpansionManager {
 						y == BASE_Y + 4 ? Blocks.LANTERN.defaultBlockState() : Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
 			}
 		}
-		arcade.setBlock(marker, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+		arcade.setBlock(marker, Blocks.NETHERITE_BLOCK.defaultBlockState(), 3);
 	}
 
 	// =========================================================================
@@ -989,6 +1028,7 @@ public final class ArcadeExpansionManager {
 		ServerLevel arcade = server.getLevel(GameModeManager.ARCADEDIM);
 		if (arcade == null) return 0;
 
+		preloadChunks(arcade, RACE_X + 16, 0, 4);
 		buildPigRaceTrack(arcade);
 		setRaceStartGate(arcade, true); // Solid RED stained glass starting gate!
 
@@ -1006,19 +1046,18 @@ public final class ArcadeExpansionManager {
 			sp.getInventory().setItem(0, new ItemStack(Items.CARROT_ON_A_STICK));
 			sp.setYRot(0.0f);
 
-			Pig pig = spawnRacePig(arcade, start, null);
 			RacerState st = new RacerState(sp.getUUID(), false, sp.getName().getString(), start, 0.36);
+			rs.racers.add(st);
+			Pig pig = spawnRacePig(arcade, start, null, st);
 			if (pig != null) {
 				sp.startRiding(pig, true, false);
-				st.pigId = pig.getUUID();
 			}
-			rs.racers.add(st);
 			sendMusic(sp, "race");
 			sp.sendSystemMessage(Component.literal("§a§l[ТУРБО-ГОНКИ НА СВИНЬЯХ] §f2 круга • Управляй взглядом (держи удочку!) • §eПКМ — НИТРО-РЫВОК §7• Собирай §6орбы §7и жми §d[N] §7для радио!"));
 			lane++;
 		}
 
-		// Spawn 3 named competitive AI Pig Racers
+		// Spawn 3 named competitive AI Pig Racers (register pigId before addFreshEntity!)
 		String[] botNames = {"§eТурбо-Хряк", "§bСвин-Молния", "§dКабан-Дрифтер"};
 		double[] speedSpread = {0.295, 0.315, 0.330};
 		int bots = Math.max(1, 4 - humans.size());
@@ -1026,18 +1065,16 @@ public final class ArcadeExpansionManager {
 			double lx = RACE_X - 2.6 + (lane + i) * 1.8;
 			Vec3 start = new Vec3(lx, BASE_Y + 1.05, -0.5);
 			String bName = botNames[i % botNames.length];
-			Pig pig = spawnRacePig(arcade, start, bName);
-			if (pig != null) {
-				double spd = speedSpread[i % speedSpread.length] + (level - 2) * 0.028;
-				RacerState bst = new RacerState(UUID.randomUUID(), true, bName, start, Mth.clamp(spd, 0.24, 0.42));
-				bst.pigId = pig.getUUID();
-				rs.racers.add(bst);
-			}
+			double spd = speedSpread[i % speedSpread.length] + (level - 2) * 0.028;
+			RacerState bst = new RacerState(UUID.randomUUID(), true, bName, start, Mth.clamp(spd, 0.24, 0.42));
+			rs.racers.add(bst);
+			Pig pig = spawnRacePig(arcade, start, bName, bst);
+			if (pig == null) rs.racers.remove(bst);
 		}
 		return 1;
 	}
 
-	private static Pig spawnRacePig(ServerLevel arcade, Vec3 pos, String customName) {
+	private static Pig spawnRacePig(ServerLevel arcade, Vec3 pos, String customName, RacerState owner) {
 		Pig pig = EntityTypes.PIG.create(arcade, EntitySpawnReason.EVENT);
 		if (pig == null) return null;
 		pig.addTag(TAG_MINIGAME_ENTITY);
@@ -1052,6 +1089,7 @@ public final class ArcadeExpansionManager {
 			pig.setCustomName(Component.literal(customName));
 			pig.setCustomNameVisible(true);
 		}
+		owner.pigId = pig.getUUID();
 		arcade.addFreshEntity(pig);
 		return pig;
 	}
@@ -1257,16 +1295,12 @@ public final class ArcadeExpansionManager {
 		ServerLevel arcade = server.getLevel(GameModeManager.ARCADEDIM);
 		if (arcade == null) return 0;
 
+		preloadChunks(arcade, SIEGE_X, 0, 3);
 		buildSiegeArena(arcade);
+		// Purge ALL leftover mobs, old shopkeepers, turrets & stray entities from prior runs or restarts!
+		purgeArenaEntities(arcade, SIEGE_X, 0, 48);
 		SiegeSession ss = new SiegeSession();
 		activeSiege = ss;
-
-		// Purge any old shopkeepers or leftover turrets in the siege footprint
-		for (Entity old : arcade.getEntitiesOfClass(Entity.class, new AABB(SIEGE_X - 44, BASE_Y - 2, -44, SIEGE_X + 44, BASE_Y + 24, 44))) {
-			if (old.entityTags().contains(TAG_SIEGE_SHOPKEEPER) || old instanceof AutoTurretEntity) {
-				old.discard();
-			}
-		}
 
 		// Spawn Invincible Shopkeeper Villager inside the North Pavilion!
 		Villager shopkeeper = EntityTypes.VILLAGER.create(arcade, EntitySpawnReason.EVENT);
@@ -1279,8 +1313,8 @@ public final class ArcadeExpansionManager {
 			shopkeeper.setYHeadRot(0.0f);
 			shopkeeper.setCustomName(Component.literal("§6§lТорговец Арены §e[ПКМ — Магазин]"));
 			shopkeeper.setCustomNameVisible(true);
-			arcade.addFreshEntity(shopkeeper);
 			ss.shopkeeperId = shopkeeper.getUUID();
+			arcade.addFreshEntity(shopkeeper);
 		}
 
 		for (ServerPlayer sp : team) {
@@ -1417,7 +1451,7 @@ public final class ArcadeExpansionManager {
 		ss.inBreak = false;
 		// Spawn waves through the 4 massive Colosseum spawn gates (radius 31!)
 		int[][] gates = {{0, 31}, {0, -31}, {31, 0}, {-31, 0}};
-		int count = 5 + ss.wave * 3;
+		int count = 3 + ss.wave * 2; // Wave 1: 5, Wave 2: 7, Wave 3: 9+Boss (balanced!)
 		for (int i = 0; i < count; i++) {
 			int[] g = gates[i % gates.length];
 			double jx = (arcade.getRandom().nextDouble() - 0.5) * 6.0;
@@ -1437,8 +1471,8 @@ public final class ArcadeExpansionManager {
 			if (mob != null) {
 				mob.addTag(TAG_MINIGAME_ENTITY);
 				mob.setPos(sx, BASE_Y + 1.1, sz);
-				arcade.addFreshEntity(mob);
 				ss.activeEnemies.add(mob.getUUID());
+				arcade.addFreshEntity(mob);
 			}
 		}
 
@@ -1451,8 +1485,8 @@ public final class ArcadeExpansionManager {
 			if (boss != null) {
 				boss.addTag(TAG_MINIGAME_ENTITY);
 				boss.setPos(SIEGE_X + 0.5, BASE_Y + 2.0, 29.0);
-				arcade.addFreshEntity(boss);
 				ss.activeEnemies.add(boss.getUUID());
+				arcade.addFreshEntity(boss);
 			}
 		}
 
@@ -1480,10 +1514,7 @@ public final class ArcadeExpansionManager {
 				Entity shop = arcade.getEntity(ss.shopkeeperId);
 				if (shop != null) shop.discard();
 			}
-			for (AutoTurretEntity t : arcade.getEntitiesOfClass(AutoTurretEntity.class,
-					new AABB(SIEGE_X - 44, BASE_Y - 2, -44, SIEGE_X + 44, BASE_Y + 20, 44))) {
-				t.discard();
-			}
+			purgeArenaEntities(arcade, SIEGE_X, 0, 48);
 		}
 		for (UUID sid : new HashSet<>(ss.spectators)) {
 			ServerPlayer spec = server.getPlayerList().getPlayer(sid);
@@ -1629,11 +1660,18 @@ public final class ArcadeExpansionManager {
 		DuelSession ds = activeDuel;
 
 		// Safety: if all human players died or left arcade dimension, end immediately!
+		// Also snap back inside the Colosseum if a player ever clips outside or drops below the floor!
 		boolean anyAlive = false;
 		for (UUID uid : ds.players) {
 			ServerPlayer sp = server.getPlayerList().getPlayer(uid);
 			if (sp != null && sp.isAlive() && !sp.hasDisconnected() && GameModeManager.isArcade(sp.level())) {
 				anyAlive = true;
+				double distSq = (sp.getX() - (DUEL_X + 0.5)) * (sp.getX() - (DUEL_X + 0.5)) + sp.getZ() * sp.getZ();
+				if (sp.getY() < BASE_Y - 2.0 || distSq > 22.8 * 22.8) {
+					sp.teleportTo(arcade, DUEL_X + 0.5, BASE_Y + 1.1, 0.5, Set.of(), sp.getYRot(), sp.getXRot(), false);
+					sp.setDeltaMovement(Vec3.ZERO);
+					sp.fallDistance = 0.0f;
+				}
 				break;
 			}
 		}

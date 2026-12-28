@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 /** Sleek Neon Arcade Radio player GUI (opened anytime via hotkey N or /radio). */
 public class ArcadeRadioScreen extends Screen {
 	private int panelW = 340;
-	private int panelH = 238;
+	private int panelH = 200;
 	private int leftX;
 	private int topY;
 
@@ -20,12 +20,13 @@ public class ArcadeRadioScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		panelW = Math.min(350, Math.max(260, this.width - 16));
+		panelH = Math.min(200, Math.max(170, this.height - 8));
 		leftX = (this.width - panelW) / 2;
-		topY = Math.max(12, (this.height - panelH) / 2);
+		topY = Math.max(4, (this.height - panelH) / 2);
 
 		int bx = leftX + 12;
 		int bw = panelW - 24;
-		int y = topY + 46;
+		int y = topY + 32;
 
 		// 4 track selection buttons
 		String curId = ArcadeRadioClient.getCurrentTrackId();
@@ -39,17 +40,17 @@ public class ArcadeRadioScreen extends Screen {
 						ArcadeRadioClient.selectTrack(t.id());
 						this.rebuildWidgets();
 					}
-			).bounds(bx, y, bw, 20).build());
-			y += 23;
+			).bounds(bx, y, bw, 17).build());
+			y += 19;
 		}
 
-		y += 6;
+		y += 4;
 		// Transport controls: Prev | Play/Pause | Next
 		int third = (bw - 8) / 3;
 		this.addRenderableWidget(Button.builder(Component.literal("§e⏮ Пред."), b -> {
 			ArcadeRadioClient.prevTrack();
 			this.rebuildWidgets();
-		}).bounds(bx, y, third, 20).build());
+		}).bounds(bx, y, third, 17).build());
 
 		this.addRenderableWidget(Button.builder(
 				Component.literal(ArcadeRadioClient.isMuted() ? "§a▶ Вкл" : "§c⏸ Пауза"),
@@ -57,14 +58,14 @@ public class ArcadeRadioScreen extends Screen {
 					ArcadeRadioClient.toggleMute();
 					this.rebuildWidgets();
 				}
-		).bounds(bx + third + 4, y, third, 20).build());
+		).bounds(bx + third + 4, y, third, 17).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("§eСлед. ⏭"), b -> {
 			ArcadeRadioClient.nextTrack();
 			this.rebuildWidgets();
-		}).bounds(bx + (third + 4) * 2, y, bw - (third + 4) * 2, 20).build());
+		}).bounds(bx + (third + 4) * 2, y, bw - (third + 4) * 2, 17).build());
 
-		y += 24;
+		y += 20;
 		int half = (bw - 6) / 2;
 		this.addRenderableWidget(Button.builder(
 				Component.literal("§bГромкость: §f" + ArcadeRadioClient.getVolumePercent() + "%"),
@@ -72,7 +73,7 @@ public class ArcadeRadioScreen extends Screen {
 					ArcadeRadioClient.cycleVolume();
 					this.rebuildWidgets();
 				}
-		).bounds(bx, y, half, 20).build());
+		).bounds(bx, y, half, 17).build());
 
 		this.addRenderableWidget(Button.builder(
 				Component.literal("§dАвто-смена: " + (ArcadeRadioClient.isAutoSwitch() ? "§aВКЛ" : "§cВЫКЛ")),
@@ -80,11 +81,10 @@ public class ArcadeRadioScreen extends Screen {
 					ArcadeRadioClient.toggleAutoSwitch();
 					this.rebuildWidgets();
 				}
-		).bounds(bx + half + 6, y, bw - half - 6, 20).build());
+		).bounds(bx + half + 6, y, bw - half - 6, 17).build());
 
-		y += 26;
 		this.addRenderableWidget(Button.builder(Component.literal("§7Закрыть [ESC]"), b -> this.onClose())
-				.bounds(bx, y, bw, 20).build());
+				.bounds(bx, topY + panelH - 33, bw, 16).build());
 	}
 
 	@Override
@@ -94,13 +94,13 @@ public class ArcadeRadioScreen extends Screen {
 		gg.fill(leftX, topY, leftX + panelW, topY + 3, 0xFFE84AFF);
 		gg.outline(leftX, topY, panelW, panelH, 0xCCE84AFF);
 
-		gg.centeredText(this.font, "§d§l♪ РАДИО АРКАДЫ", this.width / 2, topY + 10, 0xFFFFFFFF);
+		gg.centeredText(this.font, "§d§l♪ РАДИО АРКАДЫ", this.width / 2, topY + 7, 0xFFFFFFFF);
 		ArcadeRadioClient.Track cur = ArcadeRadioClient.getCurrentTrack();
 		String nowText = ArcadeRadioClient.isMuted()
 				? "§cНа паузе — выбери любой трек ниже"
 				: (cur == null ? "§7Не играет — выбери трек ниже" : "§aСейчас играет: §f" + cur.titleRu());
-		gg.centeredText(this.font, nowText, this.width / 2, topY + 24, 0xFFD4E2FF);
-		gg.centeredText(this.font, "§8Music: Kevin MacLeod (incompetech.com) • CC-BY 4.0", this.width / 2, topY + panelH - 13, 0xFF8896B5);
+		gg.centeredText(this.font, nowText, this.width / 2, topY + 18, 0xFFD4E2FF);
+		gg.centeredText(this.font, "§8Music: Kevin MacLeod (incompetech.com) • CC-BY 4.0", this.width / 2, topY + panelH - 12, 0xFF8896B5);
 
 		super.extractRenderState(gg, mouseX, mouseY, delta);
 	}

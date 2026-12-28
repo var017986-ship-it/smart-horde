@@ -759,12 +759,16 @@ public class SmartHordeMod implements ModInitializer {
 			if (!(world instanceof ServerLevel serverLevel)) {
 				return;
 			}
-			// In the arcade dimension: allow TNT Run bots + Duel/Race/Siege entities; purge stray mobs.
+			// In the arcade dimension: allow ONLY active TNT Run bots and entities owned by the running match!
 			if (GameModeManager.isArcade(serverLevel)) {
 				if (entity instanceof Mob
-						&& !entity.entityTags().contains(com.smarthorde.arcade.mode.TntRunMode.BOT_TAG)
-						&& !entity.entityTags().contains(com.smarthorde.arcade.ArcadeExpansionManager.TAG_MINIGAME_ENTITY)) {
-					serverLevel.getServer().execute(entity::discard);
+						&& !entity.entityTags().contains(com.smarthorde.arcade.mode.TntRunMode.BOT_TAG)) {
+					serverLevel.getServer().execute(() -> {
+						if (!entity.isRemoved()
+								&& !com.smarthorde.arcade.ArcadeExpansionManager.isOwnedMinigameEntity(entity.getUUID())) {
+							entity.discard();
+						}
+					});
 				}
 				return;
 			}
