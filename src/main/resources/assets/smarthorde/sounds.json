@@ -34,7 +34,8 @@
 				"stream": true,
 				"attenuation_distance": 40
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.mimic_emerge"
 	},
 	"entity.mimic.chase": {
 		"sounds": [
@@ -43,7 +44,8 @@
 				"stream": true,
 				"attenuation_distance": 32
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.mimic_chase"
 	},
 	"entity.mimic.lunge": {
 		"sounds": [
@@ -52,7 +54,8 @@
 				"stream": true,
 				"attenuation_distance": 32
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.mimic_lunge"
 	},
 	"weather.blizzard_wind": {
 		"sounds": [
@@ -61,7 +64,8 @@
 				"stream": true,
 				"attenuation_distance": 40
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.blizzard_wind"
 	},
 	"weather.tornado_wind": {
 		"sounds": [
@@ -70,7 +74,8 @@
 				"stream": true,
 				"attenuation_distance": 48
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.tornado_wind"
 	},
 	"weather.meteor_whistle": {
 		"sounds": [
@@ -79,7 +84,8 @@
 				"stream": true,
 				"attenuation_distance": 80
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.meteor_whistle"
 	},
 	"event.war_horn": {
 		"sounds": [
@@ -88,6 +94,36 @@
 				"stream": true,
 				"attenuation_distance": 64
 			}
-		]
+		],
+		"subtitle": "subtitles.smarthorde.war_horn"
+	},
+	"entity.symbiote.boss_roar": {
+		"sounds": [
+			{
+				"name": "smarthorde:symbiote_boss_roar",
+				"stream": true,
+				"attenuation_distance": 56
+			}
+		],
+		"subtitle": "subtitles.smarthorde.symbiote_boss_roar"
+	},
+	"ability.scorn.railgun": {
+		"sounds": [
+			{
+				"name": "smarthorde:scorn_railgun",
+				"attenuation_distance": 40
+			}
+		],
+		"subtitle": "subtitles.smarthorde.scorn_railgun"
+	},
+	"event.knull.awakening": {
+		"sounds": [
+			{
+				"name": "smarthorde:knull_awakening",
+				"stream": true,
+				"attenuation_distance": 80
+			}
+		],
+		"subtitle": "subtitles.smarthorde.knull_awakening"
 	}
 }

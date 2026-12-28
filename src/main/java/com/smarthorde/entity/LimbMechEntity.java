@@ -57,6 +57,7 @@ public class LimbMechEntity extends PathfinderMob {
 	private int dryTicks = 0;
 	private int cannonCd = 0;
 	private int crushCd = 0;
+	private int gunnerCd = 0;
 	private UUID crushedTargetId = null;
 	private int crushTicks = 0;
 	private int swordActiveTicks = 0;
@@ -109,18 +110,84 @@ public class LimbMechEntity extends PathfinderMob {
 	}
 
 	@Override
+	protected boolean canAddPassenger(Entity passenger) {
+		return this.getPassengers().size() < 2;
+	}
+
+	@Override
 	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-		// Seat Steve snugly inside the glass cockpit canopy in both modes!
+		// Seat 0 (pilot): glass cockpit canopy. Seat 1 (gunner): right shoulder turret pod!
+		int idx = this.getPassengers().indexOf(passenger);
+		if (idx == 1) {
+			Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
+			double y = isBoatMode() ? 1.45 : 3.20;
+			return new Vec3(right.x * 1.45, y, right.z * 1.45);
+		}
 		return isBoatMode() ? new Vec3(0.0, 1.10, 0.25) : new Vec3(0.0, 2.85, 0.0);
 	}
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-		if (!this.level().isClientSide() && !player.isPassenger() && this.getPassengers().isEmpty()) {
+		if (!this.level().isClientSide() && !player.isPassenger() && this.getPassengers().size() < 2) {
+			boolean joiningAsGunner = this.getPassengers().size() == 1;
 			player.startRiding(this, true, false);
+			if (joiningAsGunner && player instanceof ServerPlayer sp) {
+				sp.sendOverlayMessage(Component.literal("§b[МЕХ: СТРЕЛОК] §fМесто на правом плече! §eПКМ / ЛКМ §f— плечевая турель (1.0с)"));
+			}
 			return InteractionResult.SUCCESS;
 		}
 		return super.mobInteract(player, hand);
+	}
+
+	public boolean isGunner(Player player) {
+		return this.getPassengers().size() >= 2 && this.getPassengers().get(1) == player;
+	}
+
+	public void triggerGunnerShot(ServerLevel level, ServerPlayer gunner) {
+		if (this.gunnerCd > 0) {
+			return;
+		}
+		this.gunnerCd = 20; // 1.0s rapid shoulder turret cooldown
+		Vec3 look = gunner.getLookAngle().normalize();
+		Vec3 right = Vec3.directionFromRotation(0.0f, this.getYRot() + 90.0f);
+		Vec3 muzzle = this.position().add(right.scale(1.55)).add(0.0, isBoatMode() ? 1.65 : 3.35, 0.0).add(look.scale(0.8));
+		double maxRange = 42.0;
+		Vec3 end = muzzle.add(look.scale(maxRange));
+		BlockHitResult blockHit = level.clip(new ClipContext(muzzle, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+		Vec3 impact = blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : end;
+
+		double bestDist = impact.distanceTo(muzzle);
+		LivingEntity hitEnt = null;
+		for (LivingEntity cand : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().expandTowards(look.scale(bestDist)).inflate(1.5),
+				e -> e != this && !this.hasPassenger(e) && e.isAlive())) {
+			Vec3 to = cand.getEyePosition().subtract(muzzle);
+			double proj = to.dot(look);
+			if (proj > 0.5 && proj < bestDist) {
+				Vec3 closest = muzzle.add(look.scale(proj));
+				if (closest.distanceToSqr(cand.getBoundingBox().getCenter()) < 2.6) {
+					bestDist = proj;
+					impact = closest;
+					hitEnt = cand;
+				}
+			}
+		}
+
+		Vec3 beam = impact.subtract(muzzle);
+		double len = beam.length();
+		for (double d = 0.0; d <= len; d += 1.0) {
+			Vec3 pt = muzzle.add(beam.scale(d / Math.max(0.1, len)));
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pt.x, pt.y, pt.z, 1, 0.04, 0.04, 0.04, 0.01);
+			level.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.0);
+		}
+		level.playSound(null, this.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.4f, 0.65f);
+		level.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1.1f, 1.45f);
+		if (hitEnt != null) {
+			hitEnt.hurtServer(level, level.damageSources().playerAttack(gunner), 9.0f);
+			hitEnt.push(look.x * 0.75, 0.25, look.z * 0.75);
+			level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0.2, 0.2, 0.2, 0.0);
+		} else {
+			level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
+		}
 	}
 
 	@Override
@@ -175,6 +242,7 @@ public class LimbMechEntity extends PathfinderMob {
 		if (this.drillCd > 0) this.drillCd--;
 		if (this.cannonCd > 0) this.cannonCd--;
 		if (this.crushCd > 0) this.crushCd--;
+		if (this.gunnerCd > 0) this.gunnerCd--;
 		if (this.swordCd > 0) this.swordCd--;
 		if (this.swordSlashCd > 0) this.swordSlashCd--;
 		if (this.level() instanceof ServerLevel sl) {

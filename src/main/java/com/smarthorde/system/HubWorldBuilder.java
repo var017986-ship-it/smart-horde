@@ -318,7 +318,7 @@ public final class HubWorldBuilder {
 			if (td != null) {
 				td.setPos(6.5, FLOOR_Y + 4.6, -6.5);
 				td.setText(Component.literal(
-						"§b§lАРКАДА • TNT RUN\n§7Стань на платформу или введи §f/arcade\n§7Ставка • приз • изолированная арена"));
+						"§b§lАРКАДНАЯ ПЛОЩАДЬ §7(200 бл.)\n§74 мини-игры: TNT Run • Дуэль • Гонки • Осада\n§a▶ Наступи на площадку или §f/arcade plaza"));
 				td.setBillboardConstraints(Display.BillboardConstraints.CENTER);
 				td.setLineWidth(240);
 				td.setBackgroundColor(0xBB081A2E);

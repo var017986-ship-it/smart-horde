@@ -70,6 +70,9 @@ public final class EnderDragonPossessionManager {
 	}
 
 	public static void tick(ServerLevel sl) {
+		if (!com.smarthorde.config.ModConfig.INSTANCE.enableSymbioteBosses) {
+			return;
+		}
 		if (!sl.players().isEmpty()) {
 			for (EnderDragon dragon : sl.getEntities(EntityTypes.ENDER_DRAGON, LivingEntity::isAlive)) {
 				UUID id = dragon.getUUID();
@@ -262,10 +265,9 @@ public final class EnderDragonPossessionManager {
 		sl.addFreshEntity(grendel);
 
 		BlockPos bp = BlockPos.containing(pos);
-		sl.playSound(null, bp, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 4.0f, 0.48f);
-		sl.playSound(null, bp, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 3.8f, 0.52f);
-		sl.playSound(null, bp, ModSounds.MIMIC_LUNGE, SoundSource.HOSTILE, 3.0f, 0.58f);
-		sl.playSound(null, bp, ModSounds.WAR_HORN, SoundSource.HOSTILE, 2.8f, 0.55f);
+		sl.playSound(null, bp, ModSounds.SYMBIOTE_BOSS_ROAR, SoundSource.HOSTILE, 3.8f, 0.72f);
+		sl.playSound(null, bp, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.6f, 0.48f);
+		sl.playSound(null, bp, ModSounds.WAR_HORN, SoundSource.HOSTILE, 2.4f, 0.55f);
 
 		sl.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0f), true, true,
 				pos.x, pos.y + 1.8, pos.z, 55, 3.2, 2.0, 3.2, 0.20);

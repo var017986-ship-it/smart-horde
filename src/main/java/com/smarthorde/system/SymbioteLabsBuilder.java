@@ -536,11 +536,13 @@ public final class SymbioteLabsBuilder {
 				new ItemStack(Items.DIAMOND, 6),
 				new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
 
-		var hybrid = ModEntities.HYBRID_BOSS.create(sl, EntitySpawnReason.STRUCTURE);
-		if (hybrid != null) {
-			hybrid.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() - 7.5);
-			hybrid.setPersistenceRequired();
-			sl.addFreshEntity(hybrid);
+		if (com.smarthorde.config.ModConfig.INSTANCE.enableSymbioteBosses) {
+			var hybrid = ModEntities.HYBRID_BOSS.create(sl, EntitySpawnReason.STRUCTURE);
+			if (hybrid != null) {
+				hybrid.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() - 7.5);
+				hybrid.setPersistenceRequired();
+				sl.addFreshEntity(hybrid);
+			}
 		}
 
 		// 3 Security Village Guards fighting the escaped symbiotes
@@ -1052,11 +1054,13 @@ public final class SymbioteLabsBuilder {
 			drone.setPersistenceRequired();
 			sl.addFreshEntity(drone);
 		}
-		var scorn = ModEntities.MEGA_SCORN.create(sl, EntitySpawnReason.STRUCTURE);
-		if (scorn != null) {
-			scorn.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() - 2.5);
-			scorn.setPersistenceRequired();
-			sl.addFreshEntity(scorn);
+		if (com.smarthorde.config.ModConfig.INSTANCE.enableSymbioteBosses) {
+			var scorn = ModEntities.MEGA_SCORN.create(sl, EntitySpawnReason.STRUCTURE);
+			if (scorn != null) {
+				scorn.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() - 2.5);
+				scorn.setPersistenceRequired();
+				sl.addFreshEntity(scorn);
+			}
 		}
 	}
 

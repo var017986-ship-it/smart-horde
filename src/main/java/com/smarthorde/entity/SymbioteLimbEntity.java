@@ -486,9 +486,9 @@ public class SymbioteLimbEntity extends Entity {
 			this.actionDone = true;
 			this.entityData.set(DATA_ACTION_TICK, age);
 			Vec3 endPt = getTargetPos();
-			sl.playSound(null, caster.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.45f, 1.25f);
-			sl.playSound(null, caster.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.5f, 1.2f);
-			sl.playSound(null, caster.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.4f, 1.6f);
+			sl.playSound(null, caster.blockPosition(), ModSounds.SCORN_RAILGUN, SoundSource.PLAYERS, 1.85f, 1.0f);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.1f, 1.25f);
+			sl.playSound(null, caster.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.1f, 1.2f);
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, endPt.x, endPt.y, endPt.z, 40, 1.3, 1.3, 1.3, 0.38);
 			sl.sendParticles(new DustParticleOptions(0xFFB832FF, 2.2f), endPt.x, endPt.y, endPt.z, 26, 1.0, 1.0, 1.0, 0.16);
 			sl.sendParticles(ParticleTypes.SONIC_BOOM, endPt.x, endPt.y, endPt.z, 1, 0.0, 0.0, 0.0, 0.0);

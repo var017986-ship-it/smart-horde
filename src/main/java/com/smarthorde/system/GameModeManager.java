@@ -391,7 +391,9 @@ public final class GameModeManager {
 
 		HubWorldBuilder.ensureBuilt(hub);
 		HubWorldBuilder.ensureArcadeEntrance(hub);
+		ArcadePlazaBuilder.ensureBuilt(hub);
 		HubWorldBuilder.tickParticles(hub);
+		ArcadePlazaBuilder.tickParticles(hub);
 
 		List<java.util.AbstractMap.SimpleEntry<ServerPlayer, Mode>> pendingSwitches = null;
 		for (ServerPlayer sp : List.copyOf(hub.players())) {
@@ -428,9 +430,26 @@ public final class GameModeManager {
 			}
 
 			long padCd = ARCADEPAD_COOLDOWNS.getOrDefault(sp.getUUID(), 0L);
-			if (gt >= padCd && HubWorldBuilder.ARCADE_PAD_BOX.contains(pos)) {
-				ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
-				ArcadeManager.openMenuRequest(server, sp);
+			if (gt >= padCd) {
+				if (HubWorldBuilder.ARCADE_PAD_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 50L);
+					com.smarthorde.arcade.ArcadeExpansionManager.sendToPlaza(server, sp);
+				} else if (ArcadePlazaBuilder.RETURN_TO_HUB_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 50L);
+					sp.teleportTo(hub, HubWorldBuilder.SPAWN_X, HubWorldBuilder.SPAWN_Y, HubWorldBuilder.SPAWN_Z, Set.of(), 0.0f, 4.0f, false);
+				} else if (ArcadePlazaBuilder.PORTAL_TNT_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					ArcadeManager.openMenuRequest(server, sp);
+				} else if (ArcadePlazaBuilder.PORTAL_DUEL_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					com.smarthorde.arcade.ArcadeExpansionManager.startDuel(server, sp, "normal", null, 0, null);
+				} else if (ArcadePlazaBuilder.PORTAL_RACE_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					com.smarthorde.arcade.ArcadeExpansionManager.startRace(server, List.of(sp), "normal");
+				} else if (ArcadePlazaBuilder.PORTAL_SIEGE_BOX.contains(pos)) {
+					ARCADEPAD_COOLDOWNS.put(sp.getUUID(), gt + 70L);
+					com.smarthorde.arcade.ArcadeExpansionManager.startSiege(server, List.of(sp));
+				}
 			}
 		}
 		if (pendingSwitches != null) {
@@ -444,6 +463,10 @@ public final class GameModeManager {
 		if (sp == null || sp.isRemoved() || sp.hasDisconnected()) return;
 		if (target == null || target == Mode.ARCADE) return;
 		// Active arcade sessions must be settled/refunded/forfeited through ArcadeService first.
+		if (com.smarthorde.arcade.ArcadeExpansionManager.isInExpansionMatch(sp.getUUID())) {
+			com.smarthorde.arcade.ArcadeExpansionManager.leaveArcade(server, sp, false);
+			return;
+		}
 		if (!ArcadeManager.beforeModeSwitch(server, sp, target)) return;
 		PlayerRecord rec = getRecord(server, sp.getUUID());
 		Mode current = getMode(sp.level());

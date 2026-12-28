@@ -3,7 +3,7 @@
 	"id": "smarthorde",
 	"version": "${version}",
 	"name": "Smart Horde",
-	"description": "Smart Horde AI & sieges, Ancient Builder post-dragon boss, Colossal Kraken & ocean dungeons, Fortified Buff Villager Citadel, drivable Limb Walker Mech, Obsidian Mega-Golem, Backrooms Stalker, Doppelganger, Black Merchant, meme mobs, Cow Stampede, 13+ weapons, and Obsidian armor & tools.",
+	"description": "Smart Horde 2.3.0: Multi-mode server (Hub / Fun / Full), circular Arcade Plaza with TNT Run, AI Duel, Pig Race & Arena Siege, 11 Symbiotes & bosses (Hybrid, Mega-Scorn, Grendel, Knull), modular vehicles, 2-seat Limb Mech & Silver Board, drones, Stark armor, Black Hole bomb, disasters, village wars, mimic horror, tooltips, and /smarthorde config.",
 	"authors": [
 		"var01"
 	],

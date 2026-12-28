@@ -79,6 +79,10 @@ public class VehicleSeatBlock extends Block {
 		if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) {
 			return InteractionResult.SUCCESS;
 		}
+		if (!com.smarthorde.config.ModConfig.INSTANCE.enableVehicles) {
+			sp.sendOverlayMessage(Component.literal("§c[Smart Horde] Конструктор транспорта отключён в настройках (/smarthorde config)."));
+			return InteractionResult.FAIL;
+		}
 		if (tryAssemble(sl, pos, state, sp)) {
 			return InteractionResult.SUCCESS;
 		}

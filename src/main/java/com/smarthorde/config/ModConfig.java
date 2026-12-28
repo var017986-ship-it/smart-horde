@@ -105,6 +105,16 @@ public final class ModConfig {
 	// Bomber Zombie & Spider distress call
 	public double bomberZombieSpawnChance = 0.08;
 	public double spiderDeathCallChance = 0.60;
+	public boolean enableStickySpiderWall = true;
+
+	// Symbiotes, Rare Spiders, Mimic, Gigachad & Feature Toggles (v2.3.0)
+	public double redSpiderChance = 0.01;
+	public double organicSpiderChance = 0.001;
+	public double mimicSpawnChance = 0.022;
+	public double gigachadNaturalChance = 0.05;
+	public boolean enableDisasters = true;
+	public boolean enableSymbioteBosses = true;
+	public boolean enableVehicles = true;
 
 	// Mega update events
 	public double obsidianGolemChance = 0.30;

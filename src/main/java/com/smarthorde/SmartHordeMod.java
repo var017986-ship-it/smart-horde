@@ -108,6 +108,7 @@ public class SmartHordeMod implements ModInitializer {
 		ShowcaseBuilder.init();
 		GameModeManager.init();
 		com.smarthorde.arcade.ArcadeManager.init();
+		com.smarthorde.arcade.ArcadeExpansionManager.init();
 
 		// Rare natural spawn of the colossal Kraken in deep oceans
 		BiomeModifications.addSpawn(
@@ -173,6 +174,7 @@ public class SmartHordeMod implements ModInitializer {
 			com.smarthorde.item.ShadowBladeItem.clear();
 			com.smarthorde.system.VillageFortressManager.clear();
 			com.smarthorde.arcade.ArcadeManager.clear();
+			com.smarthorde.arcade.ArcadeExpansionManager.clear();
 			GameModeManager.clear();
 			LimbMechEntity.clearThrownVictims();
 		});
@@ -186,11 +188,25 @@ public class SmartHordeMod implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(MechJumpPayload.TYPE, MechJumpPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DroneSlotPayload.TYPE, DroneSlotPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(SelectModePayload.TYPE, SelectModePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(com.smarthorde.network.SaveConfigPayload.TYPE, com.smarthorde.network.SaveConfigPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DroneSyncPayload.TYPE, DroneSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BlizzardSyncPayload.TYPE, BlizzardSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlayerPowersSyncPayload.TYPE, PlayerPowersSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SymbioteHostSyncPayload.TYPE, SymbioteHostSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenModeMenuPayload.TYPE, OpenModeMenuPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(com.smarthorde.network.OpenConfigPayload.TYPE, com.smarthorde.network.OpenConfigPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(com.smarthorde.network.SaveConfigPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			context.server().execute(() -> {
+				if (!net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack())) {
+					player.sendSystemMessage(Component.literal("§c[Smart Horde] Настройки доступны только операторам (OP)!"));
+					return;
+				}
+				payload.applyTo(ModConfig.INSTANCE);
+				ModConfig.save();
+				player.sendSystemMessage(Component.literal("§a[Smart Horde] Настройки сохранены и применены!"));
+			});
+		});
 		ServerPlayNetworking.registerGlobalReceiver(DroneSlotPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
@@ -236,7 +252,11 @@ public class SmartHordeMod implements ModInitializer {
 					else if (code == 10) rv.openEnderChest(player);
 					else if (code == 11) rv.useBuiltInBed(sl, player);
 				} else if (player.getVehicle() instanceof LimbMechEntity mech) {
-					if (code == 1) {
+					if (mech.isGunner(player)) {
+						if (code == 2 || code == 3) {
+							mech.triggerGunnerShot(sl, player);
+						}
+					} else if (code == 1) {
 						mech.triggerDrill(sl);
 					} else if (code == 2) {
 						mech.triggerCannon(sl, player);
@@ -251,7 +271,7 @@ public class SmartHordeMod implements ModInitializer {
 		ServerPlayNetworking.registerGlobalReceiver(MechJumpPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			context.server().execute(() -> {
-				if (player.getVehicle() instanceof LimbMechEntity mech && player.level() instanceof ServerLevel sl) {
+				if (player.getVehicle() instanceof LimbMechEntity mech && !mech.isGunner(player) && player.level() instanceof ServerLevel sl) {
 					mech.triggerJump(sl, player, payload.chargePercent());
 				}
 			});
@@ -300,10 +320,10 @@ public class SmartHordeMod implements ModInitializer {
 
 	private void registerFriendlyFireBlock() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-			// Protected lobbies (Hub and the temporary Arcade dimension) are completely invulnerable
-			// (no PvP, fall, void or environmental damage).
+			// Protected lobbies (Hub and Arcade) are invulnerable, EXCEPT active Duel/Siege combat!
 			if (GameModeManager.isProtectedLobby(entity.level())) {
-				return false;
+				return GameModeManager.isArcade(entity.level())
+						&& com.smarthorde.arcade.ArcadeExpansionManager.isCombatAllowed(entity);
 			}
 			// Symbiote 11-Variant Immunities: Arrows (Red/Toxin/Riot/Hybrid) & Full Fire (White/Scorn)
 			if (entity instanceof ServerPlayer symP && symP.level() instanceof ServerLevel slSym) {
@@ -671,8 +691,8 @@ public class SmartHordeMod implements ModInitializer {
 						knull.setPos(bp.getX() + 0.5, bp.getY() + 1.5, bp.getZ() + 0.5);
 						serverLevel.addFreshEntity(knull);
 					}
-					serverLevel.playSound(null, hitResult.getBlockPos(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 3.0f, 0.55f);
-					serverLevel.playSound(null, hitResult.getBlockPos(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 2.5f, 0.6f);
+					serverLevel.playSound(null, hitResult.getBlockPos(), ModSounds.KNULL_AWAKENING, SoundSource.HOSTILE, 3.2f, 1.0f);
+					serverLevel.playSound(null, hitResult.getBlockPos(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 2.2f, 0.55f);
 					serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, hitResult.getBlockPos().getX() + 0.5, hitResult.getBlockPos().getY() + 2.0, hitResult.getBlockPos().getZ() + 0.5, 2, 0.5, 0.5, 0.5, 0.0);
 					for (ServerPlayer spAll : serverLevel.getServer().getPlayerList().getPlayers()) {
 						spAll.sendSystemMessage(Component.literal("§4§l[ПРОБУЖДЕНИЕ БЕЗДНЫ] §cНАЛЛ, Бог Симбиотов, спустился в мир!"));
@@ -739,9 +759,11 @@ public class SmartHordeMod implements ModInitializer {
 			if (!(world instanceof ServerLevel serverLevel)) {
 				return;
 			}
-			// In the arcade dimension: only session-owned TNT Run bots may exist; purge stray mobs.
+			// In the arcade dimension: allow TNT Run bots + Duel/Race/Siege entities; purge stray mobs.
 			if (GameModeManager.isArcade(serverLevel)) {
-				if (entity instanceof Mob && !entity.entityTags().contains(com.smarthorde.arcade.mode.TntRunMode.BOT_TAG)) {
+				if (entity instanceof Mob
+						&& !entity.entityTags().contains(com.smarthorde.arcade.mode.TntRunMode.BOT_TAG)
+						&& !entity.entityTags().contains(com.smarthorde.arcade.ArcadeExpansionManager.TAG_MINIGAME_ENTITY)) {
 					serverLevel.getServer().execute(entity::discard);
 				}
 				return;
@@ -790,9 +812,9 @@ public class SmartHordeMod implements ModInitializer {
 						&& !serverLevel.canSeeSky(zombie.blockPosition())
 						&& roll < ModConfig.INSTANCE.minerZombieSpawnChance) {
 					swapEntity(serverLevel, zombie, ModEntities.MINER_ZOMBIE);
-				} else if (roll < 0.05) {
+				} else if (roll < ModConfig.INSTANCE.gigachadNaturalChance) {
 					swapEntity(serverLevel, zombie, ModEntities.GIGACHAD_ZOMBIE);
-				} else if (roll < 0.05 + ModConfig.INSTANCE.bomberZombieSpawnChance) {
+				} else if (roll < ModConfig.INSTANCE.gigachadNaturalChance + ModConfig.INSTANCE.bomberZombieSpawnChance) {
 					swapEntity(serverLevel, zombie, ModEntities.BOMBER_ZOMBIE);
 				}
 			} else if (entity instanceof ZombieVillager zv && zv.getType() == EntityTypes.ZOMBIE_VILLAGER) {
@@ -803,7 +825,9 @@ public class SmartHordeMod implements ModInitializer {
 			} else if (entity instanceof Spider sp && sp.getType() == EntityTypes.SPIDER) {
 				sp.addTag(TAG_PROCESSED);
 				double roll = serverLevel.getRandom().nextDouble();
-				if (roll < 0.001) { // 0.1% ULTRA-RARE Organic Web Spider!
+				double orgChance = Math.max(0.0, ModConfig.INSTANCE.organicSpiderChance);
+				double redChance = Math.max(0.0, ModConfig.INSTANCE.redSpiderChance);
+				if (roll < orgChance) { // Ultra-rare Organic Web Spider!
 					serverLevel.getServer().execute(() -> {
 						if (!sp.isAlive() || sp.isRemoved()) return;
 						var os = ModEntities.MUTATED_SPIDER.create(serverLevel, EntitySpawnReason.NATURAL);
@@ -814,7 +838,7 @@ public class SmartHordeMod implements ModInitializer {
 						sp.discard();
 						serverLevel.addFreshEntity(os);
 					});
-				} else if (roll < 0.011) { // 1.0% Rare Red Radioactive Spider!
+				} else if (roll < orgChance + redChance) { // Rare Red Radioactive Spider!
 					serverLevel.getServer().execute(() -> {
 						if (!sp.isAlive() || sp.isRemoved()) return;
 						var rs = ModEntities.MUTATED_SPIDER.create(serverLevel, EntitySpawnReason.NATURAL);
@@ -829,7 +853,7 @@ public class SmartHordeMod implements ModInitializer {
 			} else if ((entity instanceof Pig || entity instanceof Chicken)
 					&& (entity.getType() == EntityTypes.PIG || entity.getType() == EntityTypes.CHICKEN)) {
 				entity.addTag(TAG_PROCESSED);
-				if (serverLevel.dimension() == Level.OVERWORLD && serverLevel.getRandom().nextDouble() < 0.022) {
+				if (serverLevel.dimension() == Level.OVERWORLD && serverLevel.getRandom().nextDouble() < ModConfig.INSTANCE.mimicSpawnChance) {
 					boolean isChicken = entity instanceof Chicken;
 					serverLevel.getServer().execute(() -> {
 						if (!entity.isAlive() || entity.isRemoved()) return;

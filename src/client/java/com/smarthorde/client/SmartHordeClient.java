@@ -202,6 +202,9 @@ public class SmartHordeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(OpenModeMenuPayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> ctx.client().gui.setScreen(new ModeSelectScreen(payload.currentMode(), payload.firstJoin())))
 		);
+		ClientPlayNetworking.registerGlobalReceiver(com.smarthorde.network.OpenConfigPayload.TYPE, (payload, ctx) ->
+				ctx.client().execute(() -> ctx.client().gui.setScreen(new SmartHordeConfigScreen(payload)))
+		);
 		ClientPlayNetworking.registerGlobalReceiver(ArcadeStatePayload.TYPE, (payload, ctx) ->
 				ctx.client().execute(() -> {
 					var client = ctx.client();
@@ -223,6 +226,7 @@ public class SmartHordeClient implements ClientModInitializer {
 
 		SmartHordeUpdater.init();
 		InventoryDroneSlotOverlay.init();
+		SmartHordeItemTooltips.init();
 
 		// Staff portable Ender Chest (R) & Workbench (V) hotkeys
 		KeyMapping.Category category = KeyMapping.Category.register(SmartHordeMod.id("controls"));
@@ -361,7 +365,7 @@ public class SmartHordeClient implements ClientModInitializer {
 			}
 
 			// Mech Jump: quick Space tap = 2-block hop; hold Space = charges rocket jump up to 50 blocks!
-			if (client.player.getVehicle() instanceof LimbMechEntity mech) {
+			if (client.player.getVehicle() instanceof LimbMechEntity mech && mech.getFirstPassenger() == client.player) {
 				boolean jumpDown = client.options.keyJump.isDown();
 				if (jumpDown) {
 					if (mech.onGround() || mech.isInWater() || mechJumpHeldTicks > 0) {

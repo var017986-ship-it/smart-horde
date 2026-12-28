@@ -12,6 +12,7 @@ import com.smarthorde.registry.ModEntities;
 import com.smarthorde.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -389,8 +390,45 @@ public final class SiegeManager {
 	 * unmounted riders hop onto nearby spiders and ride together straight toward their target!
 	 */
 	private static void tickSpiderFriends(ServerLevel level) {
+		long gt = level.getGameTime();
+		boolean stickyWall = ModConfig.INSTANCE.enableStickySpiderWall && GameModeManager.isFullMode(level);
 		for (ServerPlayer player : level.players()) {
 			for (Spider spider : level.getEntitiesOfClass(Spider.class, player.getBoundingBox().inflate(36.0), Entity::isAlive)) {
+				// Sticky spider wall ("липкая стена"): near a solid wall below an elevated target,
+				// spiders silk-haul up to 2 small allies onto the ledge safely (no block clipping)!
+				if (stickyWall && spider.getTarget() != null && spider.getTarget().isAlive()
+						&& (gt + spider.getId() * 17L) % 160L < 20L
+						&& spider.getTarget().getY() >= spider.getY() + 3.0
+						&& spider.getTarget().getY() <= spider.getY() + 10.5
+						&& !spider.entityTags().contains("smarthorde_wall_cd")) {
+					BlockPos ledge = findStickyWallLedge(level, spider);
+					if (ledge != null) {
+						int pulled = 0;
+						for (Mob ally : level.getEntitiesOfClass(Mob.class, spider.getBoundingBox().inflate(6.0),
+								e -> e.isAlive() && e != spider && !e.isPassenger() && !e.isVehicle()
+										&& (e instanceof com.smarthorde.entity.MiniSkeletonEntity
+										|| e instanceof Spider
+										|| (e instanceof Zombie z && z.isBaby())))) {
+							if (pulled >= 2) break;
+							Vec3 from = ally.position().add(0.0, ally.getBbHeight() * 0.5, 0.0);
+							Vec3 to = Vec3.atBottomCenterOf(ledge);
+							ally.teleportTo(to.x, to.y, to.z);
+							ally.fallDistance = 0.0f;
+							if (ally.getTarget() == null) ally.setTarget(spider.getTarget());
+							for (double t = 0.0; t <= 1.0; t += 0.2) {
+								Vec3 pt = from.lerp(to.add(0.0, 0.5, 0.0), t);
+								level.sendParticles(ParticleTypes.CLOUD, pt.x, pt.y, pt.z, 1, 0.06, 0.06, 0.06, 0.01);
+							}
+							pulled++;
+						}
+						if (pulled > 0) {
+							spider.addTag("smarthorde_wall_cd");
+							level.playSound(null, spider.blockPosition(), SoundEvents.SPIDER_AMBIENT, SoundSource.HOSTILE, 1.15f, 1.45f);
+						}
+					}
+				} else if (spider.entityTags().contains("smarthorde_wall_cd") && (gt + spider.getId() * 17L) % 160L >= 140L) {
+					spider.removeTag("smarthorde_wall_cd");
+				}
 				if (spider.isVehicle()) {
 					if (spider.getFirstPassenger() instanceof Mob rider && rider.isAlive()) {
 						if (rider.getTarget() != null && rider.getTarget().isAlive() && spider.getTarget() == null) {
@@ -426,5 +464,28 @@ public final class SiegeManager {
 				}
 			}
 		}
+	}
+
+	private static BlockPos findStickyWallLedge(ServerLevel level, Spider spider) {
+		BlockPos base = spider.blockPosition();
+		for (int dx = -5; dx <= 5; dx++) {
+			for (int dz = -5; dz <= 5; dz++) {
+				if (dx == 0 && dz == 0 || dx * dx + dz * dz > 25) continue;
+				BlockPos col = base.offset(dx, 0, dz);
+				// Must be a solid wall face next to open climb path
+				if (!level.getBlockState(col.above()).isSolidRender()) continue;
+				for (int dy = 3; dy <= 10; dy++) {
+					BlockPos floor = col.above(dy - 1);
+					BlockPos stand = col.above(dy);
+					BlockPos head = stand.above();
+					if (level.getBlockState(floor).isSolidRender()
+							&& level.getBlockState(stand).isAir()
+							&& level.getBlockState(head).isAir()) {
+						return stand;
+					}
+				}
+			}
+		}
+		return null;
 	}
 }

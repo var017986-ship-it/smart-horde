@@ -18,6 +18,9 @@ public final class ModSounds {
 	public static final SoundEvent TORNADO_WIND = register("weather.tornado_wind");
 	public static final SoundEvent METEOR_WHISTLE = register("weather.meteor_whistle");
 	public static final SoundEvent WAR_HORN = register("event.war_horn");
+	public static final SoundEvent SYMBIOTE_BOSS_ROAR = register("entity.symbiote.boss_roar");
+	public static final SoundEvent SCORN_RAILGUN = register("ability.scorn.railgun");
+	public static final SoundEvent KNULL_AWAKENING = register("event.knull.awakening");
 
 	private static SoundEvent register(String path) {
 		Identifier id = SmartHordeMod.id(path);

@@ -95,6 +95,12 @@ public final class DisasterManager {
 	}
 
 	public static void tick(ServerLevel level) {
+		if (!com.smarthorde.config.ModConfig.INSTANCE.enableDisasters) {
+			if (blizzardTicks > 0) {
+				stopBlizzard(level);
+			}
+			return;
+		}
 		if (level.dimension() != Level.OVERWORLD || level.players().isEmpty()) {
 			return;
 		}

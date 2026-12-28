@@ -2,6 +2,7 @@ package com.smarthorde.entity.boss;
 
 import com.smarthorde.entity.SymbioteEntity;
 import com.smarthorde.registry.ModItems;
+import com.smarthorde.registry.ModSounds;
 import com.smarthorde.system.SymbioteHiveManager;
 import com.smarthorde.system.SymbioteHostManager;
 import com.smarthorde.system.SymbioteSpecies;
@@ -272,7 +273,8 @@ public class MegaScornEntity extends Monster {
 		int hijacked = SymbioteHiveManager.hijackNearbyTech(sl, this, 26.0);
 
 		Vec3 center = this.position().add(0.0, 1.55, 0.0);
-		sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.2f, 1.38f);
+		sl.playSound(null, this.blockPosition(), ModSounds.SYMBIOTE_BOSS_ROAR, SoundSource.HOSTILE, 2.2f, 1.15f);
+		sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.9f, 1.38f);
 		sl.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.HOSTILE, 1.6f, 1.25f);
 		sl.sendParticles(VIOLET_DUST, center.x, center.y, center.z, 36, 1.8, 1.0, 1.8, 0.2);
 		sl.sendParticles(CYAN_DUST, center.x, center.y, center.z, 28, 1.5, 0.8, 1.5, 0.18);

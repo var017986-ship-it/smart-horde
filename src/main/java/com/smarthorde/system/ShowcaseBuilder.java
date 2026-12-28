@@ -43,6 +43,14 @@ public final class ShowcaseBuilder {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			dispatcher.register(Commands.literal("smarthorde")
 					.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+					.then(Commands.literal("config").executes(ctx -> {
+						ServerPlayer player = ctx.getSource().getPlayerOrException();
+						net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
+								player,
+								com.smarthorde.network.OpenConfigPayload.fromConfig(com.smarthorde.config.ModConfig.INSTANCE)
+						);
+						return 1;
+					}))
 					.then(Commands.literal("showcase").executes(ctx -> {
 						ServerPlayer player = ctx.getSource().getPlayerOrException();
 						buildGallery(player.level(), player);

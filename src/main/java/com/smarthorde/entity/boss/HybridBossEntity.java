@@ -286,8 +286,8 @@ public class HybridBossEntity extends Monster {
 		this.acidCd = 30;
 		this.lashCd = 45;
 		this.glideLeapCd = 55;
-		sl.playSound(null, this.blockPosition(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 2.2f, 0.72f);
-		sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 2.2f, 0.68f);
+		sl.playSound(null, this.blockPosition(), ModSounds.SYMBIOTE_BOSS_ROAR, SoundSource.HOSTILE, 2.4f, 0.95f);
+		sl.playSound(null, this.blockPosition(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 1.8f, 0.72f);
 		sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 2.0f, 0.65f);
 		sl.sendParticles(HYBRID_DUST, this.getX(), this.getY() + 1.5, this.getZ(), 64, 1.6, 1.2, 1.6, 0.25);
 		sl.sendParticles(AGONY_DUST, this.getX(), this.getY() + 1.5, this.getZ(), 28, 1.2, 1.0, 1.2, 0.18);
