@@ -325,6 +325,12 @@ public class SmartHordeMod implements ModInitializer {
 				return GameModeManager.isArcade(entity.level())
 						&& com.smarthorde.arcade.ArcadeExpansionManager.isCombatAllowed(entity);
 			}
+			// Un-skippable Ender Dragon Symbiote possession at <= 35% HP!
+			if (entity instanceof EnderDragon dragon && entity.level() instanceof ServerLevel slDragon
+					&& GameModeManager.isFullMode(slDragon)
+					&& com.smarthorde.system.EnderDragonPossessionManager.interceptDragonDamage(slDragon, dragon, amount)) {
+				return false;
+			}
 			// Symbiote 11-Variant Immunities: Arrows (Red/Toxin/Riot/Hybrid) & Full Fire (White/Scorn)
 			if (entity instanceof ServerPlayer symP && symP.level() instanceof ServerLevel slSym) {
 				if (source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)
@@ -419,6 +425,10 @@ public class SmartHordeMod implements ModInitializer {
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, damageSource, damageAmount) -> {
 			if (!GameModeManager.isFullMode(entity.level())) {
 				return true;
+			}
+			if (entity instanceof EnderDragon dragon && entity.level() instanceof ServerLevel slDragon
+					&& com.smarthorde.system.EnderDragonPossessionManager.interceptDragonDeath(slDragon, dragon)) {
+				return false;
 			}
 			if (entity.level() instanceof ServerLevel serverLevel
 					&& entity.getType() == EntityTypes.ZOMBIE

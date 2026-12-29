@@ -85,20 +85,20 @@ public class GrendelEntity extends Monster {
 	private double anchorY = 80.0;
 	private boolean anchorInitialized = false;
 	private float orbitAngle = 0.0f;
-	private int diveCd = 135;
+	private int diveCd = 55;
 	private int diveTicks = 0;
 	private boolean diveImpacted = false;
 	private Vec3 diveTargetPos = Vec3.ZERO;
 	private int breathTicks = 0;
 	private int breathHitCd = 0;
 	private Vec3 breathAimDir = new Vec3(0.0, -0.35, 1.0);
-	private int meteorCd = 160;
+	private int meteorCd = 75;
 	private int meteorDelayTicks = 0;
 	private final java.util.List<Vec3> pendingMeteors = new java.util.ArrayList<>();
-	private int pullCd = 190;
-	private int stormCd = 230;
+	private int pullCd = 115;
+	private int stormCd = 150;
 	private int stormChargeTicks = 0;
-	private int roostCd = 340;
+	private int roostCd = 220;
 	private int roostTicks = 0;
 	private int lastPhase = 1;
 	private final Set<UUID> diveHitTargets = new HashSet<>();
@@ -350,9 +350,10 @@ public class GrendelEntity extends Monster {
 			return;
 		}
 
-		// Attack 1: Dark flame breath sweep (faster in Phase 2/3!)
+		// Attack 1: Dark flame breath sweep (starts quickly, faster in Phase 2/3!)
 		int breathInterval = phase == 3 ? 65 : (phase == 2 ? 80 : 95);
-		if (this.tickCount % breathInterval == 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 38.0) {
+		if (this.tickCount >= 35 && (this.tickCount == 35 || this.tickCount % breathInterval == 0)
+				&& this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 38.0) {
 			this.breathTicks = phase == 3 ? 34 : 26;
 			this.breathHitCd = 0;
 			this.entityData.set(DATA_BREATHING, true);
@@ -868,6 +869,10 @@ public class GrendelEntity extends Monster {
 
 		if (SymbioteHiveManager.getHiveStage(sl) < 4) {
 			SymbioteHiveManager.setHiveStage(sl, 4);
+		}
+		if (!com.smarthorde.config.ModConfig.INSTANCE.ancientBuilderUnlocked) {
+			com.smarthorde.config.ModConfig.INSTANCE.ancientBuilderUnlocked = true;
+			com.smarthorde.config.ModConfig.save();
 		}
 
 		Component defeatMsg = Component.literal("§5§l[ГРЕНДЕЛЬ ПОВЕРЖЕН] §fВыпала §eПечать Бездны§f — отнеси её к Алтарю Налла в Гнезде Бездны!");

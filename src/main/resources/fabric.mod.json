@@ -3,7 +3,7 @@
 	"id": "smarthorde",
 	"version": "${version}",
 	"name": "Smart Horde",
-	"description": "Smart Horde 2.6.0: Multi-mode server (Hub / Fun / Full), Arena Siege v2.6 (r=46 4-quadrant fortress, 3-tab shop, 10 Defense gadgets, MAX 3 reloading/hackable turrets, real temporary Symbiotes, Turret Hackers), Epic 3-phase 6-attack Grendel Dragon Boss, placeable BLOOD_SPORE, smart tactical PvP Duel, Pig Race flat ice + 5 Gift powers, TNT Run live bots, Arcade Radio [N], 11 Symbiotes & bosses, vehicles, drones, Stark armor, Black Hole bomb, disasters, and /smarthorde config.",
+	"description": "Smart Horde 2.6.1: Epic Ender Dragon Boss Overhaul (320 HP, 5 telegraphed End attacks) + fixed un-skippable Symbiote Meteor Possession into 3-phase Grendel (fixes cross-dimension event drop & stranded dragon recovery), Multi-mode server (Hub / Fun / Full), Arena Siege v2.6, smart PvP Duel, Pig Race, TNT Run, Radio [N], 11 Symbiotes & bosses, vehicles, drones, Stark armor, Black Hole bomb, disasters, and /smarthorde config.",
 	"authors": [
 		"var01"
 	],
