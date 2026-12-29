@@ -53,9 +53,21 @@ public class AutoTurretEntity extends PathfinderMob {
 			SynchedEntityData.defineId(AutoTurretEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> DATA_LOCKED =
 			SynchedEntityData.defineId(AutoTurretEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_HACKED =
+			SynchedEntityData.defineId(AutoTurretEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_RELOADING =
+			SynchedEntityData.defineId(AutoTurretEntity.class, EntityDataSerializers.BOOLEAN);
+
+	public static final int MAX_AMMO = 18;
+	public static final int RELOAD_TICKS = 60; // 3.0s reload!
 
 	private UUID ownerId;
 	private int fireCd = 0;
+	private int ammo = MAX_AMMO;
+	private int reloadTicks = 0;
+	private int hackedTicks = 0;
+	private int hackProgress = 0;
+	private int overclockTicks = 0;
 	private UUID targetId = null;
 
 	public AutoTurretEntity(EntityType<? extends AutoTurretEntity> type, Level level) {
@@ -65,8 +77,8 @@ public class AutoTurretEntity extends PathfinderMob {
 
 	public static AttributeSupplier.Builder createAttributes() {
 		return PathfinderMob.createMobAttributes()
-				.add(Attributes.MAX_HEALTH, 100.0)
-				.add(Attributes.ARMOR, 14.0)
+				.add(Attributes.MAX_HEALTH, 85.0)
+				.add(Attributes.ARMOR, 10.0)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
 				.add(Attributes.MOVEMENT_SPEED, 0.0)
 				.add(Attributes.FOLLOW_RANGE, 32.0);
@@ -81,6 +93,8 @@ public class AutoTurretEntity extends PathfinderMob {
 		builder.define(DATA_RECOIL, 0);
 		builder.define(DATA_ALT_BARREL, false);
 		builder.define(DATA_LOCKED, false);
+		builder.define(DATA_HACKED, false);
+		builder.define(DATA_RELOADING, false);
 	}
 
 	public void setOwner(Player owner) { this.ownerId = owner.getUUID(); }
@@ -91,6 +105,53 @@ public class AutoTurretEntity extends PathfinderMob {
 	public int getRecoilTicks() { return this.entityData.get(DATA_RECOIL); }
 	public boolean isAltBarrel() { return this.entityData.get(DATA_ALT_BARREL); }
 	public boolean isTargetLocked() { return this.entityData.get(DATA_LOCKED); }
+	public boolean isHacked() { return this.entityData.get(DATA_HACKED); }
+	public boolean isReloading() { return this.entityData.get(DATA_RELOADING); }
+	public int getAmmo() { return this.ammo; }
+	public int getHackProgress() { return this.hackProgress; }
+
+	public void applyOverclock(int ticks) {
+		this.overclockTicks = Math.max(this.overclockTicks, ticks);
+		this.hackedTicks = 0;
+		this.hackProgress = 0;
+		this.reloadTicks = 0;
+		this.ammo = MAX_AMMO;
+		this.entityData.set(DATA_HACKED, false);
+		this.entityData.set(DATA_RELOADING, false);
+	}
+
+	public void addHackProgress(ServerLevel sl, int delta) {
+		if (this.hackedTicks > 0 || this.overclockTicks > 0) return;
+		this.hackProgress += delta;
+		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.35, this.getZ(), 5, 0.35, 0.25, 0.35, 0.08);
+		if (this.hackProgress >= 72) {
+			this.hackProgress = 0;
+			this.hackedTicks = 240; // 12s hacked -> turns on players!
+			this.targetId = null;
+			this.entityData.set(DATA_HACKED, true);
+			sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.3f, 1.6f);
+			sl.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0xFFFF2838, 1.7f),
+					this.getX(), this.getY() + 1.4, this.getZ(), 18, 0.5, 0.4, 0.5, 0.08);
+			for (ServerPlayer sp : sl.players()) {
+				if (sp.distanceToSqr(this) <= 55.0 * 55.0) {
+					sp.sendOverlayMessage(Component.literal("§c§l⚠ [ВЗЛОМ] Турель взломана! ПКМ по ней для перезагрузки!"));
+				}
+			}
+		}
+	}
+
+	public void reboot(ServerLevel sl, ServerPlayer by) {
+		this.hackedTicks = 0;
+		this.hackProgress = 0;
+		this.reloadTicks = 0;
+		this.ammo = MAX_AMMO;
+		this.targetId = null;
+		this.entityData.set(DATA_HACKED, false);
+		this.entityData.set(DATA_RELOADING, false);
+		sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 1.6f);
+		sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.3, this.getZ(), 12, 0.4, 0.3, 0.4, 0.05);
+		if (by != null) by.sendOverlayMessage(Component.literal("§a§l✔ [ТУРЕЛЬ] Перезагружена и снова за тебя!"));
+	}
 
 	public void setBaseYaw(float yaw) {
 		this.entityData.set(DATA_BASE_YAW, yaw);
@@ -124,8 +185,66 @@ public class AutoTurretEntity extends PathfinderMob {
 			return;
 		}
 		if (this.fireCd > 0) this.fireCd--;
+		if (this.overclockTicks > 0) this.overclockTicks--;
 		int rec = getRecoilTicks();
 		if (rec > 0) this.entityData.set(DATA_RECOIL, rec - 1);
+
+		// Slowly bleed off idle hack progress when hackers are killed!
+		if (this.hackProgress > 0 && this.tickCount % 25 == 0) {
+			this.hackProgress = Math.max(0, this.hackProgress - 4);
+		}
+
+		// Hacked state: red sparks, spins aggressively, shoots PLAYERS until rebooted or timer expires!
+		if (this.hackedTicks > 0) {
+			this.hackedTicks--;
+			if (this.tickCount % 6 == 0) {
+				sl.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0xFFFF2233, 1.4f),
+						this.getX(), this.getY() + 1.5, this.getZ(), 4, 0.35, 0.25, 0.35, 0.04);
+			}
+			if (this.hackedTicks == 0) {
+				this.entityData.set(DATA_HACKED, false);
+				this.targetId = null;
+				sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.5f);
+			} else {
+				ServerPlayer victim = findNearestPlayerTarget(sl);
+				if (victim != null) {
+					this.entityData.set(DATA_LOCKED, true);
+					Vec3 origin = this.position().add(0.0, 1.05, 0.0);
+					Vec3 aim = victim.getBoundingBox().getCenter();
+					Vec3 to = aim.subtract(origin);
+					double horiz = Math.max(0.001, Math.hypot(to.x, to.z));
+					float dYaw = (float) (-Math.atan2(to.x, to.z) * (180.0 / Math.PI));
+					float dPitch = (float) Mth.clamp(-Math.atan2(to.y, horiz) * (180.0 / Math.PI), -70.0, 55.0);
+					float cy = Mth.approachDegrees(getTurretHeadYaw(), dYaw, 20.0f);
+					this.entityData.set(DATA_HEAD_YAW, cy);
+					this.entityData.set(DATA_HEAD_PITCH, Mth.approach(getTurretHeadPitch(), dPitch, 14.0f));
+					if (this.fireCd <= 0 && Math.abs(Mth.degreesDifference(cy, dYaw)) <= 16.0f && this.hasLineOfSight(victim)) {
+						fireTracer(sl, origin, aim, victim, cy, true);
+					}
+				} else {
+					this.entityData.set(DATA_LOCKED, false);
+					this.entityData.set(DATA_HEAD_YAW, getTurretHeadYaw() + 18.0f);
+				}
+				return;
+			}
+		}
+
+		// Reloading state (3.0s magazine reload!)
+		if (this.reloadTicks > 0) {
+			this.reloadTicks--;
+			this.entityData.set(DATA_LOCKED, false);
+			this.entityData.set(DATA_RELOADING, true);
+			if (this.tickCount % 10 == 0) {
+				sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.35, this.getZ(), 3, 0.25, 0.15, 0.25, 0.02);
+			}
+			if (this.reloadTicks == 0) {
+				this.ammo = MAX_AMMO;
+				this.entityData.set(DATA_RELOADING, false);
+				sl.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.9f, 1.45f);
+				sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.35, this.getZ(), 6, 0.3, 0.2, 0.3, 0.04);
+			}
+			return;
+		}
 
 		LivingEntity target = (this.targetId != null && sl.getEntity(this.targetId) instanceof LivingEntity le && isValidTarget(le))
 				? le
@@ -157,12 +276,32 @@ public class AutoTurretEntity extends PathfinderMob {
 
 		float yawDiff = Math.abs(Mth.degreesDifference(curYaw, desiredYaw));
 		if (yawDiff <= 14.0f && this.fireCd <= 0 && this.hasLineOfSight(target)) {
-			fireTracer(sl, gunOrigin, aim, target, curYaw);
+			fireTracer(sl, gunOrigin, aim, target, curYaw, false);
 		}
 	}
 
-	private void fireTracer(ServerLevel sl, Vec3 origin, Vec3 aim, LivingEntity target, float yaw) {
-		this.fireCd = 7;
+	private ServerPlayer findNearestPlayerTarget(ServerLevel sl) {
+		ServerPlayer best = null;
+		double bestSq = 28.0 * 28.0;
+		for (ServerPlayer sp : sl.players()) {
+			if (!sp.isAlive() || sp.isCreative() || sp.isSpectator()) continue;
+			double d = this.distanceToSqr(sp);
+			if (d < bestSq) { bestSq = d; best = sp; }
+		}
+		return best;
+	}
+
+	private void fireTracer(ServerLevel sl, Vec3 origin, Vec3 aim, LivingEntity target, float yaw, boolean rogue) {
+		boolean overclock = this.overclockTicks > 0;
+		this.fireCd = rogue ? 22 : (overclock ? 7 : 11);
+		if (!rogue && !overclock) {
+			this.ammo--;
+			if (this.ammo <= 0) {
+				this.reloadTicks = RELOAD_TICKS;
+				this.entityData.set(DATA_RELOADING, true);
+				sl.playSound(null, this.blockPosition(), SoundEvents.IRON_DOOR_CLOSE, SoundSource.PLAYERS, 0.95f, 1.55f);
+			}
+		}
 		boolean alt = !isAltBarrel();
 		this.entityData.set(DATA_ALT_BARREL, alt);
 		this.entityData.set(DATA_RECOIL, 5);
@@ -175,24 +314,24 @@ public class AutoTurretEntity extends PathfinderMob {
 		double dist = dir.length();
 		if (dist > 0.1) {
 			Vec3 step = dir.scale(1.0 / dist);
-			for (double d = 0.2; d <= dist; d += 0.95) {
+			var ptType = rogue ? new net.minecraft.core.particles.DustParticleOptions(0xFFFF2233, 1.1f) : ParticleTypes.CRIT;
+			for (double d = 0.2; d <= dist; d += 1.2) {
 				Vec3 pt = muzzle.add(step.scale(d));
-				sl.sendParticles(ParticleTypes.CRIT, pt.x, pt.y, pt.z, 1, 0.01, 0.01, 0.01, 0.0);
-				if (((int) d) % 2 == 0) {
-					sl.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.01, 0.01, 0.01, 0.0);
-				}
+				sl.sendParticles(ptType, pt.x, pt.y, pt.z, 1, 0.01, 0.01, 0.01, 0.0);
 			}
-			target.push(step.x * 0.22, 0.05, step.z * 0.22);
+			target.push(step.x * 0.18, 0.04, step.z * 0.18);
 		}
 
 		sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 2, 0.05, 0.05, 0.05, 0.02);
-		sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 2, 0.06, 0.06, 0.06, 0.02);
-		sl.playSound(null, this.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.0f, 1.75f);
-		sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.55f, 1.9f);
+		sl.playSound(null, this.blockPosition(), SoundEvents.CROSSBOW_SHOOT, rogue ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.95f, rogue ? 0.85f : 1.75f);
 
-		ServerPlayer owner = this.ownerId != null ? sl.getServer().getPlayerList().getPlayer(this.ownerId) : null;
-		DamageSource src = owner != null ? sl.damageSources().playerAttack(owner) : sl.damageSources().mobAttack(this);
-		target.hurtServer(sl, src, 7.5f);
+		if (rogue) {
+			target.hurtServer(sl, sl.damageSources().mobAttack(this), 2.5f);
+		} else {
+			ServerPlayer owner = this.ownerId != null ? sl.getServer().getPlayerList().getPlayer(this.ownerId) : null;
+			DamageSource src = owner != null ? sl.damageSources().playerAttack(owner) : sl.damageSources().mobAttack(this);
+			target.hurtServer(sl, src, overclock ? 6.5f : 5.5f);
+		}
 	}
 
 	private boolean isValidTarget(LivingEntity e) {
@@ -237,6 +376,10 @@ public class AutoTurretEntity extends PathfinderMob {
 			this.discard();
 			return InteractionResult.SUCCESS;
 		}
+		if (this.hackedTicks > 0) {
+			reboot(sl, sp);
+			return InteractionResult.SUCCESS;
+		}
 		ItemStack held = player.getItemInHand(hand);
 		if (held.is(Items.IRON_INGOT) && this.getHealth() < this.getMaxHealth()) {
 			this.heal(30.0f);
@@ -246,8 +389,9 @@ public class AutoTurretEntity extends PathfinderMob {
 			sp.sendOverlayMessage(Component.literal("§a[Авто-Турель] §fПочинена! HP: " + (int) this.getHealth() + "/" + (int) this.getMaxHealth()));
 			return InteractionResult.SUCCESS;
 		}
-		String st = isTargetLocked() ? "§cОГОНЬ ПО ЦЕЛИ" : "§aСКАНИРОВАНИЕ (32 бл.)";
-		sp.sendOverlayMessage(Component.literal("§b[Авто-Турель] §fHP: " + (int) this.getHealth() + "/" + (int) this.getMaxHealth() + " | " + st + " §7(Shift+ПКМ — забрать)"));
+		String st = isReloading() ? "§eПЕРЕЗАРЯДКА..." : (isTargetLocked() ? "§cОГОНЬ" : "§aСКАНИРОВАНИЕ");
+		sp.sendOverlayMessage(Component.literal("§b[Авто-Турель] §fHP: " + (int) this.getHealth() + "/" + (int) this.getMaxHealth()
+				+ " §7| Патроны: §e" + this.ammo + "/" + MAX_AMMO + " §7| " + st + " §7(Shift+ПКМ — забрать)"));
 		return InteractionResult.SUCCESS;
 	}
 

@@ -444,7 +444,7 @@ public final class ModItems {
 	public static final Item FEAST_SERUM = register("feast_serum",
 			new Item(baseProps("feast_serum").stacksTo(8).rarity(Rarity.EPIC)));
 	public static final Item BLOOD_SPORE = register("blood_spore",
-			new Item(baseProps("blood_spore").stacksTo(16).rarity(Rarity.EPIC)));
+			new SymbioteSporeItem(baseProps("blood_spore").stacksTo(16).rarity(Rarity.EPIC), SymbioteSpecies.VAR_RED));
 	public static final Item CYBER_CORE = register("cyber_core",
 			new Item(baseProps("cyber_core").stacksTo(16).rarity(Rarity.EPIC).fireResistant()));
 	public static final Item ABYSS_SEAL = register("abyss_seal",

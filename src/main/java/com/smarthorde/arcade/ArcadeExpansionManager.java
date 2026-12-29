@@ -8,6 +8,7 @@ import com.smarthorde.network.ArcadeMusicPayload;
 import com.smarthorde.entity.boss.GrendelEntity;
 import com.smarthorde.entity.boss.HybridBossEntity;
 import com.smarthorde.entity.boss.MegaScornEntity;
+import com.smarthorde.system.SymbiotePlayerManager;
 import com.smarthorde.network.BuySiegeItemPayload;
 import com.smarthorde.network.OpenDuelSetupPayload;
 import com.smarthorde.network.OpenSiegeShopPayload;
@@ -209,6 +210,16 @@ public final class ArcadeExpansionManager {
 		}
 	}
 
+	private record BarricadeWall(List<BlockPos> blocks, long expireTick) {}
+	private record FrostTrap(Vec3 pos, UUID displayId) {}
+	private record HealBeacon(Vec3 pos, long expireTick, UUID displayId) {}
+	private record TeslaCoil(Vec3 pos, long expireTick, UUID displayId) {}
+
+	private static final String TAG_SIEGE_HACKER = "smarthorde_siege_hacker";
+	private static final int MAX_SIEGE_TURRETS = 3;
+	private static final int MAX_SIEGE_TESLA = 2;
+	private static final int MAX_SIEGE_GOLEMS = 2;
+
 	private static final class SiegeSession {
 		final Set<UUID> players = new HashSet<>();
 		final Set<UUID> eliminated = new HashSet<>();
@@ -218,9 +229,14 @@ public final class ArcadeExpansionManager {
 		final Set<UUID> activeEnemies = new HashSet<>();
 		final Set<UUID> rewardedEnemies = new HashSet<>();
 		final Set<UUID> turrets = new HashSet<>();
+		final Set<UUID> allyGolems = new HashSet<>();
+		final List<BarricadeWall> barricades = new ArrayList<>();
+		final List<FrostTrap> frostTraps = new ArrayList<>();
+		final List<HealBeacon> healBeacons = new ArrayList<>();
+		final List<TeslaCoil> teslaCoils = new ArrayList<>();
 		UUID shopkeeperId;
 		int wave = 0;
-		int breakTicks = 240; // 12s prep before wave 1!
+		int breakTicks = 260; // 13s prep before wave 1!
 		boolean inBreak = true;
 		int wavesCleared = 0;
 		long lastCombatTick = 0L;
@@ -303,16 +319,30 @@ public final class ArcadeExpansionManager {
 		}
 	}
 
+	private static int countLiveSiegeTurrets(ServerLevel sl, SiegeSession ss) {
+		ss.turrets.removeIf(tid -> {
+			Entity e = sl.getEntity(tid);
+			return e == null || !e.isAlive();
+		});
+		return ss.turrets.size();
+	}
+
 	/** Places an Auto-Turret inside Arena Siege directly from UseBlockCallback (bypasses Adventure mayBuild check!). */
 	public static InteractionResult tryPlaceSiegeTurret(ServerLevel sl, ServerPlayer sp, BlockHitResult hit, InteractionHand hand) {
-		if (!isSiegeActiveFor(sp.getUUID())) {
+		if (!isSiegeActiveFor(sp.getUUID()) || activeSiege == null) {
 			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fВ аркаде турель можно ставить только в Осаде Арены!"));
+			return InteractionResult.FAIL;
+		}
+		int live = countLiveSiegeTurrets(sl, activeSiege);
+		if (live >= MAX_SIEGE_TURRETS) {
+			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fЛимит: максимум §e" + MAX_SIEGE_TURRETS + "§f турели на арену! (Shift+ПКМ — забрать старую)"));
+			sl.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
 			return InteractionResult.FAIL;
 		}
 		BlockPos place = hit.getBlockPos().relative(hit.getDirection());
 		double dx = (place.getX() + 0.5) - (SIEGE_X + 0.5);
 		double dz = place.getZ() + 0.5;
-		if (dx * dx + dz * dz > 36.0 * 36.0 || place.getY() < BASE_Y || place.getY() > BASE_Y + 12) {
+		if (dx * dx + dz * dz > 44.0 * 44.0 || place.getY() < BASE_Y || place.getY() > BASE_Y + 12) {
 			sp.sendOverlayMessage(Component.literal("§c[Авто-Турель] §fСтавь турель на полу или башне внутри арены!"));
 			return InteractionResult.FAIL;
 		}
@@ -332,7 +362,8 @@ public final class ArcadeExpansionManager {
 		if (!sp.isCreative()) {
 			sp.getItemInHand(hand).shrink(1);
 		}
-		sp.sendOverlayMessage(Component.literal("§a[Авто-Турель] §fУстановлена! Радиус 32 бл. §7(Shift+ПКМ — забрать)"));
+		sp.sendOverlayMessage(Component.literal("§a[Авто-Турель] §fУстановлена (§e" + (live + 1) + "/" + MAX_SIEGE_TURRETS
+				+ "§f)! Магазин 18 патр., перезарядка 3с. §7(Осторожно: взломщики!)"));
 		return InteractionResult.SUCCESS;
 	}
 
@@ -348,7 +379,8 @@ public final class ArcadeExpansionManager {
 		if (activeSiege != null && !activeSiege.finished) {
 			if (id.equals(activeSiege.shopkeeperId)
 					|| activeSiege.activeEnemies.contains(id)
-					|| activeSiege.turrets.contains(id)) {
+					|| activeSiege.turrets.contains(id)
+					|| activeSiege.allyGolems.contains(id)) {
 				return true;
 			}
 		}
@@ -774,6 +806,7 @@ public final class ArcadeExpansionManager {
 		if (activeSiege != null) {
 			activeSiege.spectators.remove(uid);
 			activeSiege.tempSymbiote.remove(uid);
+			SymbiotePlayerManager.clearTempSiegeSymbiote(server.getLevel(GameModeManager.ARCADEDIM), sp);
 			activeSiege.eliminated.add(uid);
 			if (activeSiege.players.remove(uid) && activeSiege.players.isEmpty() && !activeSiege.finished) {
 				cleanupSiege(server);
@@ -806,6 +839,7 @@ public final class ArcadeExpansionManager {
 		PLAYER_ACTIVE.remove(uid);
 		GameModeManager.Mode origin = PLAYER_ORIGINS.remove(uid);
 		sp.stopRiding();
+		SymbiotePlayerManager.clearTempSiegeSymbiote(server.getLevel(GameModeManager.ARCADEDIM), sp);
 		sp.removeAllEffects();
 		sp.getInventory().clearContent();
 		sp.setHealth(sp.getMaxHealth());
@@ -1493,20 +1527,20 @@ public final class ArcadeExpansionManager {
 		ServerLevel arcade = server.getLevel(GameModeManager.ARCADEDIM);
 		if (arcade == null) return 0;
 
-		preloadChunks(arcade, SIEGE_X, 0, 3);
+		preloadChunks(arcade, SIEGE_X, 0, 4);
 		buildSiegeArena(arcade);
 		// Purge ALL leftover mobs, old shopkeepers, turrets & stray entities from prior runs or restarts!
-		purgeArenaEntities(arcade, SIEGE_X, 0, 48);
+		purgeArenaEntities(arcade, SIEGE_X, 0, 56);
 		SiegeSession ss = new SiegeSession();
 		activeSiege = ss;
 
-		// Spawn Invincible Shopkeeper Villager inside the North Pavilion!
+		// Spawn Invincible Shopkeeper Villager inside the North Market Square!
 		Villager shopkeeper = EntityTypes.VILLAGER.create(arcade, EntitySpawnReason.EVENT);
 		if (shopkeeper != null) {
 			shopkeeper.addTag(TAG_MINIGAME_ENTITY);
 			shopkeeper.addTag(TAG_SIEGE_SHOPKEEPER);
 			shopkeeper.setNoAi(true);
-			shopkeeper.setPos(SIEGE_X + 0.5, BASE_Y + 1.0, -12.5);
+			shopkeeper.setPos(SIEGE_X + 0.5, BASE_Y + 1.0, -14.5);
 			shopkeeper.setYRot(0.0f);
 			shopkeeper.setYHeadRot(0.0f);
 			shopkeeper.setCustomName(Component.literal("§6§lТорговец Арены §e[ПКМ — Магазин]"));
@@ -1518,7 +1552,7 @@ public final class ArcadeExpansionManager {
 		for (ServerPlayer sp : team) {
 			ss.players.add(sp.getUUID());
 			ss.coins.put(sp.getUUID(), 0); // Strictly start at 0 coins!
-			stashAndEnterArcade(server, sp, SIEGE_X + 0.5, BASE_Y + 1.1, -6.5, "siege");
+			stashAndEnterArcade(server, sp, SIEGE_X + 0.5, BASE_Y + 1.1, -8.5, "siege");
 			sp.setYRot(180.0f);
 			sp.setGameMode(GameType.ADVENTURE);
 			sp.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
@@ -1526,7 +1560,7 @@ public final class ArcadeExpansionManager {
 			sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 			sp.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 			sendMusic(sp, "battle");
-			sp.sendSystemMessage(Component.literal("§d§l[ОСАДА АРЕНЫ] §fСтарт: §e0 монет§f! Зарабатывай за убийства и волны — покупай оружие, броню, §aтурели§f и симбиотов у §6§lТорговца Арены (ПКМ) §fпрямо перед тобой! §7| ♪ Радио: §d[N]"));
+			sp.sendSystemMessage(Component.literal("§d§l[ОСАДА АРЕНЫ r=46] §fСтарт: §e0 монет§f! 3 вкладки у §6Торговца (ПКМ)§f: Оружие, §bЗащита (турели ≤3, стены, ловушки, Тесла, големы, ЭМИ, авиаудар)§f и §dреальные Симбиоты§f! §7| ♪ §d[N]"));
 		}
 		return 1;
 	}
@@ -1568,45 +1602,75 @@ public final class ArcadeExpansionManager {
 			sp.sendSystemMessage(Component.literal("§cМагазин работает только внутри матча «Осада Арены»!"));
 			return 0;
 		}
+		ServerLevel arcade = sp.level();
 		String key = raw.toLowerCase(Locale.ROOT);
 		int bal = ss.coins.getOrDefault(sp.getUUID(), 0);
 		int cost = switch (key) {
-			case "food" -> 20;
-			case "shield" -> 25;
-			case "potion" -> 30;
-			case "buff" -> 45;
-			case "iron" -> 40;
-			case "gapple" -> 50;
-			case "bow" -> 55;
-			case "armor_iron" -> 65;
-			case "diamond" -> 110;
-			case "turret" -> 120;
-			case "egapple" -> 150;
-			case "armor_diamond" -> 160;
-			case "venom" -> 180;
-			case "shadow" -> 180;
-			case "netherite" -> 220;
-			case "scythe" -> 220;
-			case "carnage" -> 260;
-			case "armor_netherite" -> 280;
-			case "scorn" -> 340;
-			case "hybrid" -> 480;
+			// Tab 0: Gear & Food
+			case "food" -> 35;
+			case "shield" -> 45;
+			case "potion" -> 55;
+			case "iron" -> 65;
+			case "gapple" -> 85;
+			case "buff" -> 90;
+			case "bow" -> 95;
+			case "diamond" -> 220;
+			case "egapple" -> 260;
+			case "netherite" -> 480;
+			// Tab 1: Tactical Defense Gadgets
+			case "barricade" -> 90;
+			case "frost_trap" -> 100;
+			case "emp_mine" -> 130;
+			case "heal_beacon" -> 140;
+			case "ammo_boost" -> 160;
+			case "wall_repair" -> 180;
+			case "airstrike" -> 210;
+			case "turret" -> 240;
+			case "golem" -> 260;
+			case "tesla" -> 290;
+			// Tab 2: Armor, Special Weapons & REAL Temporary Symbiotes
+			case "armor_iron" -> 140;
+			case "armor_diamond" -> 360;
+			case "shadow" -> 380;
+			case "venom" -> 420;
+			case "scythe" -> 460;
+			case "carnage" -> 620;
+			case "armor_netherite" -> 680;
+			case "scorn" -> 780;
+			case "hybrid" -> 1100;
 			default -> -1;
 		};
 		if (cost < 0) return 0;
+		if ("tesla".equals(key) && ss.teslaCoils.size() >= MAX_SIEGE_TESLA) {
+			sp.sendOverlayMessage(Component.literal("§cЛимит Катушек Тесла: §e" + MAX_SIEGE_TESLA + "/" + MAX_SIEGE_TESLA));
+			arcade.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+			return 0;
+		}
+		if ("golem".equals(key)) {
+			ss.allyGolems.removeIf(gid -> { Entity g = arcade.getEntity(gid); return g == null || !g.isAlive(); });
+			if (ss.allyGolems.size() >= MAX_SIEGE_GOLEMS) {
+				sp.sendOverlayMessage(Component.literal("§cЛимит Големов-Стражей: §e" + MAX_SIEGE_GOLEMS + "/" + MAX_SIEGE_GOLEMS));
+				arcade.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+				return 0;
+			}
+		}
+		if ("turret".equals(key) && countLiveSiegeTurrets(arcade, ss) >= MAX_SIEGE_TURRETS) {
+			sp.sendOverlayMessage(Component.literal("§cНа арене уже максимум §e" + MAX_SIEGE_TURRETS + "§c турели!"));
+			arcade.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+			return 0;
+		}
 		if (bal < cost) {
 			sp.sendOverlayMessage(Component.literal("§cНедостаточно монет! Нужно §e" + cost + "§c, у тебя §f" + bal));
-			sp.level().playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+			arcade.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
 			return 0;
 		}
 		ss.coins.put(sp.getUUID(), bal - cost);
-		ServerLevel arcade = sp.level();
 		switch (key) {
 			case "food" -> giveSafe(sp, new ItemStack(Items.COOKED_BEEF, 6));
 			case "shield" -> sp.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 			case "potion" -> {
 				sp.setHealth(sp.getMaxHealth());
-				sp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+				sp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1));
 			}
 			case "buff" -> {
 				sp.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 60, 1));
@@ -1624,10 +1688,24 @@ public final class ArcadeExpansionManager {
 			case "armor_diamond" -> equipArmor(sp, 2);
 			case "armor_netherite" -> equipArmor(sp, 3);
 			case "turret" -> giveSafe(sp, new ItemStack(ModItems.AUTO_TURRET_ITEM));
-			case "venom" -> applyTempSiegeSymbiote(sp, 0, ss);
-			case "carnage" -> applyTempSiegeSymbiote(sp, 1, ss);
-			case "scorn" -> applyTempSiegeSymbiote(sp, 9, ss);
-			case "hybrid" -> applyTempSiegeSymbiote(sp, 10, ss);
+			case "barricade" -> deployEnergyBarricade(arcade, ss, sp);
+			case "frost_trap" -> deployFrostTrap(arcade, ss, sp);
+			case "emp_mine" -> triggerEmpShockwave(arcade, ss, sp);
+			case "heal_beacon" -> deployHealBeacon(arcade, ss, sp);
+			case "tesla" -> deployTeslaCoil(arcade, ss, sp);
+			case "golem" -> deployAllyGolem(arcade, ss, sp);
+			case "ammo_boost" -> overclockAllTurrets(arcade, ss, sp);
+			case "airstrike" -> triggerSiegeAirstrike(arcade, ss, sp);
+			case "wall_repair" -> {
+				sp.setHealth(sp.getMaxHealth());
+				sp.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 20 * 30, 1));
+				sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1));
+				overclockAllTurrets(arcade, ss, sp);
+			}
+			case "venom" -> applyTempSiegeSymbiote(arcade, sp, 0, ss);
+			case "carnage" -> applyTempSiegeSymbiote(arcade, sp, 1, ss);
+			case "scorn" -> applyTempSiegeSymbiote(arcade, sp, 9, ss);
+			case "hybrid" -> applyTempSiegeSymbiote(arcade, sp, 10, ss);
 		}
 		arcade.playSound(null, sp.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0f, 1.35f);
 		arcade.playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9f, 1.15f);
@@ -1635,24 +1713,196 @@ public final class ArcadeExpansionManager {
 		return 1;
 	}
 
-	private static void applyTempSiegeSymbiote(ServerPlayer sp, int variant, SiegeSession ss) {
+	private static void applyTempSiegeSymbiote(ServerLevel arcade, ServerPlayer sp, int variant, SiegeSession ss) {
 		ss.tempSymbiote.put(sp.getUUID(), variant);
-		sp.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 20 * 180, variant >= 9 ? 2 : 1));
-		sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 180, variant >= 10 ? 1 : 0));
-		sp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 180, 1));
-		sp.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 180, 1));
-		sp.sendSystemMessage(Component.literal("§d[СИМБИОТ НА МАТЧ] §fВременная боевая оболочка активирована (исчезнет после выхода из Осады!)."));
+		SymbiotePlayerManager.bondTempSiegeSymbiote(arcade, sp, variant);
+	}
+
+	private static void deployEnergyBarricade(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		Vec3 fwd = sp.getLookAngle();
+		Vec3 flat = new Vec3(fwd.x, 0.0, fwd.z);
+		if (flat.lengthSqr() < 1e-4) flat = new Vec3(0.0, 0.0, 1.0);
+		flat = flat.normalize();
+		Vec3 right = new Vec3(-flat.z, 0.0, flat.x);
+		Vec3 center = sp.position().add(flat.scale(3.0));
+		int by = Math.max(BASE_Y + 1, Mth.floor(sp.getY()));
+		List<BlockPos> placed = new ArrayList<>();
+		for (int w = -2; w <= 2; w++) {
+			int bx = Mth.floor(center.x + right.x * w);
+			int bz = Mth.floor(center.z + right.z * w);
+			for (int h = 0; h < 2; h++) {
+				BlockPos bp = new BlockPos(bx, by + h, bz);
+				if (sl.getBlockState(bp).isAir()) {
+					sl.setBlock(bp, Blocks.STAINED_GLASS_PANE.cyan().defaultBlockState(), 3);
+					placed.add(bp);
+				}
+			}
+		}
+		if (!placed.isEmpty()) {
+			ss.barricades.add(new BarricadeWall(placed, sl.getGameTime() + 600L)); // 30s
+			sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 1.3f);
+			sp.sendSystemMessage(Component.literal("§b[Энерго-Стена] §fПоставлена на 30 сек!"));
+		}
+	}
+
+	private static void deployFrostTrap(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		Vec3 pos = sp.position();
+		Display.BlockDisplay disp = EntityTypes.BLOCK_DISPLAY.create(sl, EntitySpawnReason.EVENT);
+		UUID id = null;
+		if (disp != null) {
+			disp.addTag(TAG_MINIGAME_ENTITY);
+			disp.setBlockState(Blocks.BLUE_ICE.defaultBlockState());
+			disp.setPos(pos.x, pos.y + 0.1, pos.z);
+			disp.setBrightnessOverride(Brightness.FULL_BRIGHT);
+			disp.setGlowingTag(true);
+			disp.setGlowColorOverride(0x40E8FF);
+			disp.setTransformation(new Transformation(new Vector3f(-0.45f, 0.0f, -0.45f), new Quaternionf(), new Vector3f(0.9f, 0.18f, 0.9f), new Quaternionf()));
+			id = disp.getUUID();
+			sl.addFreshEntity(disp);
+		}
+		ss.frostTraps.add(new FrostTrap(pos, id));
+		sl.playSound(null, sp.blockPosition(), SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.0f, 1.4f);
+		sp.sendSystemMessage(Component.literal("§b[Крио-Ловушка] §fУстановлена! Заморозит толпу на 6 сек."));
+	}
+
+	private static void triggerEmpShockwave(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		int cured = 0;
+		for (UUID tid : ss.turrets) {
+			if (sl.getEntity(tid) instanceof AutoTurretEntity t && t.isAlive() && t.isHacked()) {
+				t.reboot(sl, sp);
+				cured++;
+			}
+		}
+		int stunned = 0;
+		for (UUID eid : ss.activeEnemies) {
+			if (sl.getEntity(eid) instanceof Mob m && m.isAlive() && m.distanceToSqr(sp) <= 16.0 * 16.0) {
+				m.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 4));
+				m.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1));
+				m.hurtServer(sl, sl.damageSources().playerAttack(sp), 8.0f);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, m.getX(), m.getY() + 1.0, m.getZ(), 10, 0.3, 0.4, 0.3, 0.1);
+				stunned++;
+			}
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.5f, 0.8f);
+		for (int k = 0; k < 24; k++) {
+			double a = (Math.PI * 2.0 * k) / 24.0;
+			sl.sendParticles(ORB_CYAN, sp.getX() + Math.cos(a) * 6.0, sp.getY() + 0.8, sp.getZ() + Math.sin(a) * 6.0, 2, 0.2, 0.2, 0.2, 0.05);
+		}
+		sp.sendSystemMessage(Component.literal("§b§l[ЭМИ-ШОКВОЛНА] §fОглушено врагов: §e" + stunned + " §7| Снят взлом турелей: §a" + cured));
+	}
+
+	private static void deployHealBeacon(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		Vec3 pos = sp.position();
+		Display.BlockDisplay disp = EntityTypes.BLOCK_DISPLAY.create(sl, EntitySpawnReason.EVENT);
+		UUID id = null;
+		if (disp != null) {
+			disp.addTag(TAG_MINIGAME_ENTITY);
+			disp.setBlockState(Blocks.EMERALD_BLOCK.defaultBlockState());
+			disp.setPos(pos.x, pos.y + 0.8, pos.z);
+			disp.setBrightnessOverride(Brightness.FULL_BRIGHT);
+			disp.setGlowingTag(true);
+			disp.setGlowColorOverride(0x32FF7E);
+			disp.setTransformation(new Transformation(new Vector3f(-0.35f, -0.35f, -0.35f), new Quaternionf(), new Vector3f(0.7f, 0.7f, 0.7f), new Quaternionf()));
+			id = disp.getUUID();
+			sl.addFreshEntity(disp);
+		}
+		ss.healBeacons.add(new HealBeacon(pos, sl.getGameTime() + 500L, id)); // 25s
+		sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 1.3f);
+		sp.sendSystemMessage(Component.literal("§a[Маяк Лечения] §fАктивен 25 сек (хил в радиусе 7 бл.)!"));
+	}
+
+	private static void deployTeslaCoil(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		Vec3 pos = sp.position();
+		Display.BlockDisplay disp = EntityTypes.BLOCK_DISPLAY.create(sl, EntitySpawnReason.EVENT);
+		UUID id = null;
+		if (disp != null) {
+			disp.addTag(TAG_MINIGAME_ENTITY);
+			disp.setBlockState(Blocks.SHROOMLIGHT.defaultBlockState());
+			disp.setPos(pos.x, pos.y + 1.2, pos.z);
+			disp.setBrightnessOverride(Brightness.FULL_BRIGHT);
+			disp.setGlowingTag(true);
+			disp.setGlowColorOverride(0x70D6FF);
+			disp.setTransformation(new Transformation(new Vector3f(-0.3f, -0.6f, -0.3f), new Quaternionf(), new Vector3f(0.6f, 1.2f, 0.6f), new Quaternionf()));
+			id = disp.getUUID();
+			sl.addFreshEntity(disp);
+		}
+		ss.teslaCoils.add(new TeslaCoil(pos, sl.getGameTime() + 900L, id)); // 45s
+		sl.playSound(null, sp.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9f, 1.7f);
+		sp.sendSystemMessage(Component.literal("§b[Катушка Тесла] §fБьёт цепной молнией 45 сек (§e" + ss.teslaCoils.size() + "/" + MAX_SIEGE_TESLA + "§f)!"));
+	}
+
+	private static void deployAllyGolem(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		var golem = EntityTypes.IRON_GOLEM.create(sl, EntitySpawnReason.EVENT);
+		if (golem == null) return;
+		golem.addTag(TAG_MINIGAME_ENTITY);
+		golem.setPos(sp.getX() + 1.2, sp.getY(), sp.getZ());
+		golem.setCustomName(Component.literal("§f§lГолем-Страж"));
+		golem.setCustomNameVisible(true);
+		var maxHp = golem.getAttribute(Attributes.MAX_HEALTH);
+		if (maxHp != null) maxHp.setBaseValue(110.0);
+		golem.setHealth(110.0f);
+		ss.allyGolems.add(golem.getUUID());
+		sl.addFreshEntity(golem);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.PLAYERS, 1.2f, 1.0f);
+		sp.sendSystemMessage(Component.literal("§f[Голем-Страж] §aПризван (§e" + ss.allyGolems.size() + "/" + MAX_SIEGE_GOLEMS + "§a)!"));
+	}
+
+	private static void overclockAllTurrets(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		int count = 0;
+		for (UUID tid : ss.turrets) {
+			if (sl.getEntity(tid) instanceof AutoTurretEntity t && t.isAlive()) {
+				t.applyOverclock(400); // 20s rapid fire + instant reload + heal + un-hack!
+				t.setHealth(t.getMaxHealth());
+				sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, t.getX(), t.getY() + 1.3, t.getZ(), 10, 0.35, 0.35, 0.35, 0.05);
+				count++;
+			}
+		}
+		sl.playSound(null, sp.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 1.5f);
+		sp.sendSystemMessage(Component.literal("§e[Разгон Турелей] §aОбновлено турелей: §f" + count + " §7(быстрый огонь без перезарядки 20с)!"));
+	}
+
+	private static void triggerSiegeAirstrike(ServerLevel sl, SiegeSession ss, ServerPlayer sp) {
+		Vec3 center = sp.position();
+		LivingEntity cluster = null;
+		int bestScore = -1;
+		for (UUID eid : ss.activeEnemies) {
+			if (!(sl.getEntity(eid) instanceof LivingEntity le) || !le.isAlive()) continue;
+			int nearby = 0;
+			for (UUID o : ss.activeEnemies) {
+				if (sl.getEntity(o) instanceof LivingEntity oe && oe.isAlive() && oe.distanceToSqr(le) <= 9.0 * 9.0) nearby++;
+			}
+			if (nearby > bestScore) { bestScore = nearby; cluster = le; }
+		}
+		if (cluster != null) center = cluster.position();
+		sl.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.2f, 0.72f);
+		sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 0.8, center.z, 3, 2.0, 0.8, 2.0, 0.0);
+		for (double y = 16.0; y >= 0.0; y -= 2.0) {
+			sl.sendParticles(ORB_GOLD, center.x, center.y + y, center.z, 3, 1.2, 0.2, 1.2, 0.04);
+		}
+		int hit = 0;
+		for (UUID eid : new ArrayList<>(ss.activeEnemies)) {
+			if (sl.getEntity(eid) instanceof LivingEntity le && le.isAlive() && le.position().distanceToSqr(center) <= 10.0 * 10.0) {
+				le.hurtServer(sl, sl.damageSources().playerAttack(sp), 34.0f);
+				le.push(0.0, 0.55, 0.0);
+				hit++;
+			}
+		}
+		sp.sendSystemMessage(Component.literal("§6§l[ОРБИТАЛЬНЫЙ УДАР] §fЗадето врагов: §e" + hit));
 	}
 
 	private static void rewardSiegeEnemyKill(SiegeSession ss, Entity entity, ServerPlayer killer, MinecraftServer server) {
 		if (!ss.rewardedEnemies.add(entity.getUUID())) return;
-		int reward = 15;
+		int reward = 10;
 		if (entity instanceof HybridBossEntity || entity instanceof MegaScornEntity || entity instanceof GrendelEntity) {
-			reward = 200;
+			reward = 120;
 		} else if (entity instanceof com.smarthorde.entity.ZombieScientistEntity) {
-			reward = 65;
-		} else if (entity instanceof Skeleton || entity instanceof Husk) {
-			reward = 20;
+			reward = 45;
+		} else if (entity.entityTags().contains(TAG_SIEGE_HACKER)) {
+			reward = 25;
+		} else if (entity instanceof Skeleton) {
+			reward = 15;
+		} else if (entity instanceof Husk) {
+			reward = 12;
 		}
 		if (killer != null && ss.players.contains(killer.getUUID()) && !ss.eliminated.contains(killer.getUUID())) {
 			ss.coins.merge(killer.getUUID(), reward, Integer::sum);
@@ -1660,7 +1910,7 @@ public final class ArcadeExpansionManager {
 		} else {
 			for (UUID uid : ss.players) {
 				if (!ss.eliminated.contains(uid)) {
-					ss.coins.merge(uid, Math.max(10, reward), Integer::sum);
+					ss.coins.merge(uid, Math.max(6, reward / 2), Integer::sum);
 				}
 			}
 		}
@@ -1681,21 +1931,22 @@ public final class ArcadeExpansionManager {
 		ss.inBreak = false;
 		ss.lastCombatTick = arcade.getGameTime();
 		ss.enemiesGlowing = false;
-		// Spawn grounded enemies through the 4 fortress gates — NO wall-climbing Spiders!
-		int[][] gates = {{0, 31}, {0, -31}, {31, 0}, {-31, 0}};
-		int zombies, husks, skeletons, scientists;
+		// Spawn grounded enemies through the 4 fortress gates (r = 39!) — NO Spiders, PLUS Turret Hackers on Wave 4+!
+		int[][] gates = {{0, 39}, {0, -39}, {39, 0}, {-39, 0}};
+		int zombies, husks, skeletons, hackers, scientists;
 		switch (ss.wave) {
-			case 1 -> { zombies = 4; husks = 0; skeletons = 0; scientists = 0; }
-			case 2 -> { zombies = 4; husks = 1; skeletons = 1; scientists = 0; }
-			case 3 -> { zombies = 4; husks = 2; skeletons = 2; scientists = 0; }
-			case 4 -> { zombies = 5; husks = 2; skeletons = 2; scientists = 0; }
-			case 5 -> { zombies = 3; husks = 2; skeletons = 2; scientists = 1; }
+			case 1 -> { zombies = 4; husks = 0; skeletons = 0; hackers = 0; scientists = 0; }
+			case 2 -> { zombies = 4; husks = 1; skeletons = 1; hackers = 0; scientists = 0; }
+			case 3 -> { zombies = 4; husks = 2; skeletons = 2; hackers = 0; scientists = 0; }
+			case 4 -> { zombies = 5; husks = 2; skeletons = 2; hackers = 1; scientists = 0; }
+			case 5 -> { zombies = 3; husks = 2; skeletons = 2; hackers = 1; scientists = 1; }
 			default -> {
-				int total = Math.min(20, 5 + ss.wave);
+				int total = Math.min(22, 6 + ss.wave);
 				scientists = ss.wave >= 8 ? 2 : 1;
+				hackers = Math.min(3, 1 + (ss.wave - 4) / 4);
 				husks = Math.max(2, total / 4);
 				skeletons = Math.max(2, total / 3);
-				zombies = Math.max(2, total - scientists - husks - skeletons);
+				zombies = Math.max(2, total - scientists - hackers - husks - skeletons);
 			}
 		}
 
@@ -1707,6 +1958,18 @@ public final class ArcadeExpansionManager {
 			spawnSiegeMob(arcade, ss, h, gates[idx % 4], 24.0);
 		}
 		for (int i = 0; i < skeletons; i++, idx++) spawnSiegeMob(arcade, ss, EntityTypes.SKELETON.create(arcade, EntitySpawnReason.EVENT), gates[idx % 4], 0.0);
+		for (int i = 0; i < hackers; i++, idx++) {
+			Mob hk = EntityTypes.STRAY.create(arcade, EntitySpawnReason.EVENT);
+			if (hk != null) {
+				hk.addTag(TAG_SIEGE_HACKER);
+				hk.setCustomName(Component.literal("§b⚡ Взломщик Турелей"));
+				hk.setCustomNameVisible(true);
+				hk.setGlowingTag(true);
+				hk.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHAINMAIL_HELMET));
+				hk.setDropChance(EquipmentSlot.HEAD, 0.0f);
+			}
+			spawnSiegeMob(arcade, ss, hk, gates[idx % 4], 32.0);
+		}
 		for (int i = 0; i < scientists; i++, idx++) {
 			Mob sci = ModEntities.ZOMBIE_SCIENTIST.create(arcade, EntitySpawnReason.EVENT);
 			spawnSiegeMob(arcade, ss, sci, gates[idx % 4], 85.0); // Arena-nerfed 85 HP mini-boss!
@@ -1725,16 +1988,16 @@ public final class ArcadeExpansionManager {
 				bossHp = 300.0;
 			} else {
 				boss = ModEntities.GRENDEL.create(arcade, EntitySpawnReason.EVENT);
-				bossHp = 380.0;
+				bossHp = 520.0;
 			}
-			spawnSiegeMob(arcade, ss, boss, new int[]{0, 29}, bossHp);
+			spawnSiegeMob(arcade, ss, boss, new int[]{0, 35}, bossHp);
 		}
 
 		for (UUID uid : ss.players) {
 			if (ss.eliminated.contains(uid)) continue;
 			ServerPlayer sp = arcade.getServer().getPlayerList().getPlayer(uid);
 			if (sp != null) {
-				String tag = bossWave ? " §4+ БОСС!" : (scientists > 0 ? " §6+ Зомби-Учёный!" : "");
+				String tag = bossWave ? " §4+ БОСС!" : (scientists > 0 ? " §6+ Зомби-Учёный!" : "") + (hackers > 0 ? " §b+ Взломщик!" : "");
 				sp.sendSystemMessage(Component.literal("§c§l[ВОЛНА " + ss.wave + "] §fВрагов: §e" + ss.activeEnemies.size() + tag));
 				arcade.playSound(null, sp.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.3f, 0.92f);
 			}
@@ -1791,11 +2054,35 @@ public final class ArcadeExpansionManager {
 				Entity t = arcade.getEntity(tid);
 				if (t != null) t.discard();
 			}
+			for (UUID gid : ss.allyGolems) {
+				Entity g = arcade.getEntity(gid);
+				if (g != null) g.discard();
+			}
+			for (BarricadeWall w : ss.barricades) {
+				for (BlockPos bp : w.blocks()) {
+					if (arcade.getBlockState(bp).is(Blocks.STAINED_GLASS_PANE.cyan())) {
+						arcade.setBlock(bp, Blocks.AIR.defaultBlockState(), 3);
+					}
+				}
+			}
+			for (FrostTrap tr : ss.frostTraps) {
+				if (tr.displayId() != null && arcade.getEntity(tr.displayId()) instanceof Entity e) e.discard();
+			}
+			for (HealBeacon hb : ss.healBeacons) {
+				if (hb.displayId() != null && arcade.getEntity(hb.displayId()) instanceof Entity e) e.discard();
+			}
+			for (TeslaCoil tc : ss.teslaCoils) {
+				if (tc.displayId() != null && arcade.getEntity(tc.displayId()) instanceof Entity e) e.discard();
+			}
 			if (ss.shopkeeperId != null) {
 				Entity shop = arcade.getEntity(ss.shopkeeperId);
 				if (shop != null) shop.discard();
 			}
-			purgeArenaEntities(arcade, SIEGE_X, 0, 48);
+			purgeArenaEntities(arcade, SIEGE_X, 0, 56);
+		}
+		for (UUID uid : ss.players) {
+			ServerPlayer sp = server.getPlayerList().getPlayer(uid);
+			if (sp != null) SymbiotePlayerManager.clearTempSiegeSymbiote(arcade, sp);
 		}
 		for (UUID sid : new HashSet<>(ss.spectators)) {
 			ServerPlayer spec = server.getPlayerList().getPlayer(sid);
@@ -1805,17 +2092,19 @@ public final class ArcadeExpansionManager {
 	}
 
 	/**
-	 * Redesigned r=38 (77x77) Colosseum Fortress for Arena Siege v2.5.0:
-	 *  - Textured circular floor with recessed stained-glass lighting strips (ZERO loose lanterns on floor!)
-	 *  - Fortified perimeter wall with buttresses, battlements, and 4 flush recessed arched gates (NO floating obsidian!)
-	 *  - Striped red/white wool market stall with spruce counter & hanging lanterns for the Shopkeeper Villager!
-	 *  - 4 clean corner sniper towers with stone-brick stairs & campfire braziers!
+	 * MASSIVE r=46 (93x93) Multi-Zone Citadel Fortress for Arena Siege v2.6.0:
+	 *  - Raised central Citadel dais + glowing power conduits out to 4 distinct quadrants:
+	 *      NE Foundry (magma grates + anvils + furnaces), NW Armory (crates + barrels + cover),
+	 *      SE Crystal Garden (moss + amethyst spires), SW Command Trench (stone barricades + bridge)
+	 *  - 2 Slime Jump Pads launching players onto the corner sniper towers!
+	 *  - 4 flush recessed gatehouses with iron bars & soul lanterns (zero floating obsidian, no bare floor lanterns!)
+	 *  - Expanded striped Red/White Wool Market Square at (SIEGE_X, BASE_Y, -14) for the Shopkeeper!
 	 */
 	private static void buildSiegeArena(ServerLevel arcade) {
 		BlockPos marker = new BlockPos(SIEGE_X, BASE_Y - 1, 0);
-		if (arcade.getBlockState(marker).is(Blocks.BEACON)) return; // v2.5.0 redesigned fortress!
+		if (arcade.getBlockState(marker).is(Blocks.NETHER_GOLD_ORE)) return; // v2.6.0 r=46 multi-zone fortress!
 
-		int rMax = 38;
+		int rMax = 46;
 		BlockState air = Blocks.AIR.defaultBlockState();
 		BlockState basalt = Blocks.SMOOTH_BASALT.defaultBlockState();
 		BlockState dsBrick = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
@@ -1834,22 +2123,22 @@ public final class ArcadeExpansionManager {
 			for (int dz = -rMax; dz <= rMax; dz++) {
 				double d = Math.sqrt(dx * dx + dz * dz);
 				if (d > rMax + 0.5) continue;
-				for (int y = BASE_Y + 1; y <= BASE_Y + 15; y++) {
+				for (int y = BASE_Y + 1; y <= BASE_Y + 16; y++) {
 					arcade.setBlock(new BlockPos(SIEGE_X + dx, y, dz), air, 3);
 				}
 
 				boolean wall = d >= rMax - 1.6;
-				boolean trimRing = Math.abs(d - 16.0) < 0.7 || Math.abs(d - 28.0) < 0.7;
+				boolean trimRing = Math.abs(d - 18.0) < 0.7 || Math.abs(d - 32.0) < 0.7;
 				boolean road = Math.abs(dx) <= 2 || Math.abs(dz) <= 2;
-				boolean glowStrip = (Math.abs(dx) == 2 && Math.abs(dz) > 5 && Math.abs(dz) < 33 && Math.abs(dz) % 4 == 0)
-						|| (Math.abs(dz) == 2 && Math.abs(dx) > 5 && Math.abs(dx) < 33 && Math.abs(dx) % 4 == 0);
+				boolean glowStrip = (Math.abs(dx) == 2 && Math.abs(dz) > 6 && Math.abs(dz) < 40 && Math.abs(dz) % 4 == 0)
+						|| (Math.abs(dz) == 2 && Math.abs(dx) > 6 && Math.abs(dx) < 40 && Math.abs(dx) % 4 == 0);
 
 				BlockState under = basalt;
 				BlockState floor;
 				if (wall) {
 					floor = blackBrick;
-				} else if (d < 4.5) {
-					if (d < 1.6) { under = seaLantern; floor = cyanGlass; }
+				} else if (d < 5.0) {
+					if (d < 1.8) { under = seaLantern; floor = cyanGlass; }
 					else if (((Math.abs(dx) + Math.abs(dz)) & 1) == 0) floor = chiseledBlack;
 					else floor = dsPolished;
 				} else if (glowStrip) {
@@ -1860,10 +2149,19 @@ public final class ArcadeExpansionManager {
 				} else if (road) {
 					floor = (Math.abs(dx) == 0 || Math.abs(dz) == 0) ? stoneBrick : dsPolished;
 				} else {
-					int h = Math.abs(dx * 7 + dz * 13) % 11;
-					floor = ((dx / 3 + dz / 3) & 1) == 0
-							? (h == 0 ? Blocks.CRACKED_DEEPSLATE_TILES.defaultBlockState() : dsTile)
-							: (h == 1 ? mossyBrick : stoneBrick);
+					if (dx > 0 && dz < 0 && Math.abs(dx - 20) <= 5 && Math.abs(dz + 20) <= 5) {
+						if (((dx + dz) & 1) == 0 && d < 30) { under = Blocks.MAGMA_BLOCK.defaultBlockState(); floor = Blocks.STAINED_GLASS.orange().defaultBlockState(); }
+						else floor = dsTile;
+					} else if (dx > 0 && dz > 0 && Math.abs(dx - 20) <= 5 && Math.abs(dz - 20) <= 5) {
+						floor = ((dx + dz) % 3 == 0) ? Blocks.MOSS_BLOCK.defaultBlockState() : mossyBrick;
+					} else if (dx < 0 && dz < 0 && Math.abs(dx + 20) <= 5 && Math.abs(dz + 20) <= 5) {
+						floor = ((dx + dz) & 1) == 0 ? Blocks.SMOOTH_QUARTZ.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
+					} else {
+						int h = Math.abs(dx * 7 + dz * 13) % 11;
+						floor = ((dx / 3 + dz / 3) & 1) == 0
+								? (h == 0 ? Blocks.CRACKED_DEEPSLATE_TILES.defaultBlockState() : dsTile)
+								: (h == 1 ? mossyBrick : stoneBrick);
+					}
 				}
 
 				arcade.setBlock(new BlockPos(SIEGE_X + dx, BASE_Y - 1, dz), under, 3);
@@ -1872,17 +2170,17 @@ public final class ArcadeExpansionManager {
 				if (wall) {
 					double angle = Math.atan2(dz, dx);
 					boolean buttress = Math.abs(Math.sin(angle * 8.0)) > 0.94;
-					for (int y = BASE_Y + 1; y <= BASE_Y + 11; y++) {
+					for (int y = BASE_Y + 1; y <= BASE_Y + 12; y++) {
 						BlockState ws;
-						if (y == BASE_Y + 11) {
+						if (y == BASE_Y + 12) {
 							ws = ((dx + dz) & 1) == 0 ? blackBrick : air;
-						} else if (y == BASE_Y + 10) {
+						} else if (y == BASE_Y + 11) {
 							ws = Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState();
-						} else if (y == BASE_Y + 1 || y == BASE_Y + 5) {
+						} else if (y == BASE_Y + 1 || y == BASE_Y + 6) {
 							ws = chiseledBlack;
 						} else if (buttress) {
 							ws = blackBrick;
-						} else if (y == BASE_Y + 7 && (Math.abs(dx) + Math.abs(dz)) % 7 == 0) {
+						} else if (y == BASE_Y + 8 && (Math.abs(dx) + Math.abs(dz)) % 7 == 0) {
 							ws = seaLantern;
 						} else {
 							ws = ((dx * 3 + y * 5 + dz) % 9 == 0) ? dsCracked : dsBrick;
@@ -1893,12 +2191,12 @@ public final class ArcadeExpansionManager {
 			}
 		}
 
-		// 4 Flush Recessed Fortress Spawn Gates (carved cleanly into N/S/E/W perimeter wall!)
-		int[][] gates = {{0, 36, 0, 1}, {0, -36, 0, -1}, {36, 0, 1, 0}, {-36, 0, -1, 0}};
+		// 4 Flush Recessed Fortress Gatehouses at r = 44
+		int[][] gates = {{0, 44, 0, 1}, {0, -44, 0, -1}, {44, 0, 1, 0}, {-44, 0, -1, 0}};
 		for (int[] g : gates) {
 			int gx0 = SIEGE_X + g[0], gz0 = g[1];
-			int px = g[2] == 0 ? 1 : 0; // perpendicular X
-			int pz = g[3] == 0 ? 1 : 0; // perpendicular Z
+			int px = g[2] == 0 ? 1 : 0;
+			int pz = g[3] == 0 ? 1 : 0;
 			for (int off = -3; off <= 3; off++) {
 				for (int depth = -2; depth <= 1; depth++) {
 					int bx = gx0 + px * off + g[2] * depth;
@@ -1914,21 +2212,20 @@ public final class ArcadeExpansionManager {
 							}
 						}
 					} else if (depth <= 0) {
-						for (int y = BASE_Y + 1; y <= BASE_Y + 7; y++) {
+						for (int y = BASE_Y + 1; y <= BASE_Y + 8; y++) {
 							arcade.setBlock(new BlockPos(bx, y, bz), blackBrick, 3);
 						}
 						arcade.setBlock(new BlockPos(bx, BASE_Y + 4, bz), Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false), 3);
 					}
 				}
 			}
-			// Warm floor accent right inside each gate threshold
 			for (int off = -2; off <= 2; off++) {
 				arcade.setBlock(new BlockPos(gx0 - g[2] * 3 + px * off, BASE_Y, gz0 - g[3] * 3 + pz * off), chiseledBlack, 3);
 			}
 		}
 
-		// 4 Clean Corner Sniper Towers (±19, ±19) with wide stone stairs & corner braziers
-		int[][] towers = {{-19, -19}, {19, -19}, {-19, 19}, {19, 19}};
+		// 4 Thematic Corner Sniper Towers (±24, ±24) with stairs & corner Soul Campfires
+		int[][] towers = {{-24, -24}, {24, -24}, {-24, 24}, {24, 24}};
 		for (int[] tw : towers) {
 			int tx = SIEGE_X + tw[0], tz = tw[1];
 			for (int ox = -2; ox <= 2; ox++) {
@@ -1958,8 +2255,21 @@ public final class ArcadeExpansionManager {
 			}
 		}
 
-		// 8 Mid-field Tactical Pillars with mounted hanging lanterns (NO bare lanterns on ground!)
-		int[][] cover = {{-11, 0}, {11, 0}, {0, 14}, {-14, 9}, {14, 9}, {-14, -9}, {14, -9}, {0, 23}};
+		// Quadrant Landmarks: Forge Anvils, Armory Barrels, Crystal Spires & Slime Jump Pads!
+		arcade.setBlock(new BlockPos(SIEGE_X + 20, BASE_Y + 1, -18), Blocks.ANVIL.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X + 22, BASE_Y + 1, -18), Blocks.BARREL.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X - 20, BASE_Y + 1, -18), Blocks.BARREL.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X - 22, BASE_Y + 1, -18), Blocks.CHEST.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X + 21, BASE_Y + 1, 21), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X + 21, BASE_Y + 2, 21), Blocks.AMETHYST_CLUSTER.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X + 19, BASE_Y + 1, 22), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X - 20, BASE_Y + 1, 18), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X - 19, BASE_Y + 1, 18), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X - 8, BASE_Y, -6), Blocks.SLIME_BLOCK.defaultBlockState(), 3);
+		arcade.setBlock(new BlockPos(SIEGE_X + 8, BASE_Y, -6), Blocks.SLIME_BLOCK.defaultBlockState(), 3);
+
+		// 8 Mid-field Tactical Pillars with mounted hanging lanterns (NO bare floor lanterns!)
+		int[][] cover = {{-13, 0}, {13, 0}, {0, 15}, {-15, 11}, {15, 11}, {-15, -10}, {15, -10}, {0, 27}};
 		for (int[] c : cover) {
 			int cx = SIEGE_X + c[0], cz = c[1];
 			arcade.setBlock(new BlockPos(cx, BASE_Y + 1, cz), Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 3);
@@ -1973,30 +2283,26 @@ public final class ArcadeExpansionManager {
 			arcade.setBlock(new BlockPos(cx + 1, BASE_Y + 1, cz), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
 		}
 
-		// Cozy Striped Red/White Wool Market Stall at (SIEGE_X, BASE_Y, -12) for the Shopkeeper Villager!
-		int sx = SIEGE_X, sz = -12;
+		// Expanded Striped Red/White Wool Market Stall at (SIEGE_X, BASE_Y, -14) for the Shopkeeper!
+		int sx = SIEGE_X, sz = -14;
 		BlockState redWool = Blocks.WOOL.red().defaultBlockState();
 		BlockState whiteWool = Blocks.WOOL.white().defaultBlockState();
 		BlockState sprucePlanks = Blocks.SPRUCE_PLANKS.defaultBlockState();
 		BlockState spruceSlab = Blocks.SPRUCE_SLAB.defaultBlockState();
 		BlockState spruceFence = Blocks.SPRUCE_FENCE.defaultBlockState();
-		for (int ox = -3; ox <= 3; ox++) {
+		for (int ox = -4; ox <= 4; ox++) {
 			for (int oz = -2; oz <= 2; oz++) {
-				// Solid spruce floor framed with dark border + cozy carpet inside
 				arcade.setBlock(new BlockPos(sx + ox, BASE_Y, sz + oz),
-						(Math.abs(ox) == 3 || Math.abs(oz) == 2) ? sprucePlanks : Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
-				if (Math.abs(ox) <= 2 && Math.abs(oz) <= 1) {
+						(Math.abs(ox) == 4 || Math.abs(oz) == 2) ? sprucePlanks : Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
+				if (Math.abs(ox) <= 3 && Math.abs(oz) <= 1) {
 					arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz + oz),
 							((ox + oz) & 1) == 0 ? Blocks.CARPET.red().defaultBlockState() : Blocks.CARPET.white().defaultBlockState(), 3);
 				}
-				// Pitched striped awning roof (higher at back, sloping down in front!)
-				int roofY = oz <= -1 ? BASE_Y + 5 : (oz <= 1 ? BASE_Y + 4 : BASE_Y + 4);
-				BlockState stripe = (Math.abs(ox) & 1) == 0 ? redWool : whiteWool;
-				arcade.setBlock(new BlockPos(sx + ox, roofY, sz + oz), stripe, 3);
+				int roofY = oz <= -1 ? BASE_Y + 5 : BASE_Y + 4;
+				arcade.setBlock(new BlockPos(sx + ox, roofY, sz + oz), (Math.abs(ox) & 1) == 0 ? redWool : whiteWool, 3);
 			}
 		}
-		// 4 timber posts supporting the awning
-		for (int px : new int[]{-3, 3}) {
+		for (int px : new int[]{-4, 4}) {
 			for (int pz : new int[]{-2, 2}) {
 				int topY = pz == -2 ? BASE_Y + 4 : BASE_Y + 3;
 				for (int y = BASE_Y + 1; y <= topY; y++) {
@@ -2004,16 +2310,15 @@ public final class ArcadeExpansionManager {
 				}
 			}
 		}
-		// Back decorative shelf + front wooden merchant counter + warm hanging lanterns
-		for (int ox = -2; ox <= 2; ox++) {
+		for (int ox = -3; ox <= 3; ox++) {
 			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz - 2), sprucePlanks, 3);
-			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 2, sz - 2), Math.abs(ox) == 1 ? Blocks.CHEST.defaultBlockState() : spruceFence, 3);
+			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 2, sz - 2), Math.abs(ox) == 2 ? Blocks.CHEST.defaultBlockState() : (Math.abs(ox) == 1 ? Blocks.BARREL.defaultBlockState() : spruceFence), 3);
 			arcade.setBlock(new BlockPos(sx + ox, BASE_Y + 1, sz + 1), spruceSlab, 3);
 		}
-		arcade.setBlock(new BlockPos(sx - 2, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
-		arcade.setBlock(new BlockPos(sx + 2, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+		arcade.setBlock(new BlockPos(sx - 3, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+		arcade.setBlock(new BlockPos(sx + 3, BASE_Y + 3, sz + 2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
 
-		arcade.setBlock(marker, Blocks.BEACON.defaultBlockState(), 3);
+		arcade.setBlock(marker, Blocks.NETHER_GOLD_ORE.defaultBlockState(), 3);
 	}
 
 	// =========================================================================
@@ -2823,7 +3128,7 @@ public final class ArcadeExpansionManager {
 				if (ss.eliminated.contains(uid)) continue;
 				ServerPlayer sp = server.getPlayerList().getPlayer(uid);
 				if (sp != null) {
-					int bonusCoins = 25 + ss.wave * 10;
+					int bonusCoins = 20 + Math.min(ss.wave, 15) * 6; // Rebalanced max 110!
 					ss.coins.merge(uid, bonusCoins, Integer::sum);
 					sp.sendSystemMessage(Component.literal("§a§l[ВОЛНА " + ss.wave + " ПРОЙДЕНА!] §e+" + bonusCoins
 							+ " монет §7| Баланс: §6" + ss.coins.getOrDefault(uid, 0) + " §7• Магазин: §6Торговец (ПКМ)"));
@@ -2831,6 +3136,9 @@ public final class ArcadeExpansionManager {
 			}
 		} else {
 			long now = arcade.getGameTime();
+			// Tick tactical defense gadgets: barricades, frost traps, heal beacons, tesla coils & hackers!
+			tickSiegeDefenseAndHackers(server, arcade, ss, now);
+
 			// Auto-glow ALL remaining enemies after 5 seconds (100 ticks) with ZERO hits exchanged!
 			boolean shouldGlow = (now - ss.lastCombatTick) >= 100L;
 			if (shouldGlow && !ss.enemiesGlowing) {
@@ -2853,19 +3161,168 @@ public final class ArcadeExpansionManager {
 					double mdx = mob.getX() - (SIEGE_X + 0.5);
 					double mdz = mob.getZ();
 					double mDist = Math.hypot(mdx, mdz);
-					if (mob.getY() > BASE_Y + 6.5 || mDist > 35.5) {
-						double pull = 28.0 / Math.max(1.0, mDist);
+					if (mob.getY() > BASE_Y + 6.5 || mDist > 43.0) {
+						double pull = 36.0 / Math.max(1.0, mDist);
 						mob.teleportTo(arcade, SIEGE_X + 0.5 + mdx * pull, BASE_Y + 1.1, mdz * pull, Set.of(), mob.getYRot(), 0.0f, false);
 						mob.setDeltaMovement(Vec3.ZERO);
 					}
-					ServerPlayer nearest = findNearestSiegePlayer(server, ss, mob);
-					if (nearest != null) {
-						mob.setTarget(nearest);
-						mob.setAggressive(true);
-						double pDistSq = mob.distanceToSqr(nearest);
-						if (mob.getNavigation().isDone() || pDistSq > 16.0 || shouldGlow) {
-							mob.getNavigation().moveTo(nearest, (shouldGlow || pDistSq > 196.0) ? 1.35 : 1.18);
+					// Hackers prioritize getting close to un-hacked player turrets!
+					boolean isHacker = mob.entityTags().contains(TAG_SIEGE_HACKER)
+							|| mob instanceof com.smarthorde.entity.ZombieScientistEntity
+							|| mob instanceof MegaScornEntity;
+					AutoTurretEntity hackTarget = null;
+					if (isHacker) {
+						double bestSq = 36.0 * 36.0;
+						for (UUID tid : ss.turrets) {
+							if (arcade.getEntity(tid) instanceof AutoTurretEntity t && t.isAlive() && !t.isHacked()) {
+								double d = mob.distanceToSqr(t);
+								if (d < bestSq) { bestSq = d; hackTarget = t; }
+							}
 						}
+					}
+					if (hackTarget != null && mob.entityTags().contains(TAG_SIEGE_HACKER)) {
+						mob.getNavigation().moveTo(hackTarget, 1.32);
+					} else {
+						ServerPlayer nearest = findNearestSiegePlayer(server, ss, mob);
+						if (nearest != null) {
+							mob.setTarget(nearest);
+							mob.setAggressive(true);
+							double pDistSq = mob.distanceToSqr(nearest);
+							if (mob.getNavigation().isDone() || pDistSq > 16.0 || shouldGlow) {
+								mob.getNavigation().moveTo(nearest, (shouldGlow || pDistSq > 196.0) ? 1.35 : 1.18);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static void tickSiegeDefenseAndHackers(MinecraftServer server, ServerLevel sl, SiegeSession ss, long now) {
+		// 1. Expire temporary Energy Barricades
+		ss.barricades.removeIf(w -> {
+			if (now >= w.expireTick()) {
+				for (BlockPos bp : w.blocks()) {
+					if (sl.getBlockState(bp).is(Blocks.STAINED_GLASS_PANE.cyan())) {
+						sl.setBlock(bp, Blocks.AIR.defaultBlockState(), 3);
+					}
+				}
+				return true;
+			}
+			return false;
+		});
+
+		// 2. Frost Traps (trigger when enemies walk near -> freeze 6s!)
+		ss.frostTraps.removeIf(tr -> {
+			boolean triggered = false;
+			for (UUID eid : ss.activeEnemies) {
+				if (sl.getEntity(eid) instanceof Mob m && m.isAlive() && m.position().distanceToSqr(tr.pos()) <= 3.0 * 3.0) {
+					triggered = true;
+					break;
+				}
+			}
+			if (!triggered) return false;
+			for (UUID eid : ss.activeEnemies) {
+				if (sl.getEntity(eid) instanceof Mob m && m.isAlive() && m.position().distanceToSqr(tr.pos()) <= 6.0 * 6.0) {
+					m.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 120, 4));
+					m.hurtServer(sl, sl.damageSources().freeze(), 6.0f);
+					sl.sendParticles(ParticleTypes.SNOWFLAKE, m.getX(), m.getY() + 1.0, m.getZ(), 10, 0.35, 0.4, 0.35, 0.05);
+				}
+			}
+			sl.playSound(null, BlockPos.containing(tr.pos()), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.3f, 1.3f);
+			if (tr.displayId() != null && sl.getEntity(tr.displayId()) instanceof Entity e) e.discard();
+			return true;
+		});
+
+		// 3. Heal Beacons (+1.5 HP/sec inside r=7)
+		ss.healBeacons.removeIf(hb -> {
+			if (now >= hb.expireTick()) {
+				if (hb.displayId() != null && sl.getEntity(hb.displayId()) instanceof Entity e) e.discard();
+				return true;
+			}
+			if (now % 20L == 0L) {
+				sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, hb.pos().x, hb.pos().y + 1.0, hb.pos().z, 6, 1.4, 0.4, 1.4, 0.03);
+				for (UUID uid : ss.players) {
+					ServerPlayer sp = server.getPlayerList().getPlayer(uid);
+					if (sp != null && sp.isAlive() && sp.position().distanceToSqr(hb.pos()) <= 7.0 * 7.0) {
+						sp.heal(1.5f);
+					}
+				}
+			}
+			return false;
+		});
+
+		// 4. Tesla Coils (chain lightning up to 4 nearest enemies every 44t!)
+		ss.teslaCoils.removeIf(tc -> {
+			if (now >= tc.expireTick()) {
+				if (tc.displayId() != null && sl.getEntity(tc.displayId()) instanceof Entity e) e.discard();
+				return true;
+			}
+			if (now % 44L == 0L) {
+				List<Mob> targets = new ArrayList<>();
+				for (UUID eid : ss.activeEnemies) {
+					if (sl.getEntity(eid) instanceof Mob m && m.isAlive() && m.position().distanceToSqr(tc.pos()) <= 16.0 * 16.0) {
+						targets.add(m);
+					}
+				}
+				targets.sort(Comparator.comparingDouble(m -> m.position().distanceToSqr(tc.pos())));
+				int hits = Math.min(4, targets.size());
+				if (hits > 0) {
+					Vec3 prev = tc.pos().add(0.0, 1.8, 0.0);
+					for (int i = 0; i < hits; i++) {
+						Mob m = targets.get(i);
+						Vec3 next = m.getBoundingBox().getCenter();
+						for (int s = 1; s <= 10; s++) {
+							Vec3 pt = prev.lerp(next, s / 10.0);
+							sl.sendParticles(ORB_CYAN, pt.x, pt.y, pt.z, 1, 0.04, 0.04, 0.04, 0.0);
+						}
+						m.hurtServer(sl, sl.damageSources().lightningBolt(), 9.0f);
+						m.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 25, 1));
+						prev = next;
+					}
+					sl.playSound(null, BlockPos.containing(tc.pos()), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.8f, 1.8f);
+				}
+			}
+			return false;
+		});
+
+		// 5. Allied Golems chase enemies (never touch Shopkeeper or players!)
+		if (now % 15L == 0L) {
+			ss.allyGolems.removeIf(gid -> { Entity g = sl.getEntity(gid); return g == null || !g.isAlive(); });
+			for (UUID gid : ss.allyGolems) {
+				if (!(sl.getEntity(gid) instanceof Mob golem)) continue;
+				Mob closest = null;
+				double bestSq = 36.0 * 36.0;
+				for (UUID eid : ss.activeEnemies) {
+					if (sl.getEntity(eid) instanceof Mob m && m.isAlive()) {
+						double d = golem.distanceToSqr(m);
+						if (d < bestSq) { bestSq = d; closest = m; }
+					}
+				}
+				if (closest != null) golem.setTarget(closest);
+			}
+		}
+
+		// 6. Turret Hacking beams from Hackers / ZombieScientist / MegaScorn!
+		if (now % 10L == 0L) {
+			countLiveSiegeTurrets(sl, ss);
+			for (UUID eid : ss.activeEnemies) {
+				if (!(sl.getEntity(eid) instanceof Mob mob) || !mob.isAlive()) continue;
+				boolean canHack = mob.entityTags().contains(TAG_SIEGE_HACKER)
+						|| mob instanceof com.smarthorde.entity.ZombieScientistEntity
+						|| mob instanceof MegaScornEntity;
+				if (!canHack) continue;
+				for (UUID tid : ss.turrets) {
+					if (!(sl.getEntity(tid) instanceof AutoTurretEntity t) || !t.isAlive() || t.isHacked()) continue;
+					if (mob.distanceToSqr(t) <= 6.5 * 6.5) {
+						Vec3 a = mob.getEyePosition();
+						Vec3 b = t.position().add(0.0, 1.35, 0.0);
+						for (int s = 1; s <= 10; s++) {
+							Vec3 pt = a.lerp(b, s / 10.0);
+							sl.sendParticles(ORB_CYAN, pt.x, pt.y, pt.z, 1, 0.03, 0.03, 0.03, 0.0);
+						}
+						t.addHackProgress(sl, 14); // Hacked in ~2.5-3s if ignored!
+						break;
 					}
 				}
 			}

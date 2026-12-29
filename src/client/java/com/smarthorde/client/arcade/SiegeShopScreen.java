@@ -16,37 +16,49 @@ public class SiegeShopScreen extends Screen {
 	private record ShopOffer(String key, String name, int cost, String hint) {}
 
 	private static final ShopOffer[] TAB_GEAR = {
-			new ShopOffer("food", "Стейки ×6", 20, "Сытная еда"),
-			new ShopOffer("potion", "Лечение + Реген", 30, "Полный хил"),
-			new ShopOffer("buff", "Сила + Скорость", 45, "60 сек бафф"),
-			new ShopOffer("gapple", "Золотые яблоки ×2", 50, "Реген + щит"),
-			new ShopOffer("egapple", "Чар-яблоко ×1", 150, "Экстренное спасение"),
-			new ShopOffer("shield", "Боевой щит", 25, "Блок урона"),
-			new ShopOffer("iron", "Железный меч", 40, "Базовое оружие"),
-			new ShopOffer("bow", "Лук + 32 стрелы", 55, "Дальний бой"),
-			new ShopOffer("diamond", "Алмазный меч", 110, "Высокий урон"),
-			new ShopOffer("netherite", "Незеритовый меч", 220, "Топовый клинок")
+			new ShopOffer("food", "Стейки ×6", 35, "Сытная еда"),
+			new ShopOffer("potion", "Лечение + Реген", 55, "Полный хил"),
+			new ShopOffer("buff", "Сила + Скорость", 90, "60 сек бафф"),
+			new ShopOffer("gapple", "Золотые ябл. ×2", 85, "Реген + щит"),
+			new ShopOffer("egapple", "Чар-яблоко ×1", 260, "Спасение"),
+			new ShopOffer("shield", "Боевой щит", 45, "Блок урона"),
+			new ShopOffer("iron", "Железный меч", 65, "База"),
+			new ShopOffer("bow", "Лук + 32 стрелы", 95, "Дальний бой"),
+			new ShopOffer("diamond", "Алмазный меч", 220, "Выше урон"),
+			new ShopOffer("netherite", "Незерит. меч", 480, "Топ клинок")
+	};
+
+	private static final ShopOffer[] TAB_DEFENSE = {
+			new ShopOffer("turret", "Турель (≤3, магаз.)", 240, "Перезарядка 3с"),
+			new ShopOffer("barricade", "Энерго-Стена 30с", 90, "Барьер 5×2"),
+			new ShopOffer("frost_trap", "Крио-Ловушка", 100, "Стан на 6с"),
+			new ShopOffer("emp_mine", "ЭМИ-Шокволна", 130, "Снять взлом+стан"),
+			new ShopOffer("heal_beacon", "Маяк Лечения 25с", 140, "+HP вокруг"),
+			new ShopOffer("tesla", "Катушка Тесла ≤2", 290, "Цепная молния"),
+			new ShopOffer("golem", "Голем-Страж ≤2", 260, "Союзник-танк"),
+			new ShopOffer("ammo_boost", "Разгон Турелей", 160, "Починка+скорость"),
+			new ShopOffer("airstrike", "Орбит. Удар", 210, "Сброс по толпе"),
+			new ShopOffer("wall_repair", "Аптечка + Щит", 180, "Хил+Абсорб+рем.")
 	};
 
 	private static final ShopOffer[] TAB_SPECIAL = {
-			new ShopOffer("armor_iron", "Железная броня", 65, "Полный сет"),
-			new ShopOffer("armor_diamond", "Алмазная броня", 160, "Полный сет"),
-			new ShopOffer("armor_netherite", "Незеритовая броня", 280, "Макс. защита"),
-			new ShopOffer("turret", "Авто-Турель (360°)", 120, "Ставь на арену!"),
-			new ShopOffer("shadow", "Клинок Тени", 180, "Рывок и удар x2"),
-			new ShopOffer("scythe", "Коса Заражения", 220, "15 HP урона"),
-			new ShopOffer("venom", "Симбиот: Веном", 180, "Сила на матч"),
-			new ShopOffer("carnage", "Симбиот: Карнаж", 260, "Мощный урон"),
-			new ShopOffer("scorn", "Симбиот: Скорн", 340, "Кибер-сила"),
-			new ShopOffer("hybrid", "Симбиот: Гибрид", 480, "Убер-режим 4-в-1")
+			new ShopOffer("armor_iron", "Железная броня", 140, "Полный сет"),
+			new ShopOffer("armor_diamond", "Алмазная броня", 360, "Полный сет"),
+			new ShopOffer("armor_netherite", "Незерит. броня", 680, "Макс. защита"),
+			new ShopOffer("shadow", "Клинок Тени", 380, "Рывок x2"),
+			new ShopOffer("scythe", "Коса Заражения", 460, "15 HP урона"),
+			new ShopOffer("venom", "Симбиот: Веном", 420, "Реальный костюм"),
+			new ShopOffer("carnage", "Симбиот: Карнаж", 620, "Реальный костюм"),
+			new ShopOffer("scorn", "Симбиот: Скорн", 780, "Реальный костюм"),
+			new ShopOffer("hybrid", "Гибрид 4-в-1", 1100, "Реальный костюм")
 	};
 
 	private int coins;
 	private int wave;
 	private boolean inBreak;
-	private int tab = 0; // 0 = Gear & Food, 1 = Armor, Turret & Symbiotes
+	private int tab = 0; // 0 = Gear, 1 = Defense, 2 = Armor & Real Symbiotes
 
-	private int panelW = 396;
+	private int panelW = 408;
 	private int panelH = 200;
 	private int leftX;
 	private int topY;
@@ -68,28 +80,38 @@ public class SiegeShopScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
-		panelW = Math.min(410, Math.max(300, this.width - 14));
+		panelW = Math.min(416, Math.max(300, this.width - 12));
 		panelH = Math.min(200, Math.max(165, this.height - 8));
 		leftX = (this.width - panelW) / 2;
 		topY = Math.max(4, (this.height - panelH) / 2);
 
 		int bx = leftX + 10;
 		int bw = panelW - 20;
+		int third = (bw - 8) / 3;
 		int half = (bw - 6) / 2;
 
-		// Category Tabs
+		// 3 Category Tabs (fits cleanly at 1920x1001 GUI Scale 4!)
 		this.addRenderableWidget(Button.builder(
-				Component.literal((tab == 0 ? "§a§l▶ " : "§7") + "Оружие и Еда"),
+				Component.literal((tab == 0 ? "§a§l▶ " : "§7") + "Оружие / Еда"),
 				b -> { tab = 0; rebuildWidgets(); }
-		).bounds(bx, topY + 29, half, 17).build());
+		).bounds(bx, topY + 29, third, 17).build());
 
 		this.addRenderableWidget(Button.builder(
-				Component.literal((tab == 1 ? "§d§l▶ " : "§7") + "Броня, Турель и Симбиоты"),
+				Component.literal((tab == 1 ? "§b§l▶ " : "§7") + "Защита (Деф)"),
 				b -> { tab = 1; rebuildWidgets(); }
-		).bounds(bx + half + 6, topY + 29, bw - half - 6, 17).build());
+		).bounds(bx + third + 4, topY + 29, third, 17).build());
+
+		this.addRenderableWidget(Button.builder(
+				Component.literal((tab == 2 ? "§d§l▶ " : "§7") + "Броня / Симбиоты"),
+				b -> { tab = 2; rebuildWidgets(); }
+		).bounds(bx + (third + 4) * 2, topY + 29, bw - (third + 4) * 2, 17).build());
 
 		// 2x5 offer grid
-		ShopOffer[] list = tab == 0 ? TAB_GEAR : TAB_SPECIAL;
+		ShopOffer[] list = switch (tab) {
+			case 1 -> TAB_DEFENSE;
+			case 2 -> TAB_SPECIAL;
+			default -> TAB_GEAR;
+		};
 		int colW = (bw - 8) / 2;
 		int startY = topY + 50;
 		for (int i = 0; i < list.length; i++) {

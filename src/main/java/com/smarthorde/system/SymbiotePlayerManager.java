@@ -110,6 +110,7 @@ public final class SymbiotePlayerManager {
 	}
 
 	private static final Map<String, Map<String, PowerData>> WORLDS = new HashMap<>();
+	private static final Map<UUID, PowerData> SIEGE_TEMP = new HashMap<>();
 	private static long lastSave = 0L;
 
 	private SymbiotePlayerManager() {
@@ -117,6 +118,7 @@ public final class SymbiotePlayerManager {
 
 	public static void clear() {
 		WORLDS.clear();
+		SIEGE_TEMP.clear();
 		VenomHandEntity.clearAll();
 		SymbioteLimbEntity.clearAll();
 		SymbioteBrain.clear();
@@ -165,24 +167,73 @@ public final class SymbiotePlayerManager {
 		return getWorld(sl).computeIfAbsent(id.toString(), k -> new PowerData());
 	}
 
-	public static int getSymbiote(ServerLevel sl, Player p) { return getData(sl, p.getUUID()).symbiote; }
-	public static int getSpiderPower(ServerLevel sl, Player p) { return getData(sl, p.getUUID()).spider; }
-	public static boolean isSuitActive(ServerLevel sl, Player p) { return getData(sl, p.getUUID()).suitActive; }
+	private static PowerData getActiveData(ServerLevel sl, UUID id) {
+		if (GameModeManager.isArcade(sl)) {
+			PowerData temp = SIEGE_TEMP.get(id);
+			if (temp != null) return temp;
+		}
+		return getData(sl, id);
+	}
+
+	private static boolean isAllowedHere(ServerLevel sl, Player p) {
+		return GameModeManager.isFullMode(sl) || (GameModeManager.isArcade(sl) && SIEGE_TEMP.containsKey(p.getUUID()));
+	}
+
+	public static boolean hasTempSiegeSymbiote(UUID id) {
+		return SIEGE_TEMP.containsKey(id);
+	}
+
+	/** Bonds a REAL temporary Symbiote suit & abilities inside Arena Siege (never alters live-world save data!). */
+	public static void bondTempSiegeSymbiote(ServerLevel sl, ServerPlayer sp, int variant) {
+		variant = SymbioteSpecies.clamp(variant);
+		PowerData d = new PowerData();
+		d.symbiote = variant;
+		d.suitActive = true;
+		SIEGE_TEMP.put(sp.getUUID(), d);
+		SymbioteBrain.reset(sp.getUUID());
+		applySuitAttributes(sp, variant, true);
+		syncToAll(sl, sp, d);
+		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.8f, 0.55f);
+		sl.playSound(null, sp.blockPosition(), ModSounds.MIMIC_LUNGE, SoundSource.PLAYERS, 1.0f, 0.72f);
+		sl.sendParticles(new DustParticleOptions(variantColorHex(variant), 1.9f), sp.getX(), sp.getY() + 1.0, sp.getZ(), 36, 0.6, 0.85, 0.6, 0.14);
+		sp.sendSystemMessage(Component.literal("§d§l[СИМБИОТ] §fСлит с §e" + variantName(variant)
+				+ " §7на этот матч! §eX/ПКМ§f — способность | §eShift+X§f — альт | §eK§f — скрыть костюм!"));
+	}
+
+	/** Strips temporary Arena Siege Symbiote cleanly on exit/death/match end. */
+	public static void clearTempSiegeSymbiote(ServerLevel sl, ServerPlayer sp) {
+		if (SIEGE_TEMP.remove(sp.getUUID()) != null) {
+			SymbioteBrain.reset(sp.getUUID());
+			applySuitAttributes(sp, -1, false);
+			PlayerPowersSyncPayload pkt = new PlayerPowersSyncPayload(sp.getId(), -1, 0, false, false);
+			if (sl != null) {
+				for (ServerPlayer viewer : sl.players()) {
+					ServerPlayNetworking.send(viewer, pkt);
+				}
+			} else {
+				ServerPlayNetworking.send(sp, pkt);
+			}
+		}
+	}
+
+	public static int getSymbiote(ServerLevel sl, Player p) { return getActiveData(sl, p.getUUID()).symbiote; }
+	public static int getSpiderPower(ServerLevel sl, Player p) { return getActiveData(sl, p.getUUID()).spider; }
+	public static boolean isSuitActive(ServerLevel sl, Player p) { return getActiveData(sl, p.getUUID()).suitActive; }
 
 	public static boolean isArrowImmune(ServerLevel sl, Player p) {
-		if (!GameModeManager.isFullMode(sl)) return false;
-		PowerData d = getData(sl, p.getUUID());
+		if (!isAllowedHere(sl, p)) return false;
+		PowerData d = getActiveData(sl, p.getUUID());
 		return d.symbiote >= 0 && d.suitActive && SymbioteSpecies.isArrowImmune(d.symbiote);
 	}
 
 	public static boolean isChemImmune(ServerLevel sl, Player p) {
-		PowerData d = getData(sl, p.getUUID());
+		PowerData d = getActiveData(sl, p.getUUID());
 		return d.symbiote >= 0 && d.suitActive && SymbioteSpecies.isChemImmune(d.symbiote);
 	}
 
 	public static boolean isFireImmune(ServerLevel sl, Player p) {
-		if (!GameModeManager.isFullMode(sl)) return false;
-		PowerData d = getData(sl, p.getUUID());
+		if (!isAllowedHere(sl, p)) return false;
+		PowerData d = getActiveData(sl, p.getUUID());
 		return d.symbiote >= 0 && d.suitActive
 				&& (d.symbiote == VAR_WHITE || d.symbiote == VAR_SCORN || SymbioteSpecies.fireMult(d.symbiote) <= 0.0f);
 	}
@@ -253,12 +304,12 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static void toggleSuit(ServerLevel sl, ServerPlayer sp) {
-		if (!GameModeManager.isFullMode(sl)) return;
-		PowerData d = getData(sl, sp.getUUID());
+		if (!isAllowedHere(sl, sp)) return;
+		PowerData d = getActiveData(sl, sp.getUUID());
 		if (d.symbiote < 0 || d.berserkTicks > 0) return;
 		d.suitActive = !d.suitActive;
 		applySuitAttributes(sp, d.symbiote, d.suitActive);
-		save(sl);
+		if (GameModeManager.isFullMode(sl)) save(sl);
 		syncToAll(sl, sp, d);
 		sl.playSound(null, sp.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, d.suitActive ? 0.65f : 1.35f);
 		sl.sendParticles(new DustParticleOptions(variantColorHex(d.symbiote), 1.5f), sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.45, 0.65, 0.45, 0.1);
@@ -448,10 +499,23 @@ public final class SymbiotePlayerManager {
 	public static void tick(ServerLevel sl) {
 		com.smarthorde.entity.WebLineEntity.tickSafety(sl);
 		if (!GameModeManager.isFullMode(sl)) {
-			// Still tick webCd down so the mechanical 60-charge Web Shooter works smoothly in FUN mode!
+			long gtArc = sl.getGameTime();
 			for (ServerPlayer sp : sl.players()) {
-				PowerData d = getData(sl, sp.getUUID());
+				PowerData d = getActiveData(sl, sp.getUUID());
 				if (d.webCd > 0) d.webCd--;
+				// Tick temporary Arena Siege bonded Symbiotes (real cooldowns, passives & suit sync!)
+				if (GameModeManager.isArcade(sl) && SIEGE_TEMP.containsKey(sp.getUUID()) && sp.isAlive()) {
+					if (d.whipCd > 0) d.whipCd--;
+					if (d.devourCd > 0) d.devourCd--;
+					if (d.scentCd > 0) d.scentCd--;
+					if (d.shieldCd > 0) d.shieldCd--;
+					if (gtArc % 20 == 0) {
+						applySuitAttributes(sp, d.symbiote, d.suitActive);
+						if (d.suitActive) applyPassiveBuffs(sl, sp, d.symbiote, gtArc);
+					}
+					if (gtArc % 40 == 0) syncToAll(sl, sp, d);
+					if (d.suitActive) tickContinuousPassives(sl, sp, d, gtArc);
+				}
 			}
 			return;
 		}
@@ -760,8 +824,8 @@ public final class SymbiotePlayerManager {
 	}
 
 	public static void triggerSymbioteAbility(ServerLevel sl, ServerPlayer sp, boolean alt) {
-		if (!GameModeManager.isFullMode(sl)) return;
-		PowerData d = getData(sl, sp.getUUID());
+		if (!isAllowedHere(sl, sp)) return;
+		PowerData d = getActiveData(sl, sp.getUUID());
 		if (d.symbiote < 0 || !d.suitActive) return;
 		// Combo Grab -> DEVOUR/BITE for Black Venom (requires 60s devourCd!)
 		if (!alt && d.symbiote == VAR_BLACK && VenomHandEntity.hasActiveHand(sl, sp)) {
@@ -1044,8 +1108,9 @@ public final class SymbiotePlayerManager {
 	/** Real 3D Web-Swing (solid blocks ONLY — never sky!) OR Shift+RMB Hard Wall/Floor Web-Pin (6.0s)! Returns true if a web actually attached. */
 	public static boolean triggerWebShoot(ServerLevel sl, ServerPlayer sp, boolean organic) {
 		if (GameModeManager.isHub(sl)) return false;
-		if (organic && !GameModeManager.isFullMode(sl)) return false;
-		PowerData d = getData(sl, sp.getUUID());
+		boolean arcadeSym = GameModeManager.isArcade(sl) && SIEGE_TEMP.containsKey(sp.getUUID());
+		if (organic && !GameModeManager.isFullMode(sl) && !arcadeSym) return false;
+		PowerData d = getActiveData(sl, sp.getUUID());
 		boolean venomFreeWeb = d.symbiote == VAR_BLACK && d.suitActive;
 		if (organic && d.spider < 2 && !venomFreeWeb) return false;
 		if (d.webCd > 0) return false;

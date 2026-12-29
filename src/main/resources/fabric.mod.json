@@ -3,7 +3,7 @@
 	"id": "smarthorde",
 	"version": "${version}",
 	"name": "Smart Horde",
-	"description": "Smart Horde 2.5.1: Multi-mode server (Hub / Fun / Full), Arcade Plaza with live-bot TNT Run, Smart Tactical PvP AI Duel (strafing, jump-crits, Axe shield-break, reactive guard, gapple retreat), Mario-Kart Pig Race (flat ice + 5 Gift Box abilities), Arena Siege (0 start coins, auto-aggro, 5s idle glow, no wall spiders, guaranteed coins, working Auto-Turrets, r=38 Market Stall fortress), 4-track Arcade Radio [N] (Kevin MacLeod, CC-BY 4.0), 11 Symbiotes & bosses, vehicles, drones, Stark armor, Black Hole bomb, disasters, village wars, mimic horror, tooltips, and /smarthorde config.",
+	"description": "Smart Horde 2.6.0: Multi-mode server (Hub / Fun / Full), Arena Siege v2.6 (r=46 4-quadrant fortress, 3-tab shop, 10 Defense gadgets, MAX 3 reloading/hackable turrets, real temporary Symbiotes, Turret Hackers), Epic 3-phase 6-attack Grendel Dragon Boss, placeable BLOOD_SPORE, smart tactical PvP Duel, Pig Race flat ice + 5 Gift powers, TNT Run live bots, Arcade Radio [N], 11 Symbiotes & bosses, vehicles, drones, Stark armor, Black Hole bomb, disasters, and /smarthorde config.",
 	"authors": [
 		"var01"
 	],

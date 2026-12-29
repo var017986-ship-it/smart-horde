@@ -64,6 +64,10 @@ public class GrendelEntity extends Monster {
 			SynchedEntityData.defineId(GrendelEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> DATA_FLAP_SPEED =
 			SynchedEntityData.defineId(GrendelEntity.class, EntityDataSerializers.FLOAT);
+	private static final EntityDataAccessor<Boolean> DATA_LANDED =
+			SynchedEntityData.defineId(GrendelEntity.class, EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> DATA_CHARGING =
+			SynchedEntityData.defineId(GrendelEntity.class, EntityDataSerializers.BOOLEAN);
 
 	private static final DustParticleOptions CRIMSON_DUST = new DustParticleOptions(0xFFC8141E, 2.4f);
 	private static final DustParticleOptions VOID_DUST = new DustParticleOptions(0xFF0A0A12, 2.8f);
@@ -88,6 +92,15 @@ public class GrendelEntity extends Monster {
 	private int breathTicks = 0;
 	private int breathHitCd = 0;
 	private Vec3 breathAimDir = new Vec3(0.0, -0.35, 1.0);
+	private int meteorCd = 160;
+	private int meteorDelayTicks = 0;
+	private final java.util.List<Vec3> pendingMeteors = new java.util.ArrayList<>();
+	private int pullCd = 190;
+	private int stormCd = 230;
+	private int stormChargeTicks = 0;
+	private int roostCd = 340;
+	private int roostTicks = 0;
+	private int lastPhase = 1;
 	private final Set<UUID> diveHitTargets = new HashSet<>();
 
 	public GrendelEntity(EntityType<? extends GrendelEntity> type, Level level) {
@@ -115,6 +128,23 @@ public class GrendelEntity extends Monster {
 		builder.define(DATA_BREATHING, false);
 		builder.define(DATA_DIVING, false);
 		builder.define(DATA_FLAP_SPEED, 1.0f);
+		builder.define(DATA_LANDED, false);
+		builder.define(DATA_CHARGING, false);
+	}
+
+	public boolean isLanded() {
+		return this.entityData.get(DATA_LANDED);
+	}
+
+	public boolean isCharging() {
+		return this.entityData.get(DATA_CHARGING);
+	}
+
+	private int currentPhase() {
+		float pct = this.getHealth() / Math.max(1.0f, this.getMaxHealth());
+		if (pct <= 0.30f) return 3;
+		if (pct <= 0.65f) return 2;
+		return 1;
 	}
 
 	public boolean isBreathing() {
@@ -226,14 +256,28 @@ public class GrendelEntity extends Monster {
 	@Override
 	protected void customServerAiStep(ServerLevel sl) {
 		super.customServerAiStep(sl);
-		this.bossEvent.setProgress(Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0f, 1.0f));
+		float hpPct = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0f, 1.0f);
+		this.bossEvent.setProgress(hpPct);
+		int phase = currentPhase();
+		if (phase > this.lastPhase) {
+			this.lastPhase = phase;
+			sl.playSound(null, this.blockPosition(), ModSounds.WAR_HORN, SoundSource.HOSTILE, 3.0f, phase == 3 ? 0.55f : 0.72f);
+			sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.2f, 0.52f);
+			sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 1.5, this.getZ(), 3, 1.5, 1.2, 1.5, 0.0);
+			String bar = phase == 3 ? "§4§lГРЕНДЕЛЬ — ЯРОСТЬ БЕЗДНЫ [ФАЗА 3]" : "§c§lГРЕНДЕЛЬ — ПРОБУЖДЕНИЕ [ФАЗА 2]";
+			this.bossEvent.setName(Component.literal(bar));
+		}
 
 		LivingEntity target = acquireTarget(sl);
 
 		if (this.diveCd > 0) this.diveCd--;
 		if (this.breathHitCd > 0) this.breathHitCd--;
+		if (this.meteorCd > 0) this.meteorCd--;
+		if (this.pullCd > 0) this.pullCd--;
+		if (this.stormCd > 0) this.stormCd--;
+		if (this.roostCd > 0) this.roostCd--;
 
-		int flapInterval = this.diveTicks > 0 ? 18 : (this.breathTicks > 0 ? 16 : 24);
+		int flapInterval = this.roostTicks > 0 ? 34 : (this.diveTicks > 0 ? 16 : (this.breathTicks > 0 ? 15 : 22));
 		if (this.tickCount % flapInterval == 0) {
 			sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 2.4f, 0.68f);
 		}
@@ -241,16 +285,75 @@ public class GrendelEntity extends Monster {
 		if (target == null) {
 			this.entityData.set(DATA_BREATHING, false);
 			this.entityData.set(DATA_DIVING, false);
+			this.entityData.set(DATA_LANDED, false);
+			this.entityData.set(DATA_CHARGING, false);
 			this.entityData.set(DATA_FLAP_SPEED, 0.85f);
 			this.breathTicks = 0;
 			this.diveTicks = 0;
+			this.roostTicks = 0;
+			this.stormChargeTicks = 0;
+			this.pendingMeteors.clear();
 			tickIdleOrbit(sl);
 			return;
 		}
 
-		// Start dark flame breath sweep every 90 ticks when target is within 36 blocks
-		if (this.tickCount % 90 == 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 36.0) {
-			this.breathTicks = 26;
+		// Tick pending Abyss Meteor warning rings & impacts!
+		if (this.meteorDelayTicks > 0) {
+			tickMeteorBarrage(sl);
+		}
+
+		// Attack 6: Grounded Vulnerable Roost (fair melee punish window!)
+		if (this.roostTicks > 0) {
+			tickRoostPhase(sl, target);
+			return;
+		}
+
+		// Attack 5: Storm-Wing 360° Shockwave charge & blast!
+		if (this.stormChargeTicks > 0) {
+			tickStormWing(sl, phase);
+			return;
+		}
+
+		// Trigger Grounded Roost every ~20-26s so melee players can punish Grendel!
+		if (this.roostCd <= 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.meteorDelayTicks <= 0) {
+			this.roostCd = phase == 3 ? 340 : 420;
+			this.roostTicks = 95; // ~4.7s grounded!
+			this.entityData.set(DATA_LANDED, true);
+			this.entityData.set(DATA_DIVING, false);
+			this.entityData.set(DATA_BREATHING, false);
+			double gy = resolveSafeGroundY(sl, this.getX(), this.getZ(), target.getY());
+			this.setPos(this.getX(), gy + 0.5, this.getZ());
+			this.setDeltaMovement(Vec3.ZERO);
+			sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
+			sl.sendParticles(ParticleTypes.CLOUD, this.getX(), gy + 0.5, this.getZ(), 28, 3.5, 0.4, 3.5, 0.12);
+			return;
+		}
+
+		// Attack 3: Abyss Meteor Barrage (telegraphed crimson rings on the ground around players!)
+		if (this.meteorCd <= 0 && this.diveTicks <= 0 && this.breathTicks <= 0) {
+			this.meteorCd = phase == 3 ? 130 : (phase == 2 ? 175 : 220);
+			startMeteorBarrage(sl, target, phase);
+		}
+
+		// Attack 4: Abyss Tendril Pull (Phase 2/3 or occasional Phase 1 — prevents camping!)
+		if (this.pullCd <= 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 32.0) {
+			this.pullCd = phase == 3 ? 150 : 210;
+			performTendrilPull(sl, target);
+		}
+
+		// Attack 5 trigger: Storm-Wing Shockwave + Minion Swarm (Phase 2/3!)
+		if (phase >= 2 && this.stormCd <= 0 && this.diveTicks <= 0 && this.breathTicks <= 0) {
+			this.stormCd = phase == 3 ? 210 : 280;
+			this.stormChargeTicks = 28;
+			this.entityData.set(DATA_CHARGING, true);
+			sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 2.8f, 0.72f);
+			return;
+		}
+
+		// Attack 1: Dark flame breath sweep (faster in Phase 2/3!)
+		int breathInterval = phase == 3 ? 65 : (phase == 2 ? 80 : 95);
+		if (this.tickCount % breathInterval == 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 38.0) {
+			this.breathTicks = phase == 3 ? 34 : 26;
 			this.breathHitCd = 0;
 			this.entityData.set(DATA_BREATHING, true);
 			Vec3 head = getJawPosition();
@@ -261,20 +364,20 @@ public class GrendelEntity extends Monster {
 			sl.playSound(null, this.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.HOSTILE, 2.4f, 0.58f);
 		}
 
-		// Spore rain every 200 ticks during active combat
-		if (this.tickCount % 200 == 0) {
+		// Spore rain every 200 ticks (ONLY outside Arcade!)
+		if (!com.smarthorde.system.GameModeManager.isArcade(sl) && this.tickCount % 200 == 0) {
 			performSporeRain(sl);
 		}
 
-		// Wing-slam swoop every 120-160 ticks
+		// Attack 2: Wing-slam swoop (faster in Phase 2/3!)
 		if (this.diveCd <= 0 && this.diveTicks <= 0 && this.breathTicks <= 0 && this.distanceTo(target) <= 44.0) {
-			this.diveCd = 120 + sl.getRandom().nextInt(41);
+			this.diveCd = phase == 3 ? 85 : (phase == 2 ? 105 : 130);
 			this.diveTicks = 44;
 			this.diveImpacted = false;
 			this.diveHitTargets.clear();
 			this.diveTargetPos = target.position().add(0.0, 1.0, 0.0);
 			this.entityData.set(DATA_DIVING, true);
-			this.entityData.set(DATA_FLAP_SPEED, 1.55f);
+			this.entityData.set(DATA_FLAP_SPEED, 1.6f);
 			sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.58f);
 			sl.playSound(null, this.blockPosition(), ModSounds.MIMIC_LUNGE, SoundSource.HOSTILE, 2.2f, 0.65f);
 		}
@@ -283,7 +386,7 @@ public class GrendelEntity extends Monster {
 			tickSwoopDive(sl, target);
 		} else {
 			this.entityData.set(DATA_DIVING, false);
-			this.entityData.set(DATA_FLAP_SPEED, this.breathTicks > 0 ? 1.35f : 1.0f);
+			this.entityData.set(DATA_FLAP_SPEED, this.breathTicks > 0 ? 1.35f : (phase == 3 ? 1.25f : 1.0f));
 			tickCombatOrbit(sl, target);
 		}
 
@@ -291,6 +394,162 @@ public class GrendelEntity extends Monster {
 			tickBreathAttack(sl, target);
 		} else {
 			this.entityData.set(DATA_BREATHING, false);
+		}
+	}
+
+	private void startMeteorBarrage(ServerLevel sl, LivingEntity target, int phase) {
+		this.pendingMeteors.clear();
+		this.meteorDelayTicks = 26; // 1.3s warning telegraph!
+		int count = phase == 3 ? 8 : (phase == 2 ? 6 : 5);
+		var rng = sl.getRandom();
+		for (int i = 0; i < count; i++) {
+			double angle = (Math.PI * 2.0 * i) / count + rng.nextDouble() * 0.5;
+			double rad = i == 0 ? 0.5 : (2.5 + rng.nextDouble() * 7.5);
+			double mx = target.getX() + Math.cos(angle) * rad;
+			double mz = target.getZ() + Math.sin(angle) * rad;
+			double gy = resolveSafeGroundY(sl, mx, mz, target.getY());
+			this.pendingMeteors.add(new Vec3(mx, gy + 0.25, mz));
+		}
+		sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.8f, 0.9f);
+		sl.playSound(null, this.blockPosition(), ModSounds.METEOR_WHISTLE, SoundSource.HOSTILE, 2.0f, 0.8f);
+	}
+
+	private void tickMeteorBarrage(ServerLevel sl) {
+		this.meteorDelayTicks--;
+		if (this.meteorDelayTicks > 0) {
+			if (this.meteorDelayTicks % 3 == 0) {
+				for (Vec3 m : this.pendingMeteors) {
+					for (int k = 0; k < 8; k++) {
+						double a = (Math.PI * 2.0 * k) / 8.0 + this.meteorDelayTicks * 0.1;
+						double r = 1.6 + (this.meteorDelayTicks / 26.0) * 1.4;
+						sl.sendParticles(BREATH_CRIMSON, m.x + Math.cos(a) * r, m.y + 0.15, m.z + Math.sin(a) * r, 1, 0.05, 0.05, 0.05, 0.0);
+					}
+				}
+			}
+			return;
+		}
+		// Meteor impact!
+		for (Vec3 m : this.pendingMeteors) {
+			for (double y = 14.0; y >= 0.0; y -= 1.8) {
+				sl.sendParticles(y > 6.0 ? VOID_DUST : BREATH_CRIMSON, m.x, m.y + y, m.z, 2, 0.25, 0.25, 0.25, 0.04);
+			}
+			sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, m.x, m.y + 0.5, m.z, 1, 0.4, 0.3, 0.4, 0.0);
+			sl.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0f), m.x, m.y + 0.5, m.z, 16, 1.4, 0.4, 1.4, 0.08);
+			sl.playSound(null, BlockPos.containing(m), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.6f, 0.8f);
+			AABB box = new AABB(m.x - 3.2, m.y - 1.5, m.z - 3.2, m.x + 3.2, m.y + 3.5, m.z + 3.2);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != this && e.isAlive() && !(e instanceof SymbioteEntity))) {
+				if (hit instanceof com.smarthorde.entity.AutoTurretEntity) continue;
+				hit.hurtServer(sl, sl.damageSources().mobAttack(this), 11.0f);
+				hit.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
+				Vec3 push = hit.position().subtract(m).normalize();
+				Vec3 knock = new Vec3(push.x * 0.75, 0.45, push.z * 0.75);
+				hit.setDeltaMovement(knock);
+				if (hit instanceof ServerPlayer sp) sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), knock));
+			}
+		}
+		this.pendingMeteors.clear();
+	}
+
+	private void performTendrilPull(ServerLevel sl, LivingEntity primary) {
+		sl.playSound(null, this.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.HOSTILE, 2.4f, 0.6f);
+		for (ServerPlayer sp : sl.players()) {
+			if (!sp.isAlive() || sp.isCreative() || sp.isSpectator() || sp.distanceToSqr(this) > 30.0 * 30.0) continue;
+			Vec3 a = getJawPosition();
+			Vec3 b = sp.getBoundingBox().getCenter();
+			for (int i = 1; i <= 14; i++) {
+				Vec3 pt = a.lerp(b, i / 14.0);
+				sl.sendParticles(i % 2 == 0 ? BREATH_CRIMSON : VOID_DUST, pt.x, pt.y, pt.z, 2, 0.12, 0.12, 0.12, 0.01);
+			}
+			Vec3 yank = this.position().subtract(sp.position()).normalize().scale(0.95).add(0.0, 0.62, 0.0);
+			sp.setDeltaMovement(yank);
+			sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), yank));
+			sp.hurtServer(sl, sl.damageSources().mobAttack(this), 8.0f);
+			sp.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 45, 0));
+			sp.sendOverlayMessage(Component.literal("§5§l[ГРЕНДЕЛЬ] §cЩупальце Бездны притянуло тебя!"));
+		}
+	}
+
+	private void tickStormWing(ServerLevel sl, int phase) {
+		this.stormChargeTicks--;
+		this.setDeltaMovement(this.getDeltaMovement().scale(0.75));
+		this.entityData.set(DATA_FLAP_SPEED, 1.9f);
+		if (this.stormChargeTicks > 0) {
+			double rad = 2.0 + (this.stormChargeTicks / 28.0) * 5.0;
+			for (int k = 0; k < 12; k++) {
+				double a = (Math.PI * 2.0 * k) / 12.0 + this.stormChargeTicks * 0.25;
+				sl.sendParticles(k % 2 == 0 ? BREATH_CRIMSON : VOID_DUST,
+						this.getX() + Math.cos(a) * rad, this.getY() + 1.5, this.getZ() + Math.sin(a) * rad,
+						2, 0.15, 0.25, 0.15, 0.03);
+			}
+			return;
+		}
+		// Blast 360° Storm-Wing shockwave!
+		this.entityData.set(DATA_CHARGING, false);
+		sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3.0f, 0.65f);
+		sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 3.2f, 0.45f);
+		for (int k = 0; k < 36; k++) {
+			double a = (Math.PI * 2.0 * k) / 36.0;
+			for (double r = 3.0; r <= 18.0; r += 5.0) {
+				sl.sendParticles(k % 2 == 0 ? BREATH_CRIMSON : VOID_DUST,
+						this.getX() + Math.cos(a) * r, this.getY() + 1.2, this.getZ() + Math.sin(a) * r,
+						1, 0.2, 0.3, 0.2, 0.05);
+			}
+		}
+		AABB blast = this.getBoundingBox().inflate(18.0, 10.0, 18.0);
+		for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, blast, e -> e != this && e.isAlive() && !(e instanceof SymbioteEntity))) {
+			if (hit instanceof com.smarthorde.entity.AutoTurretEntity) continue;
+			hit.hurtServer(sl, sl.damageSources().mobAttack(this), phase == 3 ? 15.0f : 12.0f);
+			Vec3 away = hit.position().subtract(this.position());
+			double len = Math.max(0.2, Math.hypot(away.x, away.z));
+			Vec3 knock = new Vec3((away.x / len) * 1.45, 0.65, (away.z / len) * 1.45);
+			hit.setDeltaMovement(knock);
+			if (hit instanceof ServerPlayer sp) sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), knock));
+		}
+		// Spawn minions ONLY outside Arcade (inside Arcade, Arena Siege manages its own wave enemies!)
+		if (!com.smarthorde.system.GameModeManager.isArcade(sl)) {
+			int nearbySym = sl.getEntitiesOfClass(SymbioteEntity.class, this.getBoundingBox().inflate(48.0), LivingEntity::isAlive).size();
+			if (nearbySym < 10) {
+				int spawnN = phase == 3 ? 3 : 2;
+				for (int i = 0; i < spawnN; i++) {
+					SymbioteEntity sym = ModEntities.SYMBIOTE.create(sl, EntitySpawnReason.EVENT);
+					if (sym != null) {
+						sym.setVariant(i % 2 == 0 ? SymbioteSpecies.VAR_BLACK : SymbioteSpecies.VAR_RED);
+						sym.setPos(this.getX() + (sl.getRandom().nextDouble() - 0.5) * 6.0, this.getY(), this.getZ() + (sl.getRandom().nextDouble() - 0.5) * 6.0);
+						sl.addFreshEntity(sym);
+					}
+				}
+			}
+		}
+	}
+
+	private void tickRoostPhase(ServerLevel sl, LivingEntity target) {
+		this.roostTicks--;
+		this.setDeltaMovement(Vec3.ZERO);
+		Vec3 look = target.getBoundingBox().getCenter().subtract(this.getEyePosition());
+		if (Math.hypot(look.x, look.z) > 0.05) {
+			float yaw = (float) (-Math.atan2(look.x, look.z) * Mth.RAD_TO_DEG);
+			this.setYRot(Mth.rotLerp(0.12f, this.getYRot(), yaw));
+			this.yBodyRot = this.getYRot();
+			this.yHeadRot = this.getYRot();
+		}
+		if (this.roostTicks % 10 == 0) {
+			sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 8, 2.2, 0.6, 2.2, 0.03);
+			sl.sendParticles(CRIMSON_DUST, this.getX(), this.getY() + 1.5, this.getZ(), 6, 2.0, 0.8, 2.0, 0.02);
+		}
+		if (this.roostTicks == 0) {
+			// Take off violently with a wing-gust!
+			this.entityData.set(DATA_LANDED, false);
+			this.setDeltaMovement(0.0, 0.95, 0.0);
+			sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 3.0f, 0.55f);
+			sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.8, this.getZ(), 26, 3.8, 0.5, 3.8, 0.14);
+			for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(5.5, 3.0, 5.5),
+					e -> e != this && e.isAlive() && !(e instanceof SymbioteEntity) && !(e instanceof com.smarthorde.entity.AutoTurretEntity))) {
+				Vec3 away = hit.position().subtract(this.position());
+				double len = Math.max(0.2, Math.hypot(away.x, away.z));
+				Vec3 push = new Vec3((away.x / len) * 1.15, 0.5, (away.z / len) * 1.15);
+				hit.setDeltaMovement(push);
+				if (hit instanceof ServerPlayer sp) sp.connection.send(new ClientboundSetEntityMotionPacket(sp.getId(), push));
+			}
 		}
 	}
 
@@ -578,6 +837,11 @@ public class GrendelEntity extends Monster {
 		sl.sendParticles(VOID_DUST, this.getX(), this.getY() + 1.8, this.getZ(), 60, 3.2, 2.2, 3.2, 0.20);
 		sl.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0f),
 				this.getX(), this.getY() + 1.8, this.getZ(), 50, 2.8, 1.8, 2.8, 0.18);
+
+		// NEVER leak live-world progression loot, Hive Stage 4, or global Knull broadcasts from Arcade Siege!
+		if (com.smarthorde.system.GameModeManager.isArcade(sl)) {
+			return;
+		}
 
 		// Avoid losing the progression-critical Abyss Seal over End void!
 		Vec3 dropPos = this.position().add(0.0, 1.0, 0.0);
